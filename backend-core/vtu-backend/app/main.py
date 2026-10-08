@@ -85,6 +85,8 @@ allow_origins = list(
     dict.fromkeys(
         configured_origins
         + [
+            "https://kullomadata.com",
+            "https://www.kullomadata.com",
             "https://vtu-frontend-beta.vercel.app",
             "https://vtu-frontend-git-main-mmt-ech-globe.vercel.app",
             "https://axisvtu.vercel.app",
@@ -98,7 +100,7 @@ allow_origins = list(
     )
 )
 allow_origin_regex = (
-    r"^https:\/\/(?:vtu-frontend|axisvtu|meledata)(?:-[A-Za-z0-9-]+)?\.vercel\.app$"
+    r"^https:\/\/(?:vtu-frontend|axisvtu|meledata|kullomadata)(?:-[A-Za-z0-9-]+)?\.(?:vercel\.app|com|ng)$"
     r"|^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$"
 )
 
