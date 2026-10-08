@@ -5,7 +5,11 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'vtu-backend-8gsi.onrender.com',
+        hostname: '**',
+      },
+      {
+        protocol: 'http',
+        hostname: '**',
       },
     ],
   },
@@ -33,18 +37,21 @@ const nextConfig = {
     ];
   },
   async rewrites() {
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'https://api.kullomadata.com/api/v1';
+    const baseUrl = apiBase.replace('/api/v1', '');
+    
     return [
       {
         source: '/api/v1/:path*',
-        destination: 'https://vtu-backend-8gsi.onrender.com/api/v1/:path*',
+        destination: `${apiBase}/:path*`,
       },
       {
         source: '/healthz',
-        destination: 'https://vtu-backend-8gsi.onrender.com/healthz',
+        destination: `${baseUrl}/healthz`,
       },
       {
         source: '/readyz',
-        destination: 'https://vtu-backend-8gsi.onrender.com/readyz',
+        destination: `${baseUrl}/readyz`,
       },
     ];
   },
