@@ -41,6 +41,13 @@ if [ -f "clients/$CLIENT/logo.png" ]; then
   # cp "clients/$CLIENT/logo.png" "assets/app_icon.png"
 fi
 
+# Swap google-services.json if client provides one
+if [ -f "clients/$CLIENT/google-services.json" ]; then
+  echo "Applying custom google-services.json for Firebase..."
+  cp "clients/$CLIENT/google-services.json" "android/app/google-services.json"
+fi
+
+
 # Run flutter build
 echo "Running flutter build appbundle..."
 flutter build appbundle --release \
