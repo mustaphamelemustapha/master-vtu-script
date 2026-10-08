@@ -1,0 +1,16 @@
+.git/
+mobile-core/
+backend-core/vtu-backend/__pycache__/
+backend-core/vtu-backend/*.pyc
+backend-core/vtu-backend/*.pyo
+backend-core/vtu-backend/*.pyd
+backend-core/vtu-backend/env/
+backend-core/vtu-backend/venv/
+backend-core/vtu-backend/.venv/
+backend-core/vtu-backend/.venv*/
+backend-core/vtu-backend/.env
+backend-core/vtu-backend/.pytest_cache/
+backend-core/vtu-backend/test.db
+backend-core/vtu-backend/test_concurrency.db
+backend-core/vtu-backend/vtu.db
+backend-core/vtu-backend/alembic/versions/*_scratch.py
