@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/concentric_circles_bg.dart';
@@ -20,7 +22,7 @@ class SupportScreen extends StatelessWidget {
   }
 
   Future<void> _launchEmail(BuildContext context) async {
-    final Uri url = Uri.parse("mailto:mmtechglobe@gmail.com?subject=KULLOMA DATA%20Support%20Request");
+    final Uri url = Uri.parse("mailto:mmtechglobe@gmail.com?subject=${AppConfig.appName}%20Support%20Request");
     if (!await launchUrl(url)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

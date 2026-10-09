@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -66,7 +68,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     const Expanded(
                       child: Center(
                         child: Text(
-                          'About KULLOMA DATA',
+                          'About ${AppConfig.appName}',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -105,7 +107,7 @@ class _AboutScreenState extends State<AboutScreen> {
           
           const SizedBox(height: 24),
           Text(
-            'This will notify you if an update is available. Keeping your KULLOMA DATA app updated ensures you get the most out of our services.',
+            'This will notify you if an update is available. Keeping your ${AppConfig.appName} app updated ensures you get the most out of our services.',
             style: TextStyle(
               color: textDim,
               fontSize: 14,

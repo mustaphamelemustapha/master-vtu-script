@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -83,7 +85,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
     try {
       final success = await BiometricService.authenticate(
-        reason: 'Authenticate to unlock KULLOMA DATA',
+        reason: 'Authenticate to unlock ${AppConfig.appName}',
       );
       if (success && mounted) {
         final session = context.read<SessionController>();
@@ -236,7 +238,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
                           // Main Lock Title
                           Text(
-                            'KULLOMA DATA is locked',
+                            '${AppConfig.appName} is locked',
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w800,
                               fontSize: 22,

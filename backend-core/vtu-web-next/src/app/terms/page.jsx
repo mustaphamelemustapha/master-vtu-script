@@ -1,8 +1,8 @@
 import React from 'react';
 
 export const metadata = {
-  title: 'Terms & Conditions | KULLOMA DATA',
-  description: 'Terms and Conditions of Service for KULLOMA DATA application and web portal.',
+  title: `Terms & Conditions | ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
+  description: `Terms and Conditions of Service for ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} application and web portal.`,
 };
 
 export default function TermsAndConditions() {
@@ -59,7 +59,7 @@ export default function TermsAndConditions() {
       <section className="mb-8">
         <h2 className="text-2xl font-bold mb-4 text-slate-900 dark:text-slate-100">6. Contact Us</h2>
         <p className="mb-4 leading-relaxed text-slate-700 dark:text-slate-300">
-          For any clarifications regarding these Terms and Conditions, please contact our support desk at mmtechglobe@gmail.com.
+          For any clarifications regarding these Terms and Conditions, please contact our support desk at {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@vtumaster.com"}.
         </p>
       </section>
 

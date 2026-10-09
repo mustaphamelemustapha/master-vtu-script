@@ -32,7 +32,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 function brandInitials(profile) {
-  const name = String(profile?.full_name || profile?.email || 'KULLOMA DATA').trim();
+  const name = String(profile?.full_name || profile?.email || `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`).trim();
   const parts = name.split(/\s+/).filter(Boolean);
   const letters = parts.slice(0, 2).map((part) => part[0]).join('');
   return (letters || 'AX').toUpperCase();
@@ -53,7 +53,7 @@ const mobilePrimaryMenu = [
 const mobileSettingsMenu = [
   { label: 'Profile', href: '/profile', icon: UserCircle2 },
   { label: 'Security', href: '/profile#security', icon: ShieldCheck },
-  { label: 'Support', href: 'mailto:mmtechglobe@gmail.com', icon: Headphones, external: true },
+  { label: 'Support', href: 'mailto:{process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@vtumaster.com"}', icon: Headphones, external: true },
   { label: 'WhatsApp Channel', href: 'https://whatsapp.com/channel/0029VbCanujEawdvqLAYu83T', icon: Headphones, external: true },
   { label: 'TikTok Page', href: 'https://www.tiktok.com/@meledata_ng', icon: Tv2, external: true },
 ];
@@ -189,10 +189,10 @@ export function AppShell({ children }) {
       <aside className="hidden border-r border-border bg-card p-5 text-card-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
         <Link href="/dashboard" className="flex items-center gap-3 rounded-2xl border border-border bg-secondary px-4 py-3">
           <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl bg-card ring-1 ring-border">
-            <img src="/brand/KullomaData.jpeg" alt="KULLOMA DATA logo" className="h-full w-full object-contain" />
+            <img src={process.env.NEXT_PUBLIC_LOGO_URL || "/brand/KullomaData.jpeg"} alt={`${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} logo`} className="h-full w-full object-contain" />
           </div>
           <div>
-            <div className="text-sm font-semibold text-foreground">KULLOMA DATA</div>
+            <div className="text-sm font-semibold text-foreground">{process.env.NEXT_PUBLIC_APP_NAME || "Kulloma Data"}</div>
             <div className="text-xs text-muted-foreground">Fintech dashboard</div>
           </div>
         </Link>
@@ -275,11 +275,9 @@ export function AppShell({ children }) {
             </Button>
             <div className="min-w-0 flex-1 md:hidden">
               <div className="truncate text-sm font-semibold text-foreground">
-                {activePage?.label || 'KULLOMA DATA'}
+                {activePage?.label || `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`}
               </div>
-              <div className="truncate text-[11px] text-muted-foreground">
-                KULLOMA DATA
-              </div>
+              <div className="truncate text-[11px] text-muted-foreground">{process.env.NEXT_PUBLIC_APP_NAME || "Kulloma Data"}</div>
             </div>
             <div className="hidden h-11 flex-1 items-center gap-3 rounded-2xl border border-border bg-card px-4 md:flex">
               <Search className="h-4 w-4 text-muted-foreground" />
@@ -374,10 +372,10 @@ export function AppShell({ children }) {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-card ring-1 ring-border">
-                        <img src="/brand/KullomaData.jpeg" alt="KULLOMA DATA logo" className="h-full w-full object-contain" />
+                        <img src={process.env.NEXT_PUBLIC_LOGO_URL || "/brand/KullomaData.jpeg"} alt={`${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} logo`} className="h-full w-full object-contain" />
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold tracking-tight text-foreground">KULLOMA DATA</div>
+                        <div className="truncate text-sm font-semibold tracking-tight text-foreground">{process.env.NEXT_PUBLIC_APP_NAME || "Kulloma Data"}</div>
                         <div className="truncate text-[11px] text-muted-foreground">{profile.full_name || profile.email || 'Wallet workspace'}</div>
                       </div>
                     </div>

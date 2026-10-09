@@ -16,13 +16,16 @@ class PaystackError(RuntimeError):
 
 
 from app.core.database import SessionLocal
-from app.models.system_settings import SystemSettings
+from app.models.integration import PaymentGateway
 
 def _headers() -> dict:
     db = SessionLocal()
     try:
-        db_settings = db.query(SystemSettings).first()
-        secret = db_settings.paystack_secret_key if db_settings and db_settings.paystack_secret_key else settings.paystack_secret_key
+        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "paystack").first()
+        if db_settings and db_settings.is_active:
+            secret = db_settings.secret_key or settings.paystack_secret_key
+        else:
+            secret = settings.paystack_secret_key
     finally:
         db.close()
     return {"Authorization": f"Bearer {secret}", "Content-Type": "application/json"}
@@ -78,8 +81,8 @@ def verify_paystack_signature(body: bytes, signature: str) -> bool:
 
     db = SessionLocal()
     try:
-        db_settings = db.query(SystemSettings).first()
-        db_secret = db_settings.paystack_secret_key if db_settings and db_settings.paystack_secret_key else None
+        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "paystack").first()
+        db_secret = db_settings.secret_key if db_settings and db_settings.is_active else None
     finally:
         db.close()
         

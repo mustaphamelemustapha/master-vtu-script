@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -316,7 +318,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   String _receiptSenderFor() {
     final user = context.read<SessionController>().user;
     final name = user?['full_name'];
-    return _firstText([name, 'KULLOMA DATA User'], fallback: 'KULLOMA DATA User');
+    return _firstText([name, '${AppConfig.appName} User'], fallback: '${AppConfig.appName} User');
   }
 
   String _receiptReferenceFor(Map<String, dynamic> tx) {
@@ -489,7 +491,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(6),
                                     child: Image.asset(
-                                      'assets/brand/KullomaData.jpeg',
+                                      AppConfig.logoAssetPath,
                                       fit: BoxFit.contain,
                                       errorBuilder: (c, e, s) => Icon(
                                         _iconFor(tx),
@@ -857,7 +859,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final user = context.watch<SessionController>().user ?? {};
-    final name = (user['full_name'] ?? user['name'] ?? 'KULLOMA DATA User')
+    final name = (user['full_name'] ?? user['name'] ?? '${AppConfig.appName} User')
         .toString()
         .trim();
 

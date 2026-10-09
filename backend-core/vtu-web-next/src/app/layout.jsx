@@ -3,11 +3,11 @@ import { LegacyCacheCleanup } from '@/components/legacy-cache-cleanup';
 
 export const metadata = {
   title: {
-    default: 'KULLOMA DATA',
-    template: '%s | KULLOMA DATA',
+    default: `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
+    template: `%s | ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
   },
-  description: 'Premium fintech dashboard for KULLOMA DATA',
-  applicationName: 'KULLOMA DATA',
+  description: `Premium fintech dashboard for ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
+  applicationName: `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
   metadataBase: new URL('https://axisvtu.com'),
   icons: {
     icon: '/brand/KullomaData.jpeg',

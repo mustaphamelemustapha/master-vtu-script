@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:ui' as ui;
 import '../utils/fast_route.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +26,7 @@ import '../widgets/insufficient_funds_sheet.dart';
 import '../utils/balance_util.dart';
 import '../widgets/elite_phone_input.dart';
 import '../widgets/epic_purchase_summary.dart';
-import '../widgets/kulloma_data_loader.dart';
+import '../widgets/dynamic_brand_loader.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:flutter_native_contact_picker/model/contact.dart' as native_contact;
@@ -793,7 +795,7 @@ class _DataScreenState extends State<DataScreen> {
         'message': uncertain
             ? 'Order submitted. Provider confirmation is delayed. Check History shortly.'
             : message,
-        'provider': 'KULLOMA DATA',
+        'provider': AppConfig.appName,
       });
     } finally {
       PurchaseLoadingOverlay.hide();
@@ -1295,7 +1297,7 @@ class _DataScreenState extends State<DataScreen> {
                     if (_loadingPlans && _plans.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(child: KullomaDataLoader(size: 80.0)),
+                        child: Center(child: DynamicBrandLoader(size: 80.0)),
                       )
                     else if (_error != null)
                       const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
@@ -3868,7 +3870,7 @@ class _ShareableReceipt extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(6),
                     child: Image.asset(
-                      'assets/brand/KullomaData.jpeg',
+                      AppConfig.logoAssetPath,
                       fit: BoxFit.contain,
                       errorBuilder: (c, e, s) => Icon(
                         ok ? Icons.local_florist : Icons.error_outline_rounded,
@@ -3883,7 +3885,7 @@ class _ShareableReceipt extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'KULLOMA DATA',
+                AppConfig.appName,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -3948,7 +3950,7 @@ class _ShareableReceipt extends StatelessWidget {
               ),
               _ReceiptTableItem(
                 label: 'Provider',
-                value: 'KULLOMA DATA',
+                value: AppConfig.appName,
                 bold: true,
               ),
               _ReceiptTableItem(
@@ -3987,7 +3989,7 @@ class _ShareableReceipt extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 24),
               const Text(
-                'kullomadata.com',
+                AppConfig.supportDomain,
                 style: TextStyle(color: Colors.grey, fontSize: 11),
               ),
             ],

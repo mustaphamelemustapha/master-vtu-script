@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 
 import 'theme_toggle_button.dart';
@@ -113,7 +115,7 @@ class AuthHeroBlock extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(compact ? 20 : 28),
                       child: Image.asset(
-                        'assets/brand/KullomaData.jpeg',
+                        AppConfig.logoAssetPath,
                         width: compact ? logoSize * 0.8 : logoSize,
                         height: compact ? logoSize * 0.8 : logoSize,
                         fit: BoxFit.cover,

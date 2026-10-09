@@ -9,14 +9,18 @@ settings = get_settings()
 
 
 from app.core.database import SessionLocal
-from app.models.system_settings import SystemSettings
+from app.models.integration import PaymentGateway
 
 def _basic_auth() -> str:
     db = SessionLocal()
     try:
-        db_settings = db.query(SystemSettings).first()
-        api_key = db_settings.monnify_api_key if db_settings and db_settings.monnify_api_key else settings.monnify_api_key
-        secret_key = db_settings.monnify_secret_key if db_settings and db_settings.monnify_secret_key else settings.monnify_secret_key
+        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "monnify").first()
+        if db_settings and db_settings.is_active:
+            api_key = db_settings.public_key or settings.monnify_api_key
+            secret_key = db_settings.secret_key or settings.monnify_secret_key
+        else:
+            api_key = settings.monnify_api_key
+            secret_key = settings.monnify_secret_key
     finally:
         db.close()
     token = f"{api_key}:{secret_key}"
@@ -56,8 +60,11 @@ def init_monnify_transaction(email: str, name: str, amount: float, reference: st
     payment_methods = [m.strip() for m in settings.monnify_payment_methods.split(",") if m.strip()]
     db = SessionLocal()
     try:
-        db_settings = db.query(SystemSettings).first()
-        contract_code = db_settings.monnify_contract_code if db_settings and db_settings.monnify_contract_code else settings.monnify_contract_code
+        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "monnify").first()
+        if db_settings and db_settings.is_active:
+            contract_code = db_settings.contract_code or settings.monnify_contract_code
+        else:
+            contract_code = settings.monnify_contract_code
     finally:
         db.close()
         
@@ -104,8 +111,11 @@ def reserve_monnify_account(
     token = get_monnify_token()
     db = SessionLocal()
     try:
-        db_settings = db.query(SystemSettings).first()
-        contract_code = db_settings.monnify_contract_code if db_settings and db_settings.monnify_contract_code else settings.monnify_contract_code
+        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "monnify").first()
+        if db_settings and db_settings.is_active:
+            contract_code = db_settings.contract_code or settings.monnify_contract_code
+        else:
+            contract_code = settings.monnify_contract_code
     finally:
         db.close()
 
@@ -185,6 +195,14 @@ def verify_monnify_signature(body: bytes, signature: str) -> bool:
         keys.append(settings.monnify_webhook_secret)
     if settings.monnify_secret_key:
         keys.append(settings.monnify_secret_key)
+        
+    db = SessionLocal()
+    try:
+        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "monnify").first()
+        if db_settings and db_settings.is_active and db_settings.secret_key:
+            keys.append(db_settings.secret_key)
+    finally:
+        db.close()
         
     for secret in keys:
         # Monnify docs specify HMAC-SHA512 of request body using client secret key

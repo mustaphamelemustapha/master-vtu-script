@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import '../utils/fast_route.dart';
 import 'package:flutter/services.dart';
@@ -103,7 +105,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                           const Divider(height: 1, indent: 64, endIndent: 16),
                           _SecurityTile(
                             icon: Icons.dialpad_rounded,
-                            title: 'Change KULLOMA DATA PIN',
+                            title: 'Change ${AppConfig.appName} PIN',
                             subtitle: 'Update your 4-digit transaction PIN',
                             onTap: () => Navigator.push(
                               context,

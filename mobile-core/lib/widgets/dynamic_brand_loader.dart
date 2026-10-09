@@ -1,15 +1,17 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 
-class KullomaDataLoader extends StatefulWidget {
-  const KullomaDataLoader({super.key, this.size = 60.0});
+class DynamicBrandLoader extends StatefulWidget {
+  const DynamicBrandLoader({super.key, this.size = 60.0});
 
   final double size;
 
   @override
-  State<KullomaDataLoader> createState() => _KullomaDataLoaderState();
+  State<DynamicBrandLoader> createState() => _DynamicBrandLoaderState();
 }
 
-class _KullomaDataLoaderState extends State<KullomaDataLoader>
+class _DynamicBrandLoaderState extends State<DynamicBrandLoader>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
@@ -62,7 +64,7 @@ class _KullomaDataLoaderState extends State<KullomaDataLoader>
                   ],
                 ),
                 child: Image.asset(
-                  'assets/brand/KullomaData.jpeg', // The clean icon
+                  AppConfig.logoAssetPath, // The clean icon
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     // Fallback to primary color if image fails

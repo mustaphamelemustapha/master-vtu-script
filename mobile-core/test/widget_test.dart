@@ -7,10 +7,10 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:axisvtu_flutter/app.dart';
+import 'package:kullomadata_flutter/app.dart';
 
 void main() {
-  testWidgets('MELE DATA boots to login', (WidgetTester tester) async {
+  testWidgets('KullomaData boots to login', (WidgetTester tester) async {
     await tester.pumpWidget(const AxisVTUApp());
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);

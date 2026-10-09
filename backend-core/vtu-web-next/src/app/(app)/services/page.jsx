@@ -344,7 +344,7 @@ export default function ServicesPage() {
     <div className="space-y-8 pb-10">
       <PageHeader
         eyebrow="Services"
-        title="KULLOMA DATA Services"
+        title={`${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} Services`}
         description="Everything you need for data, airtime, bills, wallet funding, and transaction tracking in one simple platform."
         actions={(
           <>

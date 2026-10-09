@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -509,7 +511,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _receiptSenderFor() {
     final user = context.read<SessionController>().user;
     final name = user?['full_name'];
-    return _firstText([name, 'KULLOMA DATA User'], fallback: 'KULLOMA DATA User');
+    return _firstText([name, '${AppConfig.appName} User'], fallback: '${AppConfig.appName} User');
   }
 
   String _receiptReferenceFor(Map<String, dynamic> tx) {
@@ -691,7 +693,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(6),
                                     child: Image.asset(
-                                      'assets/brand/KullomaData.jpeg',
+                                      AppConfig.logoAssetPath,
                                       fit: BoxFit.contain,
                                       errorBuilder: (c, e, s) => Icon(
                                         _iconFor(tx),

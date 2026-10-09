@@ -1,8 +1,8 @@
 import React from 'react';
 
 export const metadata = {
-  title: 'Privacy Policy | KULLOMA DATA',
-  description: 'Privacy Policy for KULLOMA DATA mobile application and services.',
+  title: `Privacy Policy | ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
+  description: `Privacy Policy for ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} mobile application and services.`,
 };
 
 export default function PrivacyPolicy() {
@@ -65,7 +65,7 @@ export default function PrivacyPolicy() {
       <section className="mb-8">
         <h2 className="text-2xl font-bold mb-4 text-slate-900 dark:text-slate-100">6. Contact Us</h2>
         <p className="mb-4 leading-relaxed text-slate-700 dark:text-slate-300">
-          If you have any questions about this Privacy Policy, please contact us at mmtechglobe@gmail.com.
+          If you have any questions about this Privacy Policy, please contact us at {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@vtumaster.com"}.
         </p>
       </section>
 

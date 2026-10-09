@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -26,7 +28,7 @@ class InteractiveNotificationBanner extends StatefulWidget {
     required String message,
     String? soundType,
     String? imageUrl,
-    String logoAsset = 'assets/brand/KullomaData.jpeg',
+    String logoAsset = AppConfig.logoAssetPath,
   }) {
     // Generate tactile feedback to simulate native notification arrival
     HapticFeedback.lightImpact();

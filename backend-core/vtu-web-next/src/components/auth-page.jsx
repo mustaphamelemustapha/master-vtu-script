@@ -169,9 +169,7 @@ export function AuthPage({ initialMode, refCode: presetRef }) {
       {isRegister ? null : (
         <header className="border-b border-slate-800/60 bg-slate-900/40 backdrop-blur-md">
           <div className="mx-auto flex h-12 max-w-md items-center justify-between px-4">
-            <Link href="/" className="text-[15px] font-bold text-white tracking-tight">
-              KULLOMA DATA
-            </Link>
+            <Link href="/" className="text-[15px] font-bold text-white tracking-tight">{process.env.NEXT_PUBLIC_APP_NAME || "Kulloma Data"}</Link>
             <div className="flex items-center gap-2">
               <Link
                 href="/register"
@@ -198,13 +196,13 @@ export function AuthPage({ initialMode, refCode: presetRef }) {
             {/* Logo + heading */}
             <div className="text-center mb-7">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 ring-1 ring-slate-700">
-                <img src="/brand/KullomaData.jpeg" alt="KULLOMA DATA" className="h-8 w-8 object-contain" />
+                <img src={process.env.NEXT_PUBLIC_LOGO_URL || "/brand/KullomaData.jpeg"} alt={`${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`} className="h-8 w-8 object-contain" />
               </div>
               <h1 className="text-[22px] font-semibold text-white tracking-[-0.02em]">
                 {isRegister ? 'Create your account' : 'Welcome back'}
               </h1>
               <p className="mt-1 text-[13px] text-slate-400">
-                {isRegister ? "A few details and you're in" : 'Sign in to your KULLOMA DATA account'}
+                {isRegister ? "A few details and you're in" : `Sign in to your ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} account`}
               </p>
             </div>
 
@@ -386,7 +384,7 @@ export function AuthPage({ initialMode, refCode: presetRef }) {
                 </>
               ) : (
                 <>
-                  New to KULLOMA DATA?{' '}
+                  New to {process.env.NEXT_PUBLIC_APP_NAME || "Kulloma Data"}?{' '}
                   <Link href="/register" className="text-blue-400 hover:text-blue-300 transition-colors font-medium">Create an account</Link>
                 </>
               )}

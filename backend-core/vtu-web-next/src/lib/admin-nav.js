@@ -9,6 +9,7 @@ import {
   Users,
   ReceiptText,
   Gift,
+  Blocks,
 } from 'lucide-react';
 
 export const adminNav = [
@@ -19,6 +20,7 @@ export const adminNav = [
   { label: 'Services', href: '/admin/services', icon: Activity },
   { label: 'Data Plans', href: '/admin/data-plans', icon: PackageSearch },
   { label: 'Referrals', href: '/admin/referrals', icon: Gift },
+  { label: 'Integrations', href: '/admin/integrations', icon: Blocks },
   { label: 'Support', href: '/admin/support', icon: Headset },
   { label: 'Settings', href: '/admin/settings', icon: Settings },
 ];

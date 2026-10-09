@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -59,7 +61,7 @@ class _PurchaseResultSheetState extends State<PurchaseResultSheet> {
         if (!mounted) return;
         InteractiveNotificationBanner.show(
           context,
-          title: 'KULLOMA DATA',
+          title: AppConfig.appName,
           message: widget.subtitle.isNotEmpty ? widget.subtitle : '${widget.title} transaction was successful.',
         );
       });
@@ -320,7 +322,7 @@ class DetailedReceiptImage extends StatelessWidget {
                   ],
                 ),
                 child: Image.asset(
-                  'assets/brand/KullomaData.jpeg',
+                  AppConfig.logoAssetPath,
                   height: 52,
                   fit: BoxFit.contain,
                   errorBuilder: (c, e, s) => Icon(
@@ -381,7 +383,7 @@ class DetailedReceiptImage extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 24),
               const Text(
-                'kullomadata.com',
+                AppConfig.supportDomain,
                 style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.w500),
               ),
             ],

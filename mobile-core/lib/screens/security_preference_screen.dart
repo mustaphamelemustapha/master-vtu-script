@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/session.dart';
@@ -123,7 +125,7 @@ class _SecurityPreferenceScreenState extends State<SecurityPreferenceScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 40),
                 child: Text(
-                  'Choose how you\'d like to protect your KULLOMA DATA account',
+                  'Choose how you\'d like to protect your ${AppConfig.appName} account',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: isDark ? SlateColors.shade400 : SlateColors.shade600,

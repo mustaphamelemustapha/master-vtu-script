@@ -4,7 +4,7 @@ export function middleware(request) {
   const host = request.headers.get('host') || '';
   if (host.includes('axisvtu.com')) {
     const url = request.nextUrl.clone();
-    url.hostname = 'kullomadata.com';
+    url.hostname = process.env.NEXT_PUBLIC_DOMAIN || 'kullomadata.com';
     url.protocol = 'https';
     url.port = '';
     return NextResponse.redirect(url, 301);

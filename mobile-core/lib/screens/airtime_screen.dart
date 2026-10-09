@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -465,7 +467,7 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
         ok: ok,
         time: _formatDate(DateTime.now()),
         sender: userName,
-        provider: 'KULLOMA DATA',
+        provider: AppConfig.appName,
         type: 'Airtime',
         network: _network.toUpperCase(),
         phone: phone,
@@ -1023,7 +1025,7 @@ class _AirtimeAmountScreenState extends State<AirtimeAmountScreen> {
     final Map<String, String> details = {
       'Date & Time': DateTime.now().toString().substring(0, 16),
       'Sender': userName,
-      'Provider': 'KULLOMA DATA',
+      'Provider': AppConfig.appName,
       'Transaction Type': 'Airtime Recharge',
       'Network': widget.network.toUpperCase(),
       'Phone Number': widget.phone,
@@ -2244,7 +2246,7 @@ class _ShareableReceipt extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(6),
                     child: Image.asset(
-                      'assets/brand/KullomaData.jpeg',
+                      AppConfig.logoAssetPath,
                       fit: BoxFit.contain,
                       errorBuilder: (c, e, s) => Icon(
                         ok ? Icons.local_florist : Icons.error_outline_rounded,
@@ -2257,7 +2259,7 @@ class _ShareableReceipt extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'KULLOMA DATA',
+                AppConfig.appName,
                 style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
               ),
               const Text(
@@ -2303,7 +2305,7 @@ class _ShareableReceipt extends StatelessWidget {
               const SizedBox(height: 24),
               _ReceiptTableItem(label: 'Time', value: time),
               _ReceiptTableItem(label: 'Sender Name', value: sender, bold: true),
-              _ReceiptTableItem(label: 'Provider', value: 'KULLOMA DATA', bold: true),
+              _ReceiptTableItem(label: 'Provider', value: AppConfig.appName, bold: true),
               _ReceiptTableItem(label: 'Type', value: type, bold: true),
               _ReceiptTableItem(label: 'Network', value: network, bold: true),
               _ReceiptTableItem(label: 'Receiver Phone', value: phone, bold: true),
@@ -2312,7 +2314,7 @@ class _ShareableReceipt extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 24),
               const Text(
-                'kullomadata.com',
+                AppConfig.supportDomain,
                 style: TextStyle(color: Colors.grey, fontSize: 11),
               ),
             ],

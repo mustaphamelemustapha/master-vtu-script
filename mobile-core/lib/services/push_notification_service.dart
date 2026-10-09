@@ -59,8 +59,8 @@ class PushNotificationService {
         try {
           // Unsubscribe from the old shared topic so we don't get MZDATA pushes
           await messaging.unsubscribeFromTopic('all_users');
-          // Subscribe to the new KULLOMA DATA exclusive topic
-          await messaging.subscribeToTopic('kullomadata_users');
+          // Subscribe to the new ${AppConfig.appName} exclusive topic
+          await messaging.subscribeToTopic(AppConfig.topicName);
           debugPrint("[PushNotification] Subscribed to broadcast topic: kullomadata_users");
         } catch (topicExc) {
           debugPrint("[PushNotification] Failed to manage topic subscriptions: $topicExc");
@@ -90,7 +90,7 @@ class PushNotificationService {
           debugPrint('Message also contained a notification: ${message.notification}');
           final context = navigatorKey.currentContext;
           if (context != null && context.mounted) {
-            final title = message.notification?.title ?? 'KULLOMA DATA';
+            final title = message.notification?.title ?? AppConfig.appName;
             final body = message.notification?.body ?? '';
             final soundType = message.data['sound_type'] as String?;
             final imageUrl = message.notification?.android?.imageUrl ?? message.notification?.apple?.imageUrl;

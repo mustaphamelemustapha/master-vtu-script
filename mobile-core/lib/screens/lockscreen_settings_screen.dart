@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -246,7 +248,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Require unlock to open KULLOMA DATA',
+                              'Require unlock to open ${AppConfig.appName}',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
@@ -268,7 +270,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 24),
                       child: Text(
-                        'Lock KULLOMA DATA every time you open it. Unlock with Face ID or your transaction PIN — the PIN works offline once you\'ve confirmed it once.',
+                        'Lock ${AppConfig.appName} every time you open it. Unlock with Face ID or your transaction PIN — the PIN works offline once you\'ve confirmed it once.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,

@@ -134,7 +134,7 @@ export default function WalletPage() {
                   </span>
                 </div>
                 <div className="mt-3 text-3xl font-bold tracking-[0.12em] text-foreground font-mono">{activeAccount.account_number}</div>
-                <div className="mt-3 text-sm font-black text-foreground uppercase tracking-wide">ACCOUNT NAME: {String(activeAccount.account_name || 'KULLOMA DATA Wallet').toUpperCase()}</div>
+                <div className="mt-3 text-sm font-black text-foreground uppercase tracking-wide">ACCOUNT NAME: {String(activeAccount.account_name || `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} Wallet`).toUpperCase()}</div>
                 <Button variant="secondary" className="mt-4 w-full rounded-2xl" onClick={() => copy(activeAccount.account_number)}>
                   <Copy className="h-4 w-4 mr-2" />
                   Copy Account Number

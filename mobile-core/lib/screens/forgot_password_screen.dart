@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -332,7 +334,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                         child: Center(
                           child: Image.asset(
-                            'assets/brand/KullomaData.jpeg',
+                            AppConfig.logoAssetPath,
                             width: 44,
                             height: 44,
                           ),
@@ -343,7 +345,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     
                     // Main Title
                     Text(
-                      'KULLOMA DATA',
+                      AppConfig.appName,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 32,

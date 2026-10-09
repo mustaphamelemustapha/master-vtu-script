@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -455,7 +457,7 @@ class _ExamScreenState extends State<ExamScreen> {
     final Map<String, String> details = {
       'Date & Time': DateTime.now().toString().substring(0, 16),
       'Sender': userName,
-      'Provider': 'KULLOMA DATA',
+      'Provider': AppConfig.appName,
       'Transaction Type': 'Exam PIN Purchase',
       'Exam Board': _exam.toUpperCase(),
       if (_selectedPackage != null && _packages.isNotEmpty)

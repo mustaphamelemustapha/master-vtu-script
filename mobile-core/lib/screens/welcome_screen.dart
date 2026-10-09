@@ -63,7 +63,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(const AssetImage('assets/brand/KullomaData.jpeg'), context);
+    precacheImage(const AssetImage(AppConfig.logoAssetPath), context);
   }
 
   @override
@@ -497,7 +497,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(18),
                                         child: Image.asset(
-                                          'assets/brand/KullomaData.jpeg',
+                                          AppConfig.logoAssetPath,
                                           fit: BoxFit.contain,
                                           errorBuilder: (context, error, stackTrace) => Container(
                                             color: Colors.red,
@@ -592,7 +592,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
                             const SizedBox(height: 14),
 
-                            // Brand Title: "KULLOMA DATA", 30sp, FontWeight.w900, #0F172A, letterSpacing: -0.8
+                            // Brand Title: AppConfig.appName, 30sp, FontWeight.w900, #0F172A, letterSpacing: -0.8
                             Text(
                               AppConfig.appName,
                               textAlign: TextAlign.center,

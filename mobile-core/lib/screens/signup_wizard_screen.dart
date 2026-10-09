@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -389,7 +391,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Choose a strong password to protect your KULLOMA DATA wallet and transactions.',
+            'Choose a strong password to protect your ${AppConfig.appName} wallet and transactions.',
             style: GoogleFonts.plusJakartaSans(
               color: isDark ? Colors.white.withValues(alpha: 0.72) : const Color(0xFF475569),
               fontSize: 14,

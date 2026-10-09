@@ -1,4 +1,4 @@
-package com.mmtech.axisvtu
+package com.mmtech.kullomadata
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

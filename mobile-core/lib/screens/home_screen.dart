@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:async';
 import 'dart:ui';
 import 'package:intl/intl.dart';
@@ -40,7 +42,7 @@ import 'wallet_screen.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../services/agent_service.dart';
 import '../models/agent_models.dart';
-import '../widgets/kulloma_data_loader.dart';
+import '../widgets/dynamic_brand_loader.dart';
 
 
 class HomeScreen extends StatefulWidget {
@@ -326,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Agent Benefits in KULLOMA DATA:',
+                    'Agent Benefits in ${AppConfig.appName}:',
                     style: TextStyle(
                       color: textPrimary,
                       fontSize: 15,
@@ -351,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _benefitItem(
                     icon: Icons.share_rounded,
                     title: 'Referrals',
-                    description: 'Invite someone to join KULLOMA DATA using your referral code. Every time they buy data, you earn a commission automatically.',
+                    description: 'Invite someone to join ${AppConfig.appName} using your referral code. Every time they buy data, you earn a commission automatically.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 12),
@@ -1160,7 +1162,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final user = context.watch<SessionController>().user ?? {};
-    final name = (user['full_name'] ?? user['name'] ?? 'KULLOMA DATA User')
+    final name = (user['full_name'] ?? user['name'] ?? '${AppConfig.appName} User')
         .toString()
         .trim();
     final role = (user['role'] ?? 'Member').toString().trim();
@@ -1304,7 +1306,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               Text(
-                                'KULLOMA DATA',
+                                AppConfig.appName,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -1735,13 +1737,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ElevatedButton(
                       onPressed: () async {
                         HapticFeedback.lightImpact();
-                        final referralLink = "https://kullomadata.com/register?ref=$referralCode";
-                        final shareMessage = "Hey! Buy cheap data, airtime, and utility top-ups instantly on KULLOMA DATA. Register using my link: $referralLink";
+                        final referralLink = "https://${AppConfig.supportDomain}/register?ref=$referralCode";
+                        final shareMessage = "Hey! Buy cheap data, airtime, and utility top-ups instantly on ${AppConfig.appName}. Register using my link: $referralLink";
                         
                         try {
                           await Share.share(
                             shareMessage,
-                            subject: "Join KULLOMA DATA",
+                            subject: "Join ${AppConfig.appName}",
                           );
                         } catch (e) {
                           await Clipboard.setData(ClipboardData(text: referralLink));
@@ -1902,7 +1904,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 40),
             Center(
               child: Text(
-                'KULLOMA DATA v1.2.0 • SECURE & TRUSTED',
+                '${AppConfig.appName} v1.2.0 • SECURE & TRUSTED',
                 style: TextStyle(
                   color: muted.withValues(alpha: 0.4),
                   fontSize: 10,
@@ -2488,7 +2490,7 @@ class _RecentActivityEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Your recent purchases and wallet activity will appear here as soon as you start using KULLOMA DATA.',
+            'Your recent purchases and wallet activity will appear here as soon as you start using ${AppConfig.appName}.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
           ),
@@ -3815,7 +3817,7 @@ class _KULLOMADATAAccountActivationDialogState extends State<_KULLOMADATAAccount
                 children: [
                   Expanded(
                     child: Text(
-                      'Generate KULLOMA DATA Account',
+                      'Generate ${AppConfig.appName} Account',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
@@ -3974,7 +3976,7 @@ class _KULLOMADATAAccountActivationDialogState extends State<_KULLOMADATAAccount
               ],
               const SizedBox(height: 16),
               Text(
-                'KULLOMA DATA will not store your ${_option.toUpperCase()} in our system for your safety.',
+                '${AppConfig.appName} will not store your ${_option.toUpperCase()} in our system for your safety.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.brightness == Brightness.dark ? Colors.white60 : Colors.black87,
                   height: 1.4,

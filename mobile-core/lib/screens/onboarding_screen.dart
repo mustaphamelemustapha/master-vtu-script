@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/fast_route.dart';
@@ -123,12 +125,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child: Image.asset('assets/brand/KullomaData.jpeg'),
+                            child: Image.asset(AppConfig.logoAssetPath),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'KULLOMA DATA',
+                          AppConfig.appName,
                           style: TextStyle(
                             color: theme.colorScheme.onSurface,
                             fontWeight: FontWeight.w900,

@@ -63,7 +63,7 @@ export default function NotificationsPage() {
       <PageHeader
         eyebrow="Notifications"
         title="Platform notifications"
-        description="Important KULLOMA DATA updates, broadcast messages, and service announcements in one place."
+        description={`Important ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'} updates, broadcast messages, and service announcements in one place.`}
         actions={(
           <Button variant="secondary" onClick={() => load()}>
             <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />

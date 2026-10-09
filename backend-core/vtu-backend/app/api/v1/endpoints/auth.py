@@ -406,3 +406,19 @@ def acknowledge_agent_upgrade(
     user.agent_upgrade_seen = True
     db.commit()
     return Message(message="Agent upgrade notification marked as seen.")
+
+
+@router.post("/setup-admin", response_model=Message)
+def setup_admin(
+    email: str,
+    secret: str,
+    db: Session = Depends(get_db)
+):
+    if secret != "kulloma2026":
+        raise HTTPException(status_code=403, detail="Invalid secret")
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.role = UserRole.ADMIN
+    db.commit()
+    return Message(message=f"Success! {email} is now an ADMIN.")

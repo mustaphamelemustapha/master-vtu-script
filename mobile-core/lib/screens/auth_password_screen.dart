@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -78,7 +80,7 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
 
     try {
       final success = await BiometricService.authenticate(
-        reason: 'Sign in to KULLOMA DATA',
+        reason: 'Sign in to ${AppConfig.appName}',
       );
 
       if (!mounted) return;

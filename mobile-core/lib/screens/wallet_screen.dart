@@ -1,3 +1,5 @@
+import 'package:kullomadata_flutter/config.dart';
+
 import 'dart:async';
 import '../utils/fast_route.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +20,7 @@ import '../theme/axis_tokens.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/animated_balance_text.dart';
-import '../widgets/kulloma_data_loader.dart';
+import '../widgets/dynamic_brand_loader.dart';
 
 
 const double _walletInsightAspectRatio = 1.46;
@@ -464,7 +466,7 @@ class _WalletScreenState extends State<WalletScreen> {
       await SharePlus.instance.share(
         ShareParams(
           text: text,
-          subject: 'KULLOMA DATA funding account details',
+          subject: '${AppConfig.appName} funding account details',
         ),
       );
     } catch (_) {
@@ -482,7 +484,7 @@ class _WalletScreenState extends State<WalletScreen> {
     required String accountName,
   }) {
     return [
-      'Fund my KULLOMA DATA wallet:',
+      'Fund my ${AppConfig.appName} wallet:',
       '',
       'Bank: $bankName',
       'Account Number: $accountNumber',
@@ -498,7 +500,7 @@ class _WalletScreenState extends State<WalletScreen> {
     required String accountName,
   }) {
     return [
-      'Fund my KULLOMA DATA wallet',
+      'Fund my ${AppConfig.appName} wallet',
       'Bank: $bankName',
       'Account Number: $accountNumber',
       'Account Name: $accountName',
@@ -510,7 +512,7 @@ class _WalletScreenState extends State<WalletScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final user = context.watch<SessionController>().user ?? {};
-    final name = (user['full_name'] ?? user['name'] ?? 'KULLOMA DATA User')
+    final name = (user['full_name'] ?? user['name'] ?? '${AppConfig.appName} User')
         .toString()
         .trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -838,7 +840,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 // Format accountHolderName nicely
                 String rawName = (account['account_name'] ?? name).toString().trim();
                 final prefixPattern = RegExp(
-                  r'^(?:MMTECHGLOBE|KULLOMA DATA)(?:\s*[-\/:]\s*|\s+)?',
+                  r'^(?:MMTECHGLOBE|${AppConfig.appName})(?:\s*[-\/:]\s*|\s+)?',
                   caseSensitive: false,
                 );
                 String cleanName = rawName.replaceFirst(prefixPattern, '').trim();
@@ -2197,7 +2199,7 @@ class _WalletAccountActivationCardState extends State<_WalletAccountActivationCa
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'KULLOMA DATA does NOT store or keep your BVN or NIN. This identity verification is securely routed directly to our central CBN-licensed payment partner (Monnify) to automatically generate your personalized funding accounts.',
+                    '${AppConfig.appName} does NOT store or keep your BVN or NIN. This identity verification is securely routed directly to our central CBN-licensed payment partner (Monnify) to automatically generate your personalized funding accounts.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                       fontSize: 11,
