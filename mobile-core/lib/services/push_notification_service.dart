@@ -59,7 +59,7 @@ class PushNotificationService {
         try {
           // Unsubscribe from the old shared topic so we don't get MZDATA pushes
           await messaging.unsubscribeFromTopic('all_users');
-          // Subscribe to the new MELE DATA exclusive topic
+          // Subscribe to the new KULLOMA DATA exclusive topic
           await messaging.subscribeToTopic('meledata_users');
           debugPrint("[PushNotification] Subscribed to broadcast topic: meledata_users");
         } catch (topicExc) {
@@ -90,7 +90,7 @@ class PushNotificationService {
           debugPrint('Message also contained a notification: ${message.notification}');
           final context = navigatorKey.currentContext;
           if (context != null && context.mounted) {
-            final title = message.notification?.title ?? 'MELE DATA';
+            final title = message.notification?.title ?? 'KULLOMA DATA';
             final body = message.notification?.body ?? '';
             final soundType = message.data['sound_type'] as String?;
             final imageUrl = message.notification?.android?.imageUrl ?? message.notification?.apple?.imageUrl;

@@ -174,7 +174,7 @@ class SessionController extends ChangeNotifier {
         try {
           _lastUser = jsonDecode(lastUserJson) as Map<String, dynamic>;
           
-          // Invalidate legacy cached profiles that contain "AxisVTU" or "Axis" in the name
+          // Invalidate legacy cached profiles that contain "KullomaData" or "Axis" in the name
           final nameStr = (_lastUser?['full_name'] ?? _lastUser?['name'] ?? '').toString().toLowerCase();
           if (nameStr.contains('axisvtu') || nameStr.contains('axis vtu') || nameStr.trim() == 'axis') {
             _lastUser = null;

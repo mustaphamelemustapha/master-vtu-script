@@ -113,7 +113,7 @@ class AuthBackdrop extends StatelessWidget {
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          'MELE DATA',
+                          'KULLOMA DATA',
                           style: TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.w900,
@@ -238,7 +238,7 @@ class _BrandPill extends StatelessWidget {
           Image.asset('assets/brand/meledata-icon.png', width: 18, height: 18),
           const SizedBox(width: 8),
           Text(
-            'MELE DATA',
+            'KULLOMA DATA',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,

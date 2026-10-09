@@ -455,7 +455,7 @@ class _ExamScreenState extends State<ExamScreen> {
     final Map<String, String> details = {
       'Date & Time': DateTime.now().toString().substring(0, 16),
       'Sender': userName,
-      'Provider': 'MELE DATA',
+      'Provider': 'KULLOMA DATA',
       'Transaction Type': 'Exam PIN Purchase',
       'Exam Board': _exam.toUpperCase(),
       if (_selectedPackage != null && _packages.isNotEmpty)

@@ -464,7 +464,7 @@ class _WalletScreenState extends State<WalletScreen> {
       await SharePlus.instance.share(
         ShareParams(
           text: text,
-          subject: 'MELE DATA funding account details',
+          subject: 'KULLOMA DATA funding account details',
         ),
       );
     } catch (_) {
@@ -482,7 +482,7 @@ class _WalletScreenState extends State<WalletScreen> {
     required String accountName,
   }) {
     return [
-      'Fund my MELE DATA wallet:',
+      'Fund my KULLOMA DATA wallet:',
       '',
       'Bank: $bankName',
       'Account Number: $accountNumber',
@@ -498,7 +498,7 @@ class _WalletScreenState extends State<WalletScreen> {
     required String accountName,
   }) {
     return [
-      'Fund my MELE DATA wallet',
+      'Fund my KULLOMA DATA wallet',
       'Bank: $bankName',
       'Account Number: $accountNumber',
       'Account Name: $accountName',
@@ -510,7 +510,7 @@ class _WalletScreenState extends State<WalletScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final user = context.watch<SessionController>().user ?? {};
-    final name = (user['full_name'] ?? user['name'] ?? 'MELE DATA User')
+    final name = (user['full_name'] ?? user['name'] ?? 'KULLOMA DATA User')
         .toString()
         .trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -838,7 +838,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 // Format accountHolderName nicely
                 String rawName = (account['account_name'] ?? name).toString().trim();
                 final prefixPattern = RegExp(
-                  r'^(?:MMTECHGLOBE|MELE DATA)(?:\s*[-\/:]\s*|\s+)?',
+                  r'^(?:MMTECHGLOBE|KULLOMA DATA)(?:\s*[-\/:]\s*|\s+)?',
                   caseSensitive: false,
                 );
                 String cleanName = rawName.replaceFirst(prefixPattern, '').trim();
@@ -2197,7 +2197,7 @@ class _WalletAccountActivationCardState extends State<_WalletAccountActivationCa
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'MELE DATA does NOT store or keep your BVN or NIN. This identity verification is securely routed directly to our central CBN-licensed payment partner (Monnify) to automatically generate your personalized funding accounts.',
+                    'KULLOMA DATA does NOT store or keep your BVN or NIN. This identity verification is securely routed directly to our central CBN-licensed payment partner (Monnify) to automatically generate your personalized funding accounts.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                       fontSize: 11,

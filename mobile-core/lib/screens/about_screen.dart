@@ -66,7 +66,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     const Expanded(
                       child: Center(
                         child: Text(
-                          'About MELE DATA',
+                          'About KULLOMA DATA',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -105,7 +105,7 @@ class _AboutScreenState extends State<AboutScreen> {
           
           const SizedBox(height: 24),
           Text(
-            'This will notify you if an update is available. Keeping your MELE DATA app updated ensures you get the most out of our services.',
+            'This will notify you if an update is available. Keeping your KULLOMA DATA app updated ensures you get the most out of our services.',
             style: TextStyle(
               color: textDim,
               fontSize: 14,

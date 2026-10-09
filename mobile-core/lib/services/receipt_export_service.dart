@@ -14,7 +14,7 @@ class ReceiptExportService {
     required List<ReceiptField> fields,
   }) {
     final buffer = StringBuffer();
-    buffer.writeln('MELE DATA');
+    buffer.writeln('KULLOMA DATA');
     buffer.writeln('Transaction receipt');
     buffer.writeln('');
     buffer.writeln('Status: ${status.toUpperCase()}');
@@ -32,7 +32,7 @@ class ReceiptExportService {
       buffer.writeln(value);
       buffer.writeln('');
     }
-    buffer.writeln('MELE DATA');
+    buffer.writeln('KULLOMA DATA');
     return buffer.toString();
   }
 
@@ -77,8 +77,8 @@ class ReceiptExportService {
       await SharePlus.instance.share(
         ShareParams(
           files: [file],
-          subject: 'MELE DATA receipt',
-          text: 'MELE DATA receipt image ready to save or share.',
+          subject: 'KULLOMA DATA receipt',
+          text: 'KULLOMA DATA receipt image ready to save or share.',
           fileNameOverrides: [filename],
         ),
       );
@@ -112,8 +112,8 @@ class ReceiptExportService {
       await SharePlus.instance.share(
         ShareParams(
           files: [file],
-          subject: 'MELE DATA receipt',
-          text: 'MELE DATA receipt image.',
+          subject: 'KULLOMA DATA receipt',
+          text: 'KULLOMA DATA receipt image.',
           fileNameOverrides: [filename],
         ),
       );
@@ -147,8 +147,8 @@ class ReceiptExportService {
       await SharePlus.instance.share(
         ShareParams(
           files: [file],
-          subject: 'MELE DATA receipt',
-          text: 'MELE DATA receipt file ready to save.',
+          subject: 'KULLOMA DATA receipt',
+          text: 'KULLOMA DATA receipt file ready to save.',
           fileNameOverrides: [filename],
         ),
       );
@@ -186,7 +186,7 @@ class ReceiptExportService {
     );
     try {
       await SharePlus.instance.share(
-        ShareParams(text: text, subject: 'MELE DATA receipt'),
+        ShareParams(text: text, subject: 'KULLOMA DATA receipt'),
       );
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));

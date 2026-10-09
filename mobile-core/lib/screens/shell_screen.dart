@@ -54,7 +54,7 @@ class _ShellScreenState extends State<ShellScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Update Available'),
           content: const Text(
-            'A new version of MELE DATA is available. Update now to enjoy the latest features and improvements.',
+            'A new version of KULLOMA DATA is available. Update now to enjoy the latest features and improvements.',
           ),
           actions: [
             TextButton(

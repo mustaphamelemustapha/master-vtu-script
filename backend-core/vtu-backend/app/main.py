@@ -92,8 +92,8 @@ allow_origins = list(
             "https://axisvtu.vercel.app",
             "https://axisvtu.com",
             "https://www.axisvtu.com",
-            "https://meledata.ng",
-            "https://www.meledata.ng",
+            "https://kullomadata.com",
+            "https://www.kullomadata.com",
             "https://meledata.vercel.app",
             *([frontend_origin] if frontend_origin else []),
         ]

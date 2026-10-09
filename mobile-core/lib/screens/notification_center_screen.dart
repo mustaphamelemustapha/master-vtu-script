@@ -316,7 +316,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   String _receiptSenderFor() {
     final user = context.read<SessionController>().user;
     final name = user?['full_name'];
-    return _firstText([name, 'MELE DATA User'], fallback: 'MELE DATA User');
+    return _firstText([name, 'KULLOMA DATA User'], fallback: 'KULLOMA DATA User');
   }
 
   String _receiptReferenceFor(Map<String, dynamic> tx) {
@@ -857,7 +857,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final user = context.watch<SessionController>().user ?? {};
-    final name = (user['full_name'] ?? user['name'] ?? 'MELE DATA User')
+    final name = (user['full_name'] ?? user['name'] ?? 'KULLOMA DATA User')
         .toString()
         .trim();
 

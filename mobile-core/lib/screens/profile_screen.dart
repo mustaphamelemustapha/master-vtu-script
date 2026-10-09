@@ -476,7 +476,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Are you sure you want to delete your MELE DATA account? This will immediately:',
+                        'Are you sure you want to delete your KULLOMA DATA account? This will immediately:',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                               height: 1.4,
@@ -675,7 +675,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _openIssueSheet() async {
-    final subjectCtrl = TextEditingController(text: 'MELE DATA issue report');
+    final subjectCtrl = TextEditingController(text: 'KULLOMA DATA issue report');
     final detailsCtrl = TextEditingController();
     await showModalBottomSheet(
       context: context,
@@ -754,7 +754,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: Icons.mail_outline_rounded,
                   onPressed: () async {
                     final subject = subjectCtrl.text.trim().isEmpty
-                        ? 'MELE DATA issue report'
+                        ? 'KULLOMA DATA issue report'
                         : subjectCtrl.text.trim();
                     final body = detailsCtrl.text.trim().isEmpty
                         ? 'Hello mmtechglobe team,\n\nI need help with an issue in the app.'
@@ -773,8 +773,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _contactSupport() async {
     await _launchSupportEmail(
-      subject: 'MELE DATA support request',
-      body: 'Hello mmtechglobe team,\n\nI need help with my MELE DATA account.',
+      subject: 'KULLOMA DATA support request',
+      body: 'Hello mmtechglobe team,\n\nI need help with my KULLOMA DATA account.',
     );
   }
 
@@ -1036,7 +1036,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               _buildFormGroup(context, [
                 _ProfileTile(label: 'WhatsApp Channel', icon: Icons.chat_bubble_outline_rounded, trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.grey), onTap: () => launchUrl(Uri.parse('https://whatsapp.com/channel/0029VbCanujEawdvqLAYu83T'))),
-                _ProfileTile(label: 'Instagram', icon: Icons.camera_alt_outlined, trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.grey), onTap: () => launchUrl(Uri.parse('https://www.instagram.com/meledata.ng?igsh=enNtb255MXpuemJ3&utm_source=qr'))),
+                _ProfileTile(label: 'Instagram', icon: Icons.camera_alt_outlined, trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.grey), onTap: () => launchUrl(Uri.parse('https://www.instagram.com/kullomadata.com?igsh=enNtb255MXpuemJ3&utm_source=qr'))),
                 _ProfileTile(label: 'TikTok', icon: Icons.video_library_outlined, trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.grey), onTap: () => launchUrl(Uri.parse('https://www.tiktok.com/@meledata_ng'))),
               ]),
               const SizedBox(height: 40),

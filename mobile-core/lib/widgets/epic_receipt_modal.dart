@@ -508,7 +508,7 @@ class EpicShareableReceipt extends StatelessWidget {
                       Icon(Icons.bolt_rounded, color: primaryColor, size: 24),
                       const SizedBox(width: 8),
                       Text(
-                        'Powered by MELE DATA',
+                        'Powered by KULLOMA DATA',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,

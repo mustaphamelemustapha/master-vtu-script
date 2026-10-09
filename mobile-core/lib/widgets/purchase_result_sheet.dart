@@ -59,7 +59,7 @@ class _PurchaseResultSheetState extends State<PurchaseResultSheet> {
         if (!mounted) return;
         InteractiveNotificationBanner.show(
           context,
-          title: 'MELE DATA',
+          title: 'KULLOMA DATA',
           message: widget.subtitle.isNotEmpty ? widget.subtitle : '${widget.title} transaction was successful.',
         );
       });
@@ -381,7 +381,7 @@ class DetailedReceiptImage extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 24),
               const Text(
-                'meledata.ng',
+                'kullomadata.com',
                 style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.w500),
               ),
             ],

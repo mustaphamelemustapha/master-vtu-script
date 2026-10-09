@@ -326,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Agent Benefits in MELE DATA:',
+                    'Agent Benefits in KULLOMA DATA:',
                     style: TextStyle(
                       color: textPrimary,
                       fontSize: 15,
@@ -351,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _benefitItem(
                     icon: Icons.share_rounded,
                     title: 'Referrals',
-                    description: 'Invite someone to join MELE DATA using your referral code. Every time they buy data, you earn a commission automatically.',
+                    description: 'Invite someone to join KULLOMA DATA using your referral code. Every time they buy data, you earn a commission automatically.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 12),
@@ -481,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       barrierDismissible: true,
       builder: (context) {
-        return _MELEDATAAccountActivationDialog(
+        return _KULLOMADATAAccountActivationDialog(
           onActivated: () {
             if (!mounted) return;
             final token = (context.read<SessionController>().token ?? '').trim();
@@ -1160,7 +1160,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final user = context.watch<SessionController>().user ?? {};
-    final name = (user['full_name'] ?? user['name'] ?? 'MELE DATA User')
+    final name = (user['full_name'] ?? user['name'] ?? 'KULLOMA DATA User')
         .toString()
         .trim();
     final role = (user['role'] ?? 'Member').toString().trim();
@@ -1304,7 +1304,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               Text(
-                                'MELE DATA',
+                                'KULLOMA DATA',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -1735,13 +1735,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ElevatedButton(
                       onPressed: () async {
                         HapticFeedback.lightImpact();
-                        final referralLink = "https://meledata.ng/register?ref=$referralCode";
-                        final shareMessage = "Hey! Buy cheap data, airtime, and utility top-ups instantly on MELE DATA. Register using my link: $referralLink";
+                        final referralLink = "https://kullomadata.com/register?ref=$referralCode";
+                        final shareMessage = "Hey! Buy cheap data, airtime, and utility top-ups instantly on KULLOMA DATA. Register using my link: $referralLink";
                         
                         try {
                           await Share.share(
                             shareMessage,
-                            subject: "Join MELE DATA",
+                            subject: "Join KULLOMA DATA",
                           );
                         } catch (e) {
                           await Clipboard.setData(ClipboardData(text: referralLink));
@@ -1902,7 +1902,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 40),
             Center(
               child: Text(
-                'MELE DATA v1.2.0 • SECURE & TRUSTED',
+                'KULLOMA DATA v1.2.0 • SECURE & TRUSTED',
                 style: TextStyle(
                   color: muted.withValues(alpha: 0.4),
                   fontSize: 10,
@@ -2488,7 +2488,7 @@ class _RecentActivityEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Your recent purchases and wallet activity will appear here as soon as you start using MELE DATA.',
+            'Your recent purchases and wallet activity will appear here as soon as you start using KULLOMA DATA.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
           ),
@@ -3493,7 +3493,7 @@ class _TopUpSheetState extends State<_TopUpSheet> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Need help? Contact support at meledata.ng',
+            'Need help? Contact support at kullomadata.com',
             style: TextStyle(fontSize: 11, color: muted),
           ),
         ],
@@ -3729,16 +3729,16 @@ class _RecentActivityTile extends StatelessWidget {
   }
 }
 
-class _MELEDATAAccountActivationDialog extends StatefulWidget {
+class _KULLOMADATAAccountActivationDialog extends StatefulWidget {
   final VoidCallback onActivated;
 
-  const _MELEDATAAccountActivationDialog({required this.onActivated});
+  const _KULLOMADATAAccountActivationDialog({required this.onActivated});
 
   @override
-  State<_MELEDATAAccountActivationDialog> createState() => _MELEDATAAccountActivationDialogState();
+  State<_KULLOMADATAAccountActivationDialog> createState() => _KULLOMADATAAccountActivationDialogState();
 }
 
-class _MELEDATAAccountActivationDialogState extends State<_MELEDATAAccountActivationDialog> {
+class _KULLOMADATAAccountActivationDialogState extends State<_KULLOMADATAAccountActivationDialog> {
   String _option = 'bvn'; // 'bvn' or 'nin'
   final _inputCtrl = TextEditingController();
   bool _loading = false;
@@ -3815,7 +3815,7 @@ class _MELEDATAAccountActivationDialogState extends State<_MELEDATAAccountActiva
                 children: [
                   Expanded(
                     child: Text(
-                      'Generate MELE DATA Account',
+                      'Generate KULLOMA DATA Account',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
@@ -3974,7 +3974,7 @@ class _MELEDATAAccountActivationDialogState extends State<_MELEDATAAccountActiva
               ],
               const SizedBox(height: 16),
               Text(
-                'MELE DATA will not store your ${_option.toUpperCase()} in our system for your safety.',
+                'KULLOMA DATA will not store your ${_option.toUpperCase()} in our system for your safety.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.brightness == Brightness.dark ? Colors.white60 : Colors.black87,
                   height: 1.4,

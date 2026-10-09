@@ -99,7 +99,7 @@ class AspfiyService:
             or target.get("accountName")
             or target.get("customer_name")
             or target.get("customerName")
-            or "Mele Data Customer"
+            or "Kulloma Data Customer"
         )
         bank_name = (
             target.get("bank_name")

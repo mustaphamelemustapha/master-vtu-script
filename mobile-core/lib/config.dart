@@ -6,7 +6,7 @@ class AppConfig {
   
   static const String appName = String.fromEnvironment(
     'APP_NAME',
-    defaultValue: 'MELE DATA',
+    defaultValue: 'KULLOMA DATA',
   );
   
   static const String primaryHex = String.fromEnvironment(

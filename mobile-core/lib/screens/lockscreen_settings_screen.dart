@@ -246,7 +246,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Require unlock to open MELE DATA',
+                              'Require unlock to open KULLOMA DATA',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
@@ -268,7 +268,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 24),
                       child: Text(
-                        'Lock MELE DATA every time you open it. Unlock with Face ID or your transaction PIN — the PIN works offline once you\'ve confirmed it once.',
+                        'Lock KULLOMA DATA every time you open it. Unlock with Face ID or your transaction PIN — the PIN works offline once you\'ve confirmed it once.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,

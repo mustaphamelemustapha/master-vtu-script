@@ -208,8 +208,8 @@ class AppNotification {
       row['title'],
       row['heading'],
       row['subject'],
-      'MELE DATA update',
-    ], fallback: 'MELE DATA update');
+      'KULLOMA DATA update',
+    ], fallback: 'KULLOMA DATA update');
     final message = _firstNonEmpty([
       row['message'],
       row['body'],

@@ -236,7 +236,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                           const SizedBox(height: 16),
                           const Center(
                             child: Text(
-                              'Update MELE DATA PIN',
+                              'Update KULLOMA DATA PIN',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,

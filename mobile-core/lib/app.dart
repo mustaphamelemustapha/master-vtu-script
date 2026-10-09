@@ -21,8 +21,8 @@ import 'screens/set_pin_screen.dart';
 import 'screens/signup_wizard_screen.dart';
 import 'services/push_notification_service.dart';
 
-class AxisVTUApp extends StatelessWidget {
-  const AxisVTUApp({super.key});
+class KullomaDataApp extends StatelessWidget {
+  const KullomaDataApp({super.key});
 
   @override
   Widget build(BuildContext context) {

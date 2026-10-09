@@ -23,5 +23,5 @@ void main() async {
       debugPrint("Failed to initialize Firebase: $e");
     }
   }
-  runApp(const AxisVTUApp());
+  runApp(const KullomaDataApp());
 }

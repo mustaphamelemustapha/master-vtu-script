@@ -793,7 +793,7 @@ class _DataScreenState extends State<DataScreen> {
         'message': uncertain
             ? 'Order submitted. Provider confirmation is delayed. Check History shortly.'
             : message,
-        'provider': 'MELE DATA',
+        'provider': 'KULLOMA DATA',
       });
     } finally {
       PurchaseLoadingOverlay.hide();
@@ -3883,7 +3883,7 @@ class _ShareableReceipt extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'MELE DATA',
+                'KULLOMA DATA',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -3948,7 +3948,7 @@ class _ShareableReceipt extends StatelessWidget {
               ),
               _ReceiptTableItem(
                 label: 'Provider',
-                value: 'MELE DATA',
+                value: 'KULLOMA DATA',
                 bold: true,
               ),
               _ReceiptTableItem(
@@ -3987,7 +3987,7 @@ class _ShareableReceipt extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 24),
               const Text(
-                'meledata.ng',
+                'kullomadata.com',
                 style: TextStyle(color: Colors.grey, fontSize: 11),
               ),
             ],

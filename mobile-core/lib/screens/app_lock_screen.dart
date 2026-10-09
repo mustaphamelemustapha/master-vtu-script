@@ -83,7 +83,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
     try {
       final success = await BiometricService.authenticate(
-        reason: 'Authenticate to unlock MELE DATA',
+        reason: 'Authenticate to unlock KULLOMA DATA',
       );
       if (success && mounted) {
         final session = context.read<SessionController>();
@@ -236,7 +236,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
                           // Main Lock Title
                           Text(
-                            'MELE DATA is locked',
+                            'KULLOMA DATA is locked',
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w800,
                               fontSize: 22,

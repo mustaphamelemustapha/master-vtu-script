@@ -24,7 +24,7 @@ export function buildTransactionReceipt({
 }) {
   return {
     id: `receipt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    service: service || 'MELE DATA Transaction',
+    service: service || 'KULLOMA DATA Transaction',
     status: ['success', 'failed', 'pending', 'refunded'].includes(status) ? status : 'pending',
     message: sanitizeProviderMessage(message || ''),
     amount: Number.isFinite(Number(amount)) ? Number(amount) : 0,
@@ -38,7 +38,7 @@ export function buildTransactionReceipt({
 export function receiptShareText(receipt) {
   const amountLine = `₦${formatMoney(receipt.amount || 0)}`;
   const lines = [
-    'MELE DATA Transaction Receipt',
+    'KULLOMA DATA Transaction Receipt',
     `Amount: ${amountLine}`,
     `Service: ${receipt.service}`,
     `Ref: ${receipt.reference}`,
@@ -124,7 +124,7 @@ export async function downloadReceipt(receipt, sourceNode) {
       const url = window.URL.createObjectURL(blob);
       window.location.assign(url);
     } else {
-      pdf.save(`MELE DATA-Receipt-${safeFileName(receipt.reference)}.pdf`);
+      pdf.save(`KULLOMA DATA-Receipt-${safeFileName(receipt.reference)}.pdf`);
     }
     return { ok: true };
   } catch (error) {
@@ -143,11 +143,11 @@ export async function shareReceipt(receipt, sourceNode) {
       if (imageBlob) {
         const file = new File(
           [imageBlob],
-          `MELE DATA-Receipt-${safeFileName(receipt.reference)}.png`,
+          `KULLOMA DATA-Receipt-${safeFileName(receipt.reference)}.png`,
           { type: 'image/png' }
         );
         const payload = {
-          title: 'MELE DATA Transaction Receipt',
+          title: 'KULLOMA DATA Transaction Receipt',
           text,
           files: [file],
         };
@@ -164,7 +164,7 @@ export async function shareReceipt(receipt, sourceNode) {
   if (typeof navigator !== 'undefined' && navigator.share) {
     try {
       await navigator.share({
-        title: 'MELE DATA Transaction Receipt',
+        title: 'KULLOMA DATA Transaction Receipt',
         text,
       });
       return { mode: 'share' };

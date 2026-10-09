@@ -86,7 +86,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
     final rawLink = (data['referral_link'] ?? '').toString().trim();
     final link = _getReferralLink(data);
     final text = StringBuffer()
-      ..writeln('MELE DATA')
+      ..writeln('KULLOMA DATA')
       ..writeln('Buy data, pay bills, and manage your wallet in one place.')
       ..writeln('Use my referral code: $code')
       ..writeln('');
@@ -97,7 +97,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
     await SharePlus.instance.share(
       ShareParams(
         text: text.toString().trim(),
-        subject: 'Join me on MELE DATA',
+        subject: 'Join me on KULLOMA DATA',
       ),
     );
   }
@@ -106,33 +106,33 @@ class _ReferralScreenState extends State<ReferralScreen> {
     // Ensure we don't double up the domain
     String link = (data['referral_link'] ?? '').toString().trim();
     
-    // Fix the "double meledata" bug: meledata.vercel.app -> meledata.ng
+    // Fix the "double meledata" bug: meledata.vercel.app -> kullomadata.com
     if (link.contains('meledata.vercel.app') || link.contains('axisvtu.vercel.app')) {
-      link = link.replaceFirst('https://meledata.vercel.app', 'https://meledata.ng');
-      link = link.replaceFirst('meledata.vercel.app', 'meledata.ng');
-      link = link.replaceFirst('https://axisvtu.vercel.app', 'https://meledata.ng');
-      link = link.replaceFirst('axisvtu.vercel.app', 'meledata.ng');
+      link = link.replaceFirst('https://meledata.vercel.app', 'https://kullomadata.com');
+      link = link.replaceFirst('meledata.vercel.app', 'kullomadata.com');
+      link = link.replaceFirst('https://axisvtu.vercel.app', 'https://kullomadata.com');
+      link = link.replaceFirst('axisvtu.vercel.app', 'kullomadata.com');
     } else if (link.contains('.vercel.app')) {
-      link = link.replaceAll('.vercel.app', 'meledata.ng');
+      link = link.replaceAll('.vercel.app', 'kullomadata.com');
     }
 
     // Final check to ensure it's the correct production domain
-    if (!link.startsWith('https://meledata.ng')) {
+    if (!link.startsWith('https://kullomadata.com')) {
       if (link.contains('/signup?')) {
         final query = link.split('?').last;
-        link = 'https://meledata.ng/signup?$query';
+        link = 'https://kullomadata.com/signup?$query';
       }
     }
     
     // Absolute permanent fix for any doubling
-    if (link.contains('meledata.ngmeledata.ng')) {
-      link = link.replaceAll('meledata.ngmeledata.ng', 'meledata.ng');
+    if (link.contains('kullomadata.comkullomadata.com')) {
+      link = link.replaceAll('kullomadata.comkullomadata.com', 'kullomadata.com');
     }
-    if (link.contains('meledata.ng/meledata')) {
-      link = link.replaceFirst('meledata.ng/meledata', 'meledata.ng');
+    if (link.contains('kullomadata.com/meledata')) {
+      link = link.replaceFirst('kullomadata.com/meledata', 'kullomadata.com');
     }
-    if (link.contains('meledata.ng/axisvtu')) {
-      link = link.replaceFirst('meledata.ng/axisvtu', 'meledata.ng');
+    if (link.contains('kullomadata.com/axisvtu')) {
+      link = link.replaceFirst('kullomadata.com/axisvtu', 'kullomadata.com');
     }
     
     return link;
@@ -582,7 +582,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
             )
           else if (items.isEmpty)
             _EmptyHistory(
-              message: 'No referrals yet. Share your code to start earning once your friends join MELE DATA.',
+              message: 'No referrals yet. Share your code to start earning once your friends join KULLOMA DATA.',
             )
           else
             ...items.whereType<Map>().map((raw) {

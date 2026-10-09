@@ -343,7 +343,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     
                     // Main Title
                     Text(
-                      'MELE DATA',
+                      'KULLOMA DATA',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 32,

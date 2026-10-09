@@ -78,7 +78,7 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
 
     try {
       final success = await BiometricService.authenticate(
-        reason: 'Sign in to MELE DATA',
+        reason: 'Sign in to KULLOMA DATA',
       );
 
       if (!mounted) return;

@@ -103,7 +103,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                           const Divider(height: 1, indent: 64, endIndent: 16),
                           _SecurityTile(
                             icon: Icons.dialpad_rounded,
-                            title: 'Change MELE DATA PIN',
+                            title: 'Change KULLOMA DATA PIN',
                             subtitle: 'Update your 4-digit transaction PIN',
                             onTap: () => Navigator.push(
                               context,

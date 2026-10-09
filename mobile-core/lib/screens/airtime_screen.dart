@@ -465,7 +465,7 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
         ok: ok,
         time: _formatDate(DateTime.now()),
         sender: userName,
-        provider: 'MELE DATA',
+        provider: 'KULLOMA DATA',
         type: 'Airtime',
         network: _network.toUpperCase(),
         phone: phone,
@@ -1023,7 +1023,7 @@ class _AirtimeAmountScreenState extends State<AirtimeAmountScreen> {
     final Map<String, String> details = {
       'Date & Time': DateTime.now().toString().substring(0, 16),
       'Sender': userName,
-      'Provider': 'MELE DATA',
+      'Provider': 'KULLOMA DATA',
       'Transaction Type': 'Airtime Recharge',
       'Network': widget.network.toUpperCase(),
       'Phone Number': widget.phone,
@@ -2257,7 +2257,7 @@ class _ShareableReceipt extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'MELE DATA',
+                'KULLOMA DATA',
                 style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
               ),
               const Text(
@@ -2303,7 +2303,7 @@ class _ShareableReceipt extends StatelessWidget {
               const SizedBox(height: 24),
               _ReceiptTableItem(label: 'Time', value: time),
               _ReceiptTableItem(label: 'Sender Name', value: sender, bold: true),
-              _ReceiptTableItem(label: 'Provider', value: 'MELE DATA', bold: true),
+              _ReceiptTableItem(label: 'Provider', value: 'KULLOMA DATA', bold: true),
               _ReceiptTableItem(label: 'Type', value: type, bold: true),
               _ReceiptTableItem(label: 'Network', value: network, bold: true),
               _ReceiptTableItem(label: 'Receiver Phone', value: phone, bold: true),
@@ -2312,7 +2312,7 @@ class _ShareableReceipt extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 24),
               const Text(
-                'meledata.ng',
+                'kullomadata.com',
                 style: TextStyle(color: Colors.grey, fontSize: 11),
               ),
             ],

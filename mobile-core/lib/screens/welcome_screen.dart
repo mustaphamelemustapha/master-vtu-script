@@ -592,7 +592,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
                             const SizedBox(height: 14),
 
-                            // Brand Title: "MELE DATA", 30sp, FontWeight.w900, #0F172A, letterSpacing: -0.8
+                            // Brand Title: "KULLOMA DATA", 30sp, FontWeight.w900, #0F172A, letterSpacing: -0.8
                             Text(
                               AppConfig.appName,
                               textAlign: TextAlign.center,

@@ -128,7 +128,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'MELE DATA',
+                          'KULLOMA DATA',
                           style: TextStyle(
                             color: theme.colorScheme.onSurface,
                             fontWeight: FontWeight.w900,
