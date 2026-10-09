@@ -346,7 +346,7 @@ class AxisPalette extends ThemeExtension<AxisPalette> {
   const AxisPalette();
 
   static const gradient = LinearGradient(
-    colors: [Color(0xFF2457F5), Color(0xFF14B8A6)],
+    colors: [Color(0xFF0B4FD2), Color(0xFF3B82F6)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

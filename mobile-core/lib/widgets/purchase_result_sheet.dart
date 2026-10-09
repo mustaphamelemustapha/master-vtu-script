@@ -320,7 +320,7 @@ class DetailedReceiptImage extends StatelessWidget {
                   ],
                 ),
                 child: Image.asset(
-                  'assets/brand/meledata-receipt-logo.jpg',
+                  'assets/brand/KullomaData.jpeg',
                   height: 52,
                   fit: BoxFit.contain,
                   errorBuilder: (c, e, s) => Icon(

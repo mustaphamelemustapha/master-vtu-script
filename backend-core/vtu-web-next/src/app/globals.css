@@ -119,11 +119,11 @@ a {
   }
 
   .axis-panel {
-    @apply rounded-3xl border border-border bg-card text-card-foreground shadow-soft backdrop-blur-xl;
+    @apply rounded-3xl border border-white/20 bg-white/70 text-card-foreground shadow-glass backdrop-blur-xl dark:border-white/10 dark:bg-black/40 dark:shadow-glass-dark;
   }
 
   .axis-panel-soft {
-    @apply rounded-3xl border border-border bg-secondary text-secondary-foreground shadow-soft backdrop-blur-xl;
+    @apply rounded-3xl border border-white/10 bg-white/40 text-secondary-foreground shadow-glass backdrop-blur-md dark:border-white/5 dark:bg-black/20 dark:shadow-glass-dark;
   }
 
   .axis-label {

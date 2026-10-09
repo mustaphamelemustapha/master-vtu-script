@@ -63,7 +63,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(const AssetImage('assets/brand/meledata-icon.png'), context);
+    precacheImage(const AssetImage('assets/brand/KullomaData.jpeg'), context);
   }
 
   @override
@@ -497,7 +497,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(18),
                                         child: Image.asset(
-                                          'assets/brand/meledata_playstore_icon_512.png',
+                                          'assets/brand/KullomaData.jpeg',
                                           fit: BoxFit.contain,
                                           errorBuilder: (context, error, stackTrace) => Container(
                                             color: Colors.red,

@@ -24,7 +24,7 @@ import '../widgets/insufficient_funds_sheet.dart';
 import '../utils/balance_util.dart';
 import '../widgets/elite_phone_input.dart';
 import '../widgets/epic_purchase_summary.dart';
-import '../widgets/mele_data_loader.dart';
+import '../widgets/kulloma_data_loader.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:flutter_native_contact_picker/model/contact.dart' as native_contact;
@@ -1295,7 +1295,7 @@ class _DataScreenState extends State<DataScreen> {
                     if (_loadingPlans && _plans.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(child: MeleDataLoader(size: 80.0)),
+                        child: Center(child: KullomaDataLoader(size: 80.0)),
                       )
                     else if (_error != null)
                       const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
@@ -3868,7 +3868,7 @@ class _ShareableReceipt extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(6),
                     child: Image.asset(
-                      'assets/brand/meledata-logo.png',
+                      'assets/brand/KullomaData.jpeg',
                       fit: BoxFit.contain,
                       errorBuilder: (c, e, s) => Icon(
                         ok ? Icons.local_florist : Icons.error_outline_rounded,

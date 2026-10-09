@@ -332,7 +332,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                         child: Center(
                           child: Image.asset(
-                            'assets/brand/meledata-logo.png',
+                            'assets/brand/KullomaData.jpeg',
                             width: 44,
                             height: 44,
                           ),

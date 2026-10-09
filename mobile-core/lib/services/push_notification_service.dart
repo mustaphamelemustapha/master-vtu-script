@@ -60,8 +60,8 @@ class PushNotificationService {
           // Unsubscribe from the old shared topic so we don't get MZDATA pushes
           await messaging.unsubscribeFromTopic('all_users');
           // Subscribe to the new KULLOMA DATA exclusive topic
-          await messaging.subscribeToTopic('meledata_users');
-          debugPrint("[PushNotification] Subscribed to broadcast topic: meledata_users");
+          await messaging.subscribeToTopic('kullomadata_users');
+          debugPrint("[PushNotification] Subscribed to broadcast topic: kullomadata_users");
         } catch (topicExc) {
           debugPrint("[PushNotification] Failed to manage topic subscriptions: $topicExc");
         }

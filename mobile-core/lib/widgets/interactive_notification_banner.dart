@@ -26,7 +26,7 @@ class InteractiveNotificationBanner extends StatefulWidget {
     required String message,
     String? soundType,
     String? imageUrl,
-    String logoAsset = 'assets/brand/meledata-icon.png',
+    String logoAsset = 'assets/brand/KullomaData.jpeg',
   }) {
     // Generate tactile feedback to simulate native notification arrival
     HapticFeedback.lightImpact();

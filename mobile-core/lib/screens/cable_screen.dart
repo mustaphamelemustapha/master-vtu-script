@@ -4,7 +4,7 @@ import '../services/api_client.dart';
 import '../services/services_service.dart';
 import '../state/session.dart';
 import 'cable_details_screen.dart';
-import '../widgets/mele_data_loader.dart';
+import '../widgets/kulloma_data_loader.dart';
 
 
 class CableProvider {
@@ -150,7 +150,7 @@ class _CableScreenState extends State<CableScreen> {
                     ],
                   ),
                   child: _loading && _providers.length == 4 // Default length
-                      ? const Center(child: MeleDataLoader(size: 80.0))
+                      ? const Center(child: KullomaDataLoader(size: 80.0))
                       : ListView.separated(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: filtered.length,

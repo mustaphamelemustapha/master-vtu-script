@@ -43,7 +43,7 @@ class ReceiptExportService {
         if (_looksLikeRealReference(ref)) return ref;
       }
     }
-    return 'meledata_${DateTime.now().millisecondsSinceEpoch}';
+    return 'kullomadata_${DateTime.now().millisecondsSinceEpoch}';
   }
 
   static String _sanitize(String value) =>
@@ -58,7 +58,7 @@ class ReceiptExportService {
 
   static String inferReceiptImageFilename(List<ReceiptField> fields) {
     final reference = inferReference(fields);
-    return 'meledata_receipt_${_sanitize(reference)}.png';
+    return 'kullomadata_receipt_${_sanitize(reference)}.png';
   }
 
   static Future<void> downloadReceiptImage({
@@ -139,7 +139,7 @@ class ReceiptExportService {
       fields: fields,
     );
     final reference = inferReference(fields);
-    final filename = 'meledata_receipt_${_sanitize(reference)}.txt';
+    final filename = 'kullomadata_receipt_${_sanitize(reference)}.txt';
     final bytes = Uint8List.fromList(utf8.encode(text));
     final file = XFile.fromData(bytes, mimeType: 'text/plain', name: filename);
 

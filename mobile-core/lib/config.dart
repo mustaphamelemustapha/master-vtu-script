@@ -11,6 +11,6 @@ class AppConfig {
   
   static const String primaryHex = String.fromEnvironment(
     'PRIMARY_COLOR',
-    defaultValue: '0xFF2457F5',
+    defaultValue: '0xFF0B4FD2',
   );
 }

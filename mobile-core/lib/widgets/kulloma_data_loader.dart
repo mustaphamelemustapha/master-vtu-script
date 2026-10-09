@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
-class MeleDataLoader extends StatefulWidget {
-  const MeleDataLoader({super.key, this.size = 60.0});
+class KullomaDataLoader extends StatefulWidget {
+  const KullomaDataLoader({super.key, this.size = 60.0});
 
   final double size;
 
   @override
-  State<MeleDataLoader> createState() => _MeleDataLoaderState();
+  State<KullomaDataLoader> createState() => _KullomaDataLoaderState();
 }
 
-class _MeleDataLoaderState extends State<MeleDataLoader>
+class _KullomaDataLoaderState extends State<KullomaDataLoader>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
@@ -62,7 +62,7 @@ class _MeleDataLoaderState extends State<MeleDataLoader>
                   ],
                 ),
                 child: Image.asset(
-                  'assets/brand/meledata-icon-clean.png', // The clean icon
+                  'assets/brand/KullomaData.jpeg', // The clean icon
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     // Fallback to primary color if image fails

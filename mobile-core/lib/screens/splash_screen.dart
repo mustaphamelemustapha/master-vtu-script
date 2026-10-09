@@ -38,7 +38,7 @@ class SplashScreen extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: Image.asset(
-                    'assets/brand/meledata-icon.png',
+                    'assets/brand/KullomaData.jpeg',
                     fit: BoxFit.cover,
                   ),
                 ),
