@@ -192,7 +192,9 @@ export async function apiFetch(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const token = getToken();
   if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
-  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  if (options.body && !headers['Content-Type'] && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
   let res;
   try {
     res = await fetch(`${base}${path}`, {
@@ -256,7 +258,7 @@ export async function registerRequest(payload) {
 export async function forgotPasswordRequest(email) {
   return apiFetch('/auth/forgot-password', {
     method: 'POST',
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ identifier: email }),
   });
 }
 
@@ -286,6 +288,10 @@ function toQuery(params = {}) {
 
 export async function adminGetAnalytics() {
   return apiFetch('/admin/analytics');
+}
+
+export async function adminGetProviderBalances() {
+  return apiFetch('/admin/provider-balances');
 }
 
 export async function adminGetUsers(params = {}) {
@@ -343,6 +349,13 @@ export async function adminUpdateReport(reportId, payload) {
   });
 }
 
+export async function adminCreatePromo(payload) {
+  return apiFetch('/promos/admin/create', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+}
+
 export async function adminGetPricingRules() {
   return apiFetch('/admin/pricing');
 }
@@ -373,6 +386,22 @@ export async function adminCreateBroadcast(payload) {
   return apiFetch('/notifications/broadcast/admin', {
     method: 'POST',
     body: JSON.stringify(payload || {}),
+  });
+}
+
+export async function adminSendPushOnly(payload) {
+  return apiFetch('/notifications/broadcast/admin/push-only', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+}
+
+export async function adminUploadBroadcastImage(file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  return apiFetch('/notifications/broadcast/admin/upload-image', {
+    method: 'POST',
+    body: formData,
   });
 }
 
@@ -471,4 +500,41 @@ export async function adminGetReferrals(params = {}) {
 
 export async function adminGetAuditLogs(params = {}) {
   return apiFetch(`/admin/audit-logs${toQuery(params)}`);
+}
+
+export async function adminGetFinanceOverview() {
+  return apiFetch('/admin/finance/overview');
+}
+
+export async function adminGetFinanceLedger(params = {}) {
+  return apiFetch(`/admin/finance/ledger${toQuery(params)}`);
+}
+
+export async function adminCreateFinanceLedgerEntry(payload) {
+  return apiFetch('/admin/finance/ledger', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+}
+
+export async function adminGetAgents(params = {}) {
+  return apiFetch(`/admin/agents${toQuery(params)}`);
+}
+
+export async function adminGetAmbassadors(params = {}) {
+  return apiFetch(`/admin/ambassadors${toQuery(params)}`);
+}
+
+export async function adminPayAmbassadorCommission(payload) {
+  return apiFetch('/admin/ambassadors/pay-commission', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
+}
+
+export async function adminUpdateReferralCode(payload) {
+  return apiFetch('/admin/users/referral-code', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  });
 }

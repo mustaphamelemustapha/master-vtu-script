@@ -1,16 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  output: 'standalone',
   images: {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '**',
-      },
-      {
-        protocol: 'http',
-        hostname: '**',
+        hostname: 'vtu-backend-8gsi.onrender.com',
       },
     ],
   },
@@ -38,21 +33,18 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'https://api.kullomadata.com/api/v1';
-    const baseUrl = apiBase.replace('/api/v1', '');
-    
     return [
       {
         source: '/api/v1/:path*',
-        destination: `${apiBase}/:path*`,
+        destination: 'https://vtu-backend-8gsi.onrender.com/api/v1/:path*',
       },
       {
         source: '/healthz',
-        destination: `${baseUrl}/healthz`,
+        destination: 'https://vtu-backend-8gsi.onrender.com/healthz',
       },
       {
         source: '/readyz',
-        destination: `${baseUrl}/readyz`,
+        destination: 'https://vtu-backend-8gsi.onrender.com/readyz',
       },
     ];
   },

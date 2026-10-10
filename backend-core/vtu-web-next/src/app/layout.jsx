@@ -3,16 +3,16 @@ import { LegacyCacheCleanup } from '@/components/legacy-cache-cleanup';
 
 export const metadata = {
   title: {
-    default: `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
-    template: `%s | ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
+    default: 'MELE DATA',
+    template: '%s | MELE DATA',
   },
-  description: `Premium fintech dashboard for ${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
-  applicationName: `${process.env.NEXT_PUBLIC_APP_NAME || 'Kulloma Data'}`,
+  description: 'Premium fintech dashboard for MELE DATA',
+  applicationName: 'MELE DATA',
   metadataBase: new URL('https://axisvtu.com'),
   icons: {
-    icon: '/brand/KullomaData.jpeg',
-    shortcut: '/brand/KullomaData.jpeg',
-    apple: '/brand/KullomaData.jpeg',
+    icon: '/brand/axisvtu-icon.png',
+    shortcut: '/brand/axisvtu-icon.png',
+    apple: '/brand/axisvtu-icon.png',
   },
 };
 

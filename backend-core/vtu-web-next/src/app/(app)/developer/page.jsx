@@ -21,7 +21,7 @@ export default function DeveloperPage() {
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [rawSecretKey, setRawSecretKey] = useState(null);
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,10 +62,12 @@ export default function DeveloperPage() {
     setActionLoading(true);
     try {
       const data = await apiFetch('/developer/keys/generate', { method: 'POST' });
-      setRawSecretKey(data.api_secret_key);
       setDeveloperState(prev => ({
         ...prev,
         api_public_key: data.api_public_key,
+        api_secret_key: data.api_secret_key, // Capture the one-time secret key
+        test_api_public_key: data.test_api_public_key,
+        test_api_secret_key: data.test_api_secret_key,
         has_keys: true
       }));
     } finally {
@@ -79,7 +81,6 @@ export default function DeveloperPage() {
     try {
       const data = await apiFetch('/developer/keys/revoke', { method: 'POST' });
       setDeveloperState(data);
-      setRawSecretKey(null);
     } finally {
       setActionLoading(false);
     }
@@ -111,8 +112,7 @@ export default function DeveloperPage() {
     return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading developer portal...</div>;
   }
 
-  // Derive sandbox public key by replacing live_ with test_
-  const sandboxPublicKey = developerState.api_public_key ? developerState.api_public_key.replace('live_', 'test_') : null;
+
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -141,7 +141,7 @@ export default function DeveloperPage() {
           <CardContent className="flex flex-col items-center py-10 space-y-4">
             <Code2 className="w-12 h-12 text-muted-foreground/50" />
             <div className="text-center">
-              <h3 className="text-lg font-medium mb-1">Build with KULLOMA DATA API</h3>
+              <h3 className="text-lg font-medium mb-1">Build with MELE DATA API</h3>
               <p className="text-sm text-muted-foreground max-w-md mx-auto mb-4">
                 Automate your data and airtime purchases by integrating directly with our powerful JSON API.
               </p>
@@ -183,35 +183,32 @@ export default function DeveloperPage() {
                 </div>
               ) : (
                 <div className="space-y-5">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium leading-none text-muted-foreground">Public Key</label>
-                    <div className="flex gap-2">
-                      <Input readOnly value={developerState.api_public_key} className="font-mono text-sm bg-secondary" />
-                      <Button variant="secondary" size="icon" onClick={() => copyToClipboard(developerState.api_public_key)}>
-                        <Copy className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  {rawSecretKey ? (
-                    <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-3">
-                      <label className="text-sm font-medium leading-none text-emerald-400 font-semibold block">Secret Key (Copy now!)</label>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium leading-none text-muted-foreground">LIVE API Public Key</label>
                       <div className="flex gap-2">
-                        <Input readOnly value={rawSecretKey} className="font-mono text-sm bg-black/40 border-emerald-500/50 text-emerald-300" />
-                        <Button variant="outline" className="border-emerald-500/50 hover:bg-emerald-500/20 text-emerald-300" size="icon" onClick={() => copyToClipboard(rawSecretKey)}>
+                        <Input readOnly value={developerState.api_public_key} className="font-mono text-sm bg-secondary" />
+                        <Button variant="secondary" size="icon" onClick={() => copyToClipboard(developerState.api_public_key)}>
                           <Copy className="w-4 h-4" />
                         </Button>
                       </div>
-                      <p className="text-xs text-emerald-500 leading-normal font-medium">
-                        For security reasons, this key will not be shown again. Save it somewhere secure.
-                      </p>
                     </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium leading-none text-muted-foreground">Secret Key</label>
-                      <Input readOnly value="****************************************" className="font-mono text-sm bg-secondary text-muted-foreground" />
-                    </div>
-                  )}
+
+                    {developerState.api_secret_key && (
+                      <div className="space-y-2 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+                        <label className="text-sm font-medium leading-none text-emerald-600 dark:text-emerald-400">LIVE API Secret Key (Copy this now!)</label>
+                        <p className="text-xs text-emerald-600/80 dark:text-emerald-400/80 pb-1">
+                          For security reasons, this secret key will never be shown again.
+                        </p>
+                        <div className="flex gap-2">
+                          <Input readOnly value={developerState.api_secret_key} className="font-mono text-sm bg-background border-emerald-500/30 text-emerald-600 dark:text-emerald-400" />
+                          <Button variant="outline" className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10" size="icon" onClick={() => copyToClipboard(developerState.api_secret_key)}>
+                            <Copy className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="flex gap-3 pt-2">
                     <Button variant="secondary" onClick={generateKeys} disabled={actionLoading}>
@@ -238,8 +235,8 @@ export default function DeveloperPage() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium leading-none text-muted-foreground">Test Public Key</label>
                   <div className="flex gap-2">
-                    <Input readOnly value={sandboxPublicKey} className="font-mono text-sm bg-secondary" />
-                    <Button variant="secondary" size="icon" onClick={() => copyToClipboard(sandboxPublicKey)}>
+                    <Input readOnly value={developerState.test_api_public_key} className="font-mono text-sm bg-secondary" />
+                    <Button variant="secondary" size="icon" onClick={() => copyToClipboard(developerState.test_api_public_key)}>
                       <Copy className="w-4 h-4" />
                     </Button>
                   </div>
@@ -247,9 +244,9 @@ export default function DeveloperPage() {
                 <div className="space-y-2">
                   <label className="text-sm font-medium leading-none text-muted-foreground">Test Secret Key</label>
                   <div className="flex gap-2">
-                    <Input readOnly value={rawSecretKey ? rawSecretKey.replace('live_', 'test_') : "****************************************"} className="font-mono text-sm bg-secondary text-muted-foreground" />
-                    {rawSecretKey && (
-                      <Button variant="secondary" size="icon" onClick={() => copyToClipboard(rawSecretKey.replace('live_', 'test_'))}>
+                    <Input readOnly value={developerState.api_secret_key ? developerState.test_api_secret_key : "****************************************"} className="font-mono text-sm bg-secondary text-muted-foreground" />
+                    {developerState.api_secret_key && (
+                      <Button variant="secondary" size="icon" onClick={() => copyToClipboard(developerState.test_api_secret_key)}>
                         <Copy className="w-4 h-4" />
                       </Button>
                     )}
@@ -258,7 +255,6 @@ export default function DeveloperPage() {
               </CardContent>
             </Card>
           )}
-
           <Card>
             <CardHeader>
               <CardTitle>Webhook Configuration</CardTitle>

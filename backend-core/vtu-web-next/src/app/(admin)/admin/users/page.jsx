@@ -20,7 +20,7 @@ import { AdminTable } from '@/components/admin/admin-table';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 
-export default function AdminUsersPage() {
+function AdminUsersPageContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -111,10 +111,11 @@ export default function AdminUsersPage() {
         await adminSuspendUser(confirmAction.user.id);
       } else if (confirmAction.type === 'delete') {
         await adminDeleteUser(confirmAction.user.id);
-      } else if (confirmAction.type === 'upgrade_reseller' || confirmAction.type === 'downgrade_user') {
+      } else if (['set_customer', 'set_agent', 'set_ambassador'].includes(confirmAction.type)) {
+        const newRole = confirmAction.type.replace('set_', '');
         await adminUpdateUserRole({ 
           user_id: confirmAction.user.id, 
-          role: confirmAction.type === 'upgrade_reseller' ? 'reseller' : 'user' 
+          role: newRole 
         });
       } else if (confirmAction.type === 'approve_developer') {
         const { adminApproveDeveloper } = await import('@/lib/api');
@@ -218,8 +219,9 @@ export default function AdminUsersPage() {
           className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
         >
           <option value="all">All Tiers</option>
-          <option value="user">User</option>
-          <option value="reseller">Reseller / Agent</option>
+          <option value="customer">Customer</option>
+          <option value="agent">Agent</option>
+          <option value="ambassador">Ambassador</option>
           <option value="admin">Admin</option>
         </select>
         <select
@@ -287,24 +289,32 @@ export default function AdminUsersPage() {
                 <div className="text-right space-y-2">
                   <div><StatusBadge status={selectedUser.is_active ? 'active' : 'suspended'} /></div>
                   <div className="pt-2 flex flex-col gap-2 items-end">
-                    {String(selectedDetails?.user?.role || selectedUser?.role).toLowerCase() !== 'reseller' ? (
+                    <div className="flex gap-2">
                       <Button
-                        variant="default"
+                        variant="outline"
                         size="sm"
-                        className="bg-green-600 hover:bg-green-700 text-white"
-                        onClick={() => setConfirmAction({ type: 'upgrade_reseller', user: selectedUser })}
+                        className={String(selectedDetails?.user?.role || selectedUser?.role).toLowerCase() === 'customer' ? 'bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-900/30' : ''}
+                        onClick={() => setConfirmAction({ type: 'set_customer', user: selectedUser })}
                       >
-                        Upgrade to Agent
+                        Customer
                       </Button>
-                    ) : (
                       <Button
-                        variant="destructive"
+                        variant="outline"
                         size="sm"
-                        onClick={() => setConfirmAction({ type: 'downgrade_user', user: selectedUser })}
+                        className={String(selectedDetails?.user?.role || selectedUser?.role).toLowerCase() === 'agent' ? 'bg-green-50 text-green-600 border-green-200 dark:bg-green-900/30' : ''}
+                        onClick={() => setConfirmAction({ type: 'set_agent', user: selectedUser })}
                       >
-                        Downgrade to User
+                        Agent
                       </Button>
-                    )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={String(selectedDetails?.user?.role || selectedUser?.role).toLowerCase() === 'ambassador' ? 'bg-purple-50 text-purple-600 border-purple-200 dark:bg-purple-900/30' : ''}
+                        onClick={() => setConfirmAction({ type: 'set_ambassador', user: selectedUser })}
+                      >
+                        Ambassador
+                      </Button>
+                    </div>
 
                     <div className="mt-2 pt-2 border-t border-border w-full flex items-center justify-end gap-2">
                       <div className="text-right">
@@ -438,6 +448,7 @@ export default function AdminUsersPage() {
           confirmAction?.type === 'delete' ? 'Permanently Delete' : 
           confirmAction?.type === 'approve_developer' ? 'Approve Developer API' :
           confirmAction?.type === 'suspend_developer' ? 'Suspend Developer API' :
+          confirmAction?.type?.startsWith('set_') ? 'Change User Role' :
           'Activate'
         } user account`}
         description={
@@ -466,5 +477,14 @@ export default function AdminUsersPage() {
         onConfirm={runAction}
       />
     </div>
+  );
+}
+
+import { Suspense } from 'react';
+export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm text-muted-foreground">Loading Users...</div>}>
+      <AdminUsersPageContent />
+    </Suspense>
   );
 }
