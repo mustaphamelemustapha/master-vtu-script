@@ -1,7 +1,7 @@
 class AppConfig {
   static const String baseUrl = String.fromEnvironment(
     'AXISVTU_API_BASE',
-    defaultValue: 'https://api.kullomadata.com/api/v1',
+    defaultValue: 'https://api.meledata.ng/api/v1',
   );
   
   static const String appName = String.fromEnvironment(
