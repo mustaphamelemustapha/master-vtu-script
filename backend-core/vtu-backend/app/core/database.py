@@ -34,8 +34,8 @@ def _build_connect_args(database_url: str) -> dict:
         "keepalives_idle": 30,
         "keepalives_interval": 10,
         "keepalives_count": 5,
+        "sslmode": "disable",  # Force disable SSL for internal Coolify databases
     }
-    # Coolify internal databases don't support SSL, so we should rely on the DATABASE_URL query parameters if sslmode=require is truly needed
     return connect_args
 
 
