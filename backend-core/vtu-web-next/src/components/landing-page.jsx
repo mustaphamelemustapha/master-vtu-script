@@ -339,38 +339,42 @@ function Hero() {
               <Button asChild variant="secondary" className="h-14 rounded-full border-border bg-card/50 backdrop-blur-md px-8 text-lg text-muted-foreground hover:bg-secondary transition-all hover:scale-105">
                 <Link href="/login">Log in</Link>
               </Button>
-              <a
-                href="https://play.google.com/store/apps/details?id=com.mmtech.axisvtu&pcampaignid=web_share"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-14 items-center justify-center rounded-full border border-border bg-card/50 backdrop-blur-md px-6 hover:border-blue-300 hover:bg-secondary/80 transition duration-200"
-              >
-                <div className="flex items-center gap-2.5 text-left">
-                  <svg className="h-6 w-6 text-primary" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M5.002 3c-.116 0-.23.018-.342.049L13.882 12 4.66 20.951c.112.03.226.049.342.049.278 0 .546-.076.784-.216l12.44-7.108c.556-.317.9-.9.9-1.547 0-.647-.344-1.23-.9-1.547L5.786 3.216a1.564 1.564 0 0 0-.784-.216zm-1.042.825V20.18L13.06 12 3.96 3.825z" />
-                  </svg>
-                  <div>
-                    <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground leading-none">Get it on</div>
-                    <div className="text-sm font-bold text-foreground leading-tight mt-0.5">Google Play</div>
+              {brand.playStoreLink && (
+                <a
+                  href={brand.playStoreLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-14 items-center justify-center rounded-full border border-border bg-card/50 backdrop-blur-md px-6 hover:border-blue-300 hover:bg-secondary/80 transition duration-200"
+                >
+                  <div className="flex items-center gap-2.5 text-left">
+                    <svg className="h-6 w-6 text-primary" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M5.002 3c-.116 0-.23.018-.342.049L13.882 12 4.66 20.951c.112.03.226.049.342.049.278 0 .546-.076.784-.216l12.44-7.108c.556-.317.9-.9.9-1.547 0-.647-.344-1.23-.9-1.547L5.786 3.216a1.564 1.564 0 0 0-.784-.216zm-1.042.825V20.18L13.06 12 3.96 3.825z" />
+                    </svg>
+                    <div>
+                      <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground leading-none">Get it on</div>
+                      <div className="text-sm font-bold text-foreground leading-tight mt-0.5">Google Play</div>
+                    </div>
                   </div>
-                </div>
-              </a>
-              <a
-                href="https://apps.apple.com/ng/app/mele-data/id6779367547"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-14 items-center justify-center rounded-full border border-border bg-card/50 backdrop-blur-md px-6 hover:border-blue-300 hover:bg-secondary/80 transition duration-200"
-              >
-                <div className="flex items-center gap-2.5 text-left">
-                  <svg className="h-6 w-6 text-primary" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.12.09 2.27-.58 2.95-1.39z" />
-                  </svg>
-                  <div>
-                    <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground leading-none">Download on the</div>
-                    <div className="text-sm font-bold text-foreground leading-tight mt-0.5">App Store</div>
+                </a>
+              )}
+              {brand.appStoreLink && (
+                <a
+                  href={brand.appStoreLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-14 items-center justify-center rounded-full border border-border bg-card/50 backdrop-blur-md px-6 hover:border-blue-300 hover:bg-secondary/80 transition duration-200"
+                >
+                  <div className="flex items-center gap-2.5 text-left">
+                    <svg className="h-6 w-6 text-primary" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.12.09 2.27-.58 2.95-1.39z" />
+                    </svg>
+                    <div>
+                      <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground leading-none">Download on the</div>
+                      <div className="text-sm font-bold text-foreground leading-tight mt-0.5">App Store</div>
+                    </div>
                   </div>
-                </div>
-              </a>
+                </a>
+              )}
             </motion.div>
 
             <motion.div

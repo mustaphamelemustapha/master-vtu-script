@@ -14,6 +14,8 @@ export const BRANDS = {
     primaryColor: '#5B21B6',
     secondaryColor: '#F59E0B',
     publisher: 'MMTECHGLOBE',
+    playStoreLink: null,
+    appStoreLink: null,
   },
   meleData: {
     key: 'meledata',
@@ -30,6 +32,8 @@ export const BRANDS = {
     primaryColor: '#0B4FD2',
     secondaryColor: '#00C6FF',
     publisher: 'MMTECHGLOBE',
+    playStoreLink: 'https://play.google.com/store/apps/details?id=com.mmtech.axisvtu&pcampaignid=web_share',
+    appStoreLink: 'https://apps.apple.com/ng/app/mele-data/id6779367547',
   },
   mzData: {
     key: 'mzdata',
@@ -46,6 +50,8 @@ export const BRANDS = {
     primaryColor: '#0A2540',
     secondaryColor: '#10B981',
     publisher: 'MMTECHGLOBE',
+    playStoreLink: null,
+    appStoreLink: null,
   },
 };
 
