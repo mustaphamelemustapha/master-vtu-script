@@ -14,6 +14,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/force_update_screen.dart';
+import 'screens/maintenance_screen.dart';
 import 'screens/security_preference_screen.dart';
 import 'screens/app_lock_screen.dart';
 import 'screens/auth_password_screen.dart';
@@ -158,10 +159,20 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
       return const SplashScreen();
     }
 
+    if (session.maintenanceMode) {
+      return MaintenanceScreen(
+        message: session.maintenanceMessage,
+        supportPhone: session.supportPhone,
+        supportWhatsApp: session.supportWhatsApp,
+        onRetry: () => session.bootstrap(),
+      );
+    }
+
     if (session.updateRequired) {
       return ForceUpdateScreen(
         playStoreUrl: session.playStoreUrl,
         appStoreUrl: session.appStoreUrl,
+        releaseNotes: session.releaseNotes,
       );
     }
 

@@ -47,6 +47,11 @@ class SessionController extends ChangeNotifier {
   String _latestAppVersion = '1.0.0';
   String _playStoreUrl = '';
   String _appStoreUrl = '';
+  bool _maintenanceMode = false;
+  String _maintenanceMessage = '';
+  String _releaseNotes = '';
+  String _supportPhone = '';
+  String _supportWhatsApp = '';
 
   String? get token => _token;
   Map<String, dynamic>? get user => _user;
@@ -59,6 +64,11 @@ class SessionController extends ChangeNotifier {
   String get latestAppVersion => _latestAppVersion;
   String get playStoreUrl => _playStoreUrl;
   String get appStoreUrl => _appStoreUrl;
+  bool get maintenanceMode => _maintenanceMode;
+  String get maintenanceMessage => _maintenanceMessage;
+  String get releaseNotes => _releaseNotes;
+  String get supportPhone => _supportPhone;
+  String get supportWhatsApp => _supportWhatsApp;
   bool get isAuthenticated => _token != null && _token!.isNotEmpty;
   bool get isAdmin {
     final role = (_user?['role'] ?? '').toString().toLowerCase();
@@ -217,6 +227,11 @@ class SessionController extends ChangeNotifier {
       final config = await ConfigService.fetchAppConfig();
       _playStoreUrl = config['play_store_url'] ?? '';
       _appStoreUrl = config['app_store_url'] ?? '';
+      _maintenanceMode = config['maintenance_mode'] == true;
+      _maintenanceMessage = (config['maintenance_message'] ?? '').toString();
+      _releaseNotes = (config['release_notes'] ?? '').toString();
+      _supportPhone = (config['support_phone'] ?? '').toString();
+      _supportWhatsApp = (config['support_whatsapp'] ?? '').toString();
       
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version;

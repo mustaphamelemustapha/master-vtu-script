@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +7,6 @@ import '../state/session.dart';
 import '../services/biometric_service.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
-import 'package:local_auth/local_auth.dart';
 
 import '../utils/fast_route.dart';
 import '../services/api_client.dart';

@@ -1,5 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
-
+import '../config.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +9,6 @@ import '../services/biometric_service.dart';
 import '../state/session.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/concentric_circles_bg.dart';
-import '../widgets/glass_card.dart';
 import '../widgets/state_select_sheet.dart';
 import 'forgot_password_screen.dart';
 import 'shell_screen.dart';
