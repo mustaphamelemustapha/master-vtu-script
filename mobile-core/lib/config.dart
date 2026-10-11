@@ -42,4 +42,7 @@ class AppConfig {
     const override = String.fromEnvironment('PREFIX_NAME', defaultValue: '');
     return override.isNotEmpty ? override : brand.prefixName;
   }
+
+  static String get privacyUrl => brand.privacyUrl;
+  static String get termsUrl => brand.termsUrl;
 }

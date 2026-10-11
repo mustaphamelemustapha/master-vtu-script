@@ -1007,6 +1007,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               _buildFormGroup(context, [
                 _ProfileTile(label: 'About', icon: Icons.info_outline_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AboutScreen()))),
+                _ProfileTile(
+                  label: 'Privacy Policy',
+                  icon: Icons.privacy_tip_outlined,
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.grey),
+                  onTap: () => launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication),
+                ),
+                _ProfileTile(
+                  label: 'Terms of Service',
+                  icon: Icons.description_outlined,
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: Colors.grey),
+                  onTap: () => launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication),
+                ),
                 _ProfileTile(label: 'Help', icon: Icons.help_outline_rounded, onTap: _contactSupport),
               ]),
 

@@ -104,6 +104,26 @@ class _AboutScreenState extends State<AboutScreen> {
             textMain: textMain,
             textDim: textDim,
           ),
+          const SizedBox(height: 12),
+          _InfoCard(
+            label: 'Privacy Policy',
+            value: 'View Policy',
+            valueColor: primary,
+            cardBg: cardBg,
+            textMain: textMain,
+            textDim: textDim,
+            onTap: () => launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication),
+          ),
+          const SizedBox(height: 12),
+          _InfoCard(
+            label: 'Terms of Service',
+            value: 'View Terms',
+            valueColor: primary,
+            cardBg: cardBg,
+            textMain: textMain,
+            textDim: textDim,
+            onTap: () => launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication),
+          ),
           
           const SizedBox(height: 24),
           Text(
@@ -195,6 +215,7 @@ class _InfoCard extends StatelessWidget {
     required this.cardBg,
     required this.textMain,
     required this.textDim,
+    this.onTap,
   });
 
   final String label;
@@ -203,10 +224,11 @@ class _InfoCard extends StatelessWidget {
   final Color cardBg;
   final Color textMain;
   final Color textDim;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
         color: cardBg,
@@ -224,16 +246,34 @@ class _InfoCard extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              color: valueColor ?? textDim,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  color: valueColor ?? textDim,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.open_in_new_rounded, size: 16, color: valueColor ?? textDim),
+              ],
+            ],
           ),
         ],
       ),
     );
+
+    if (onTap != null) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: content,
+      );
+    }
+    return content;
   }
 }

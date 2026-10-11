@@ -62,8 +62,18 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
+      <section id="deletion" className="mb-8">
+        <h2 className="text-2xl font-bold mb-4 text-slate-900 dark:text-slate-100">6. Account Deletion &amp; Data Retention</h2>
+        <p className="mb-4 leading-relaxed text-slate-700 dark:text-slate-300">
+          You have the right to request the deletion of your account and personal data at any time.
+          You can permanently delete your account directly within the mobile application by navigating to <strong>Profile &gt; Delete Account</strong> and confirming your request.
+          Alternatively, you may submit an account deletion request by emailing us at <a href="mailto:mmtechglobe@gmail.com" className="text-blue-600 dark:text-blue-400 underline">mmtechglobe@gmail.com</a> with your registered phone number.
+          Upon deletion, your credentials and personally identifiable data are immediately wiped and anonymized.
+        </p>
+      </section>
+
       <section className="mb-8">
-        <h2 className="text-2xl font-bold mb-4 text-slate-900 dark:text-slate-100">6. Contact Us</h2>
+        <h2 className="text-2xl font-bold mb-4 text-slate-900 dark:text-slate-100">7. Contact Us</h2>
         <p className="mb-4 leading-relaxed text-slate-700 dark:text-slate-300">
           If you have any questions about this Privacy Policy, please contact us at mmtechglobe@gmail.com.
         </p>
