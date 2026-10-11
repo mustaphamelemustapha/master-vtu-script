@@ -28,7 +28,7 @@ const actionDetails = {
   },
   '/services': {
     kicker: 'Catalog',
-    description: 'Browse available MELE DATA services from one organized page.',
+    description: 'Browse available VTU services from one organized page.',
     cta: 'Open services',
     tone: 'from-sky-500/14 via-sky-500/7 to-transparent border-sky-300/70',
     iconTone: 'bg-sky-500 text-white shadow-sky-500/20',
@@ -164,7 +164,7 @@ export default function DashboardPage() {
       <PageHeader
         eyebrow="Dashboard"
         title={`Good to see you, ${String(profile?.full_name || profile?.email || 'User').split(' ')[0]}`}
-        description="A calm command center for MELE DATA operations, balances, and referral activity."
+        description="A calm command center for your operations, balances, and referral activity."
         actions={(
           <>
             <Button variant="secondary" onClick={() => load(true)} className="border-border bg-card text-muted-foreground hover:bg-secondary">

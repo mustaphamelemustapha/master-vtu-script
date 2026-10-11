@@ -212,17 +212,18 @@ export function AppShell({ children }) {
     });
   }, []);
 
+  const brand = getActiveBrand();
+
   if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
         <div className="rounded-3xl border border-border bg-card px-6 py-5 text-sm text-card-foreground shadow-[0_10px_30px_rgba(15,23,42,0.04)]">
-          Loading MELE DATA dashboard...
+          Loading {brand.name} dashboard...
         </div>
       </div>
     );
   }
 
-  const brand = getActiveBrand();
   const initials = brandInitials(profile);
 
   return (

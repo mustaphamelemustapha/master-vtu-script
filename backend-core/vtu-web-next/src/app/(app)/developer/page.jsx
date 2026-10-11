@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, Copy, RefreshCw, Trash2, Code2 } from 'lucide-react';
+import { getActiveBrand } from '@/lib/brand';
 
 export default function DeveloperPage() {
+  const brand = getActiveBrand();
   const [developerState, setDeveloperState] = useState({
     is_developer: false,
     developer_status: 'none',
@@ -141,7 +143,7 @@ export default function DeveloperPage() {
           <CardContent className="flex flex-col items-center py-10 space-y-4">
             <Code2 className="w-12 h-12 text-muted-foreground/50" />
             <div className="text-center">
-              <h3 className="text-lg font-medium mb-1">Build with MELE DATA API</h3>
+              <h3 className="text-lg font-medium mb-1">Build with {brand.name} API</h3>
               <p className="text-sm text-muted-foreground max-w-md mx-auto mb-4">
                 Automate your data and airtime purchases by integrating directly with our powerful JSON API.
               </p>

@@ -137,7 +137,7 @@ export default function WalletPage() {
                   </span>
                 </div>
                 <div className="mt-4 text-3xl font-bold tracking-[0.16em] text-foreground font-mono">{activeAccount.account_number}</div>
-                <div className="mt-4 text-[11px] font-black text-foreground/80 uppercase tracking-widest">ACCOUNT NAME: {String(activeAccount.account_name || 'MELE DATA Wallet').toUpperCase()}</div>
+                <div className="mt-4 text-[11px] font-black text-foreground/80 uppercase tracking-widest">ACCOUNT NAME: {String(activeAccount.account_name || 'Digital Wallet').toUpperCase()}</div>
                 <Button variant="secondary" className="mt-6 w-full rounded-2xl h-12 bg-background/50 hover:bg-background border-white/10" onClick={() => copy(activeAccount.account_number)}>
                   <Copy className="h-4 w-4 mr-2" />
                   Copy Account Number
@@ -151,7 +151,7 @@ export default function WalletPage() {
             <div className="mt-4 p-5 border border-primary/10 rounded-[1.5rem] bg-primary/5 text-[11px] text-foreground/80 leading-relaxed flex gap-3 items-start backdrop-blur-sm">
               <span className="text-base select-none mt-0.5">🔒</span>
               <span>
-                <strong>Privacy Guarantee:</strong> MELE DATA does <strong>NOT</strong> store or keep your BVN or NIN. This identity verification is securely routed directly to our central CBN-licensed payment partner (Monnify) to automatically generate your personalized funding accounts.
+                <strong>Privacy Guarantee:</strong> We do <strong>NOT</strong> store or keep your BVN or NIN. This identity verification is securely routed directly to our central CBN-licensed payment partner (Monnify) to automatically generate your personalized funding accounts.
               </span>
             </div>
           </CardContent>
