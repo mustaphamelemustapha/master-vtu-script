@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/axis_tokens.dart';
 import '../services/biometric_service.dart';
+import 'purchase_loading_overlay.dart';
 
 class PinEntrySheet {
   static Future<String?> show(
@@ -180,12 +181,15 @@ class _PinPadScreenState extends State<_PinPadScreen> with SingleTickerProviderS
         _submitting = true;
         _error = null;
       });
+      // Zero-latency instant loader feedback
+      PurchaseLoadingOverlay.show(context, title: 'Verifying PIN...');
       final message = await widget.onSubmit!(pin);
       if (!mounted) return;
       if (message == null) {
         Navigator.of(context).pop(pin);
         return;
       }
+      PurchaseLoadingOverlay.hide();
       setState(() {
         _submitting = false;
         _error = message;

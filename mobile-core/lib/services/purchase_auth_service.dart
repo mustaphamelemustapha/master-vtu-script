@@ -27,17 +27,27 @@ class PurchaseAuthService {
     try {
       final session = context.read<SessionController>();
       final token = (session.token ?? '').trim();
-      if (token.isEmpty) return false;
+      if (token.isEmpty) {
+        PurchaseLoadingOverlay.hide();
+        return false;
+      }
 
       final service = TransactionPinService(token: token);
 
-      return await _verifyFlow(
+      final success = await _verifyFlow(
         context: context,
         service: service,
         reason: reason,
         pinLength: 4, 
         preferredMethod: preferredMethod,
       );
+      if (!success) {
+        PurchaseLoadingOverlay.hide();
+      }
+      return success;
+    } catch (_) {
+      PurchaseLoadingOverlay.hide();
+      return false;
     } finally {
       _isVerifyingFlow = false;
     }

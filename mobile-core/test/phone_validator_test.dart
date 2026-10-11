@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:axisvtu_flutter/utils/phone_validator.dart';
+import '../lib/utils/phone_validator.dart';
 
 void main() {
   group('Phase 1 Acceptance Criteria: Phone Validation', () {
