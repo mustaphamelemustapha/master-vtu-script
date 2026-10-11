@@ -6,7 +6,7 @@ export const BRANDS = {
     description: 'Instant VTU airtime, SME data bundles, electricity tokens, and cable subscriptions with instant automated delivery.',
     domain: 'kullomadata.com',
     url: 'https://www.kullomadata.com',
-    supportEmail: 'mmtechglobe@gmail.com',
+    supportEmail: 'kullomadata@gmail.com',
     supportPhone: '+234 814 111 4647',
     whatsappLink: 'https://wa.me/2348141114647',
     logo: '/brand/kullomadata-logo.png',

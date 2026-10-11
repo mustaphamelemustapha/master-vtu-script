@@ -33,6 +33,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getActiveBrand } from '@/lib/brand';
+import { BrandLoader } from '@/components/brand-loader';
 
 function brandInitials(profile) {
   const brand = getActiveBrand();
@@ -59,9 +60,8 @@ const mobilePrimaryMenu = [
 const mobileSettingsMenu = [
   { label: 'Profile', href: '/profile', icon: UserCircle2 },
   { label: 'Security', href: '/profile#security', icon: ShieldCheck },
-  { label: 'Support', href: 'mailto:mmtechglobe@gmail.com', icon: Headphones, external: true },
+  { label: 'Support', href: '/support', icon: Headphones },
   { label: 'WhatsApp Channel', href: 'https://whatsapp.com/channel/0029VbCanujEawdvqLAYu83T', icon: Headphones, external: true },
-  { label: 'TikTok Page', href: 'https://www.tiktok.com/@meledata_ng', icon: Tv2, external: true },
 ];
 
 function MobileMenuLink({ item, activePath }) {
@@ -216,11 +216,10 @@ export function AppShell({ children }) {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
-        <div className="rounded-3xl border border-border bg-card px-6 py-5 text-sm text-card-foreground shadow-[0_10px_30px_rgba(15,23,42,0.04)]">
-          Loading {brand.name} dashboard...
-        </div>
-      </div>
+      <BrandLoader
+        message={`Loading ${brand.name}`}
+        subtitle="Synchronizing your account and wallet balance..."
+      />
     );
   }
 

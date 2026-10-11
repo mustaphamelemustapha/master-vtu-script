@@ -33,6 +33,7 @@ class BrandConfig {
   final String logoAssetPath;
   final String iconAssetPath;
   final String supportDomain;
+  final String supportEmail;
   final String topicName;
   final String prefixName;
 
@@ -51,6 +52,7 @@ class BrandConfig {
     required this.logoAssetPath,
     required this.iconAssetPath,
     required this.supportDomain,
+    required this.supportEmail,
     required this.topicName,
     required this.prefixName,
   });
@@ -77,6 +79,7 @@ class BrandConfig {
     logoAssetPath: 'assets/brand/meledata-logo.png',
     iconAssetPath: 'assets/brand/meledata-icon.png',
     supportDomain: 'meledata.ng',
+    supportEmail: 'mmtechglobe@gmail.com',
     topicName: 'meledata_users',
     prefixName: 'meledata',
   );
@@ -97,6 +100,7 @@ class BrandConfig {
     logoAssetPath: 'assets/brand/mzdata-logo.jpg',
     iconAssetPath: 'assets/brand/mzdata-icon.png',
     supportDomain: 'mzdata.org',
+    supportEmail: 'mmtechglobe@gmail.com',
     topicName: 'mzdata_users',
     prefixName: 'mzdata',
   );
@@ -117,6 +121,7 @@ class BrandConfig {
     logoAssetPath: 'assets/brand/KullomaData.jpeg',
     iconAssetPath: 'assets/brand/KullomaData.jpeg',
     supportDomain: 'kullomadata.com',
+    supportEmail: 'kullomadata@gmail.com',
     topicName: 'kullomadata_users',
     prefixName: 'kullomadata',
   );

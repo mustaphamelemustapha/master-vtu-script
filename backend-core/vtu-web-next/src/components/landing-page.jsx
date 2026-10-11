@@ -578,6 +578,7 @@ function AboutSection() {
 }
 
 function FaqSection() {
+  const brand = getActiveBrand();
   const [activeIndex, setActiveIndex] = useState(0);
 
   return (
@@ -643,7 +644,7 @@ function FaqSection() {
               </div>
               <div className="flex flex-wrap gap-3">
                 <Button asChild className="h-11 rounded-full bg-primary px-5 text-primary-foreground hover:bg-primary/90">
-                  <a href="mailto:mmtechglobe@gmail.com">Email Support</a>
+                  <a href={`mailto:${brand.supportEmail}`}>Email Support</a>
                 </Button>
                 <Button asChild variant="secondary" className="h-11 rounded-full border-border bg-card px-5 text-muted-foreground hover:bg-secondary">
                   <Link href="/login">Log in</Link>

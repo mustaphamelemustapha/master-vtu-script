@@ -1,4 +1,5 @@
 import '../config.dart';
+import '../config/brand_config.dart';
 
 import 'package:flutter/material.dart';
 import '../utils/fast_route.dart';
@@ -786,21 +787,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) async {
     final sheetContext = context;
     final messenger = ScaffoldMessenger.of(sheetContext);
+    final email = BrandConfig.current.supportEmail;
     final uri = Uri(
       scheme: 'mailto',
-      path: 'mmtechglobe@gmail.com',
+      path: email,
       queryParameters: {'subject': subject, 'body': body},
     );
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!ok && mounted) {
         await Clipboard.setData(
-          const ClipboardData(text: 'mmtechglobe@gmail.com'),
+          ClipboardData(text: email),
         );
         messenger.showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Support email copied. Send your issue to mmtechglobe@gmail.com.',
+              'Support email copied. Send your issue to $email.',
             ),
           ),
         );
@@ -808,12 +810,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (_) {
       if (!mounted) return;
       await Clipboard.setData(
-        const ClipboardData(text: 'mmtechglobe@gmail.com'),
+        ClipboardData(text: email),
       );
       messenger.showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Support email copied. Send your issue to mmtechglobe@gmail.com.',
+            'Support email copied. Send your issue to $email.',
           ),
         ),
       );
