@@ -7,8 +7,6 @@ import '../config.dart';
 import 'axis_tokens.dart';
 
 class AppTheme {
-  static final _seed = Color(int.parse(AppConfig.primaryHex));
-  static const _secondary = Color(0xFF14B8A6);
   static const _lightBg = Color(0xFFF8FAFC);
   static const _darkBg = Color(0xFF0F172A); // Slate 900
   static const _darkSurface = Color(0xFF1E293B); // Slate 800
@@ -20,15 +18,18 @@ class AppTheme {
   static ThemeData dark() => _build(Brightness.dark);
 
   static ThemeData _build(Brightness brightness) {
+    final brand = BrandConfig.current;
+    final seed = brand.primaryColor;
+    final secondary = brand.secondaryColor;
     final isDark = brightness == Brightness.dark;
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: _seed,
+          seedColor: seed,
           brightness: brightness,
-          secondary: _secondary,
+          secondary: secondary,
         ).copyWith(
-          primary: _seed,
-          secondary: _secondary,
+          primary: seed,
+          secondary: secondary,
           surface: isDark ? _darkBg : _lightBg,
           onSurface: isDark ? const Color(0xFFE7EEF9) : const Color(0xFF0B1220),
           onSurfaceVariant: isDark ? const Color(0xFFB8C4D6) : const Color(0xFF475569),
@@ -38,17 +39,30 @@ class AppTheme {
           onSecondary: Colors.white,
           onError: Colors.white,
           error: const Color(0xFFE11D48),
-          tertiary: const Color(0xFFF59E0B),
+          tertiary: brand.accentColor,
           onTertiary: Colors.white,
           surfaceTint: Colors.transparent,
           surfaceContainerHighest: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
           shadow: Colors.black,
         );
 
-    final baseText = GoogleFonts.plusJakartaSansTextTheme().apply(
-      bodyColor: scheme.onSurface,
-      displayColor: scheme.onSurface,
-    );
+    final TextTheme baseText;
+    if (brand.brand == AppBrand.mzData) {
+      baseText = GoogleFonts.outfitTextTheme().apply(
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
+      );
+    } else if (brand.brand == AppBrand.kullomaData) {
+      baseText = GoogleFonts.soraTextTheme().apply(
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
+      );
+    } else {
+      baseText = GoogleFonts.plusJakartaSansTextTheme().apply(
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
+      );
+    }
     final textTheme = _applyTabularNumbers(
       baseText.copyWith(
         displayLarge: baseText.displayLarge?.copyWith(

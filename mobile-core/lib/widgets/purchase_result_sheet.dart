@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'dart:ui' as ui;
 
@@ -382,7 +382,7 @@ class DetailedReceiptImage extends StatelessWidget {
               const SizedBox(height: 24),
               const Divider(height: 1),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 AppConfig.supportDomain,
                 style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.w500),
               ),

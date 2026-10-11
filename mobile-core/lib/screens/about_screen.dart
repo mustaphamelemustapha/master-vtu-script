@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -65,7 +65,7 @@ class _AboutScreenState extends State<AboutScreen> {
                         child: const Icon(Icons.chevron_left_rounded, size: 24),
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Center(
                         child: Text(
                           'About ${AppConfig.appName}',

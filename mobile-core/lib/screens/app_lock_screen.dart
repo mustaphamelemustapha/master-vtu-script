@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';

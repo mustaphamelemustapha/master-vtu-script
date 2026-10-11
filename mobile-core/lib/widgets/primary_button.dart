@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/axis_tokens.dart';
+import '../config/brand_config.dart';
 
 class PrimaryButton extends StatefulWidget {
   const PrimaryButton({
@@ -44,7 +45,19 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final brand = BrandConfig.current;
     final primary = widget.backgroundColor ?? theme.colorScheme.primary;
+
+    final double resolvedRadius = widget.compact
+        ? (brand.buttonRadius * 0.75).clamp(8.0, 999.0)
+        : brand.buttonRadius;
+    final borderRadius = BorderRadius.circular(resolvedRadius);
+
+    final gradientColors = widget.backgroundColor != null
+        ? [primary, primary]
+        : (widget.isPremium
+            ? const [Color(0xFF4F46E5), Color(0xFFF97316)]
+            : brand.buttonGradient);
 
     return SizedBox(
       width: double.infinity,
@@ -56,39 +69,35 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         onPointerUp: _enabled ? (_) => setState(() => _pressed = false) : null,
         onPointerCancel: _enabled ? (_) => setState(() => _pressed = false) : null,
         child: AnimatedScale(
-          scale: _pressed ? 0.92 : 1.0,
+          scale: _pressed ? 0.95 : 1.0,
           duration: AxisDurations.fast,
           curve: Curves.easeOut,
           child: Container(
             decoration: BoxDecoration(
               gradient: _enabled
-                  ? (widget.isPremium
-                      ? const LinearGradient(
-                          colors: [
-                            Color(0xFF4F46E5),
-                            Color(0xFFF97316),
-                          ],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        )
-                      : const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFFF97316), // Premium Orange
-                            Color(0xFF3B82F6), // Premium Blue
-                          ],
-                        ))
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: gradientColors,
+                    )
                   : null,
               color: _enabled ? null : theme.disabledColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AxisRadii.lg),
+              borderRadius: borderRadius,
+              border: _enabled && brand.brand == AppBrand.mzData
+                  ? Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                      width: 1,
+                    )
+                  : null,
               boxShadow: [
                 if (_enabled)
                   BoxShadow(
-                    color: (widget.isPremium ? const Color(0xFFF97316) : const Color(0xFF3B82F6))
-                        .withValues(alpha: isDark ? 0.35 : 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
+                    color: gradientColors.first
+                        .withValues(alpha: isDark ? 0.35 : 0.22),
+                    blurRadius: brand.brand == AppBrand.mzData ? 8 : 16,
+                    offset: Offset(0, brand.brand == AppBrand.mzData ? 3 : 6),
                   ),
               ],
             ),
@@ -116,7 +125,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                 ),
                 minimumSize: Size.fromHeight(widget.compact ? 48 : 56),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AxisRadii.lg),
+                  borderRadius: borderRadius,
                 ),
                 textStyle: theme.textTheme.labelLarge?.copyWith(
                   fontSize: 16,

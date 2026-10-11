@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'dart:convert';
 

@@ -33,13 +33,30 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.mmtech.kullomadata"
-        // We explicitly set minSdk to 21 to support older budget/Redmi devices.
+        applicationId = "com.mmtech.axisvtu"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    flavorDimensions += "brand"
+    productFlavors {
+        create("meledata") {
+            dimension = "brand"
+            applicationId = "com.mmtech.axisvtu"
+            resValue("string", "app_name", "MELE DATA")
+        }
+        create("mzdata") {
+            dimension = "brand"
+            applicationId = "com.mzdata.app"
+            resValue("string", "app_name", "MZ DATA")
+        }
+        create("kullomadata") {
+            dimension = "brand"
+            applicationId = "com.mmtech.kullomadata"
+            resValue("string", "app_name", "KULLOMA DATA")
+        }
     }
 
     signingConfigs {

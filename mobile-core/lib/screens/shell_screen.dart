@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'dart:io';
 import 'dart:ui';
@@ -55,7 +55,7 @@ class _ShellScreenState extends State<ShellScreen> {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Update Available'),
-          content: const Text(
+          content: Text(
             'A new version of ${AppConfig.appName} is available. Update now to enjoy the latest features and improvements.',
           ),
           actions: [

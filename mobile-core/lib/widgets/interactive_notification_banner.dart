@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -28,8 +28,9 @@ class InteractiveNotificationBanner extends StatefulWidget {
     required String message,
     String? soundType,
     String? imageUrl,
-    String logoAsset = AppConfig.logoAssetPath,
+    String? logoAsset,
   }) {
+    final effectiveLogo = logoAsset ?? AppConfig.logoAssetPath;
     // Generate tactile feedback to simulate native notification arrival
     HapticFeedback.lightImpact();
     Future.delayed(const Duration(milliseconds: 80), () {
@@ -53,7 +54,7 @@ class InteractiveNotificationBanner extends StatefulWidget {
       builder: (context) => InteractiveNotificationBanner(
         title: title,
         message: message,
-        logoAsset: logoAsset,
+        logoAsset: effectiveLogo,
         imageUrl: imageUrl,
         onDismiss: () {
           entry.remove();

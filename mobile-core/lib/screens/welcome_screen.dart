@@ -63,7 +63,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(const AssetImage(AppConfig.logoAssetPath), context);
+    precacheImage(AssetImage(AppConfig.logoAssetPath), context);
   }
 
   @override

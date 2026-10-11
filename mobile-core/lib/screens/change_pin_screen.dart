@@ -1,4 +1,4 @@
-import 'package:kullomadata_flutter/config.dart';
+import '../config.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -236,7 +236,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          const Center(
+                          Center(
                             child: Text(
                               'Update ${AppConfig.appName} PIN',
                               style: TextStyle(
