@@ -58,13 +58,8 @@ class BrandConfig {
   String get primaryHex =>
       '0x${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
-  String get privacyUrl => (brand == AppBrand.mzData)
-      ? 'https://meledata.ng/privacy'
-      : 'https://$supportDomain/privacy';
-
-  String get termsUrl => (brand == AppBrand.mzData)
-      ? 'https://meledata.ng/terms'
-      : 'https://meledata.ng/terms';
+  String get privacyUrl => 'https://$supportDomain/privacy';
+  String get termsUrl => 'https://$supportDomain/terms';
 
   // 1. MELE DATA (Live on Play Store & App Store: 1,200+ users)
   static const meleData = BrandConfig(
@@ -101,7 +96,7 @@ class BrandConfig {
     dashboardVariant: DashboardLayoutVariant.corporateGrid,
     logoAssetPath: 'assets/brand/mzdata-logo.jpg',
     iconAssetPath: 'assets/brand/mzdata-icon.png',
-    supportDomain: 'mzdata.ng',
+    supportDomain: 'mzdata.org',
     topicName: 'mzdata_users',
     prefixName: 'mzdata',
   );

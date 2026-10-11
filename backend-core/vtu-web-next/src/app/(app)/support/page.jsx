@@ -4,18 +4,20 @@ import { Mail, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/page-header';
+import { getActiveBrand } from '@/lib/brand';
 
 const SUPPORT_EMAIL = 'mmtechglobe@gmail.com';
 const WHATSAPP_NUMBER = '08141114647';
 const WHATSAPP_LINK = 'https://wa.me/2348141114647';
 
 export default function SupportPage() {
+  const brand = getActiveBrand();
   return (
     <div className="space-y-6 pb-8">
       <PageHeader
         eyebrow="Personal settings"
         title="Support"
-        description="Reach MELE DATA support through email or WhatsApp."
+        description={`Reach ${brand.name} support through email or WhatsApp.`}
       />
 
       <div className="grid gap-4 md:grid-cols-2">
