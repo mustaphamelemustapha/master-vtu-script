@@ -11,7 +11,7 @@ class ApiClient {
 
   final String baseUrl;
   final String? token;
-  static const Duration _timeout = Duration(seconds: 60);
+  static const Duration _timeout = Duration(seconds: 15);
   
   // Fast memory cache for 0ms loading
   static final Map<String, dynamic> _memoryCache = {};
@@ -51,7 +51,11 @@ class ApiClient {
     return headers;
   }
 
-  Future<Map<String, dynamic>> get(String path, {bool forceRefresh = false}) async {
+  Future<Map<String, dynamic>> get(
+    String path, {
+    bool forceRefresh = false,
+    Duration? timeout,
+  }) async {
     final uri = Uri.parse('$baseUrl$path');
     final tokenSuffix = (token != null && token!.length > 10) ? token!.substring(token!.length - 10) : 'none';
     final cacheKey = 'api_cache_${tokenSuffix}_$path';
@@ -64,7 +68,7 @@ class ApiClient {
       final now = DateTime.now();
       if (lastFetch == null || now.difference(lastFetch).inSeconds > 60) {
         // Kick off background refresh silently
-        _fetchAndCache(uri, path, cacheKey).ignore();
+        _fetchAndCache(uri, path, cacheKey, timeout: timeout).ignore();
       }
       return _memoryCache[cacheKey];
     }
@@ -79,7 +83,7 @@ class ApiClient {
           _memoryCache[cacheKey] = cachedData;
           _log('API GET (Disk Cache): $uri');
           // Kick off background refresh silently
-          _fetchAndCache(uri, path, cacheKey).ignore();
+          _fetchAndCache(uri, path, cacheKey, timeout: timeout).ignore();
           return cachedData;
         }
       } catch (e) {
@@ -89,12 +93,18 @@ class ApiClient {
 
     // 3. If no cache or forceRefresh, fetch normally and block
     _log('API GET (Network): $uri');
-    return await _fetchAndCache(uri, path, cacheKey);
+    return await _fetchAndCache(uri, path, cacheKey, timeout: timeout);
   }
 
-  Future<Map<String, dynamic>> _fetchAndCache(Uri uri, String path, String cacheKey) async {
+  Future<Map<String, dynamic>> _fetchAndCache(
+    Uri uri,
+    String path,
+    String cacheKey, {
+    Duration? timeout,
+  }) async {
     try {
-      final resp = await http.get(uri, headers: _headers()).timeout(_timeout);
+      final effectiveTimeout = timeout ?? _timeout;
+      final resp = await http.get(uri, headers: _headers()).timeout(effectiveTimeout);
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         final data = _decode(resp, path);
         

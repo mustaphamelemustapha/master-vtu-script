@@ -107,9 +107,11 @@ class _DataScreenState extends State<DataScreen> {
   String? _selectedCategory;
   String? _selectedPlanCode;
   UserPromo? _appliedPromo;
-  List<dynamic> _plans = [];
+  List<dynamic> _plans = DataService.cachedPlans.isNotEmpty
+      ? List<dynamic>.from(DataService.cachedPlans)
+      : [];
 
-  bool _loadingPlans = true;
+  bool _loadingPlans = DataService.cachedPlans.isEmpty;
   bool _autoAdvancedToPlans = false;
   bool _refreshing = false;
   bool _submitting = false;
@@ -131,6 +133,23 @@ class _DataScreenState extends State<DataScreen> {
         text.contains('connection');
   }
 
+  void _syncCategoryForNetwork(String network) {
+    final netPlans = _plans
+        .where((p) =>
+            p != null &&
+            (p as Map)['network']?.toString().toLowerCase() ==
+                network.toLowerCase())
+        .toList();
+    final cats = netPlans.map((p) => _extractCategory(p)).toSet().toList();
+    if (cats.isNotEmpty) {
+      if (_selectedCategory == null || !cats.contains(_selectedCategory)) {
+        _selectedCategory = cats.first;
+      }
+    } else {
+      _selectedCategory = null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -141,7 +160,17 @@ class _DataScreenState extends State<DataScreen> {
     _phoneCtrl.addListener(_onPhoneChanged);
     _loadRecentNumbers();
     _loadPreferences();
-    _loadPlans(silent: false);
+
+    // Instant render from cache (0ms latency, zero spinner)
+    final cached = DataService.cachedPlans;
+    if (cached.isNotEmpty) {
+      _plans = List<dynamic>.from(cached);
+      _loadingPlans = false;
+      _syncCategoryForNetwork(_network);
+      _loadPlans(silent: true);
+    } else {
+      _loadPlans(silent: false);
+    }
   }
 
   @override
@@ -166,7 +195,12 @@ class _DataScreenState extends State<DataScreen> {
     }
 
     final token = context.read<SessionController>().token;
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        setState(() => _loadingPlans = false);
+      }
+      return;
+    }
     if (forceRefresh) {
       DataService.clearCache();
     }
@@ -179,7 +213,7 @@ class _DataScreenState extends State<DataScreen> {
           }
         } else {
           setState(() {
-            _loadingPlans = true;
+            _loadingPlans = _plans.isEmpty;
             _refreshing = forceRefresh;
             _error = null;
           });
@@ -194,6 +228,7 @@ class _DataScreenState extends State<DataScreen> {
         setState(() {
           _plans = data;
           _error = null;
+          _syncCategoryForNetwork(_network);
           final plans = _sortedNetworkPlans;
           final current = _selectedPlanCode;
           _selectedPlanCode =
@@ -203,7 +238,9 @@ class _DataScreenState extends State<DataScreen> {
         });
       } catch (e) {
         if (!mounted) return;
-        setState(() => _error = _friendlyPlanLoadError(e));
+        if (_plans.isEmpty) {
+          setState(() => _error = _friendlyPlanLoadError(e));
+        }
       } finally {
         if (mounted && (_loadingPlans || _refreshing)) {
           setState(() {
@@ -279,11 +316,8 @@ class _DataScreenState extends State<DataScreen> {
         if (current != null && !plans.any((p) => p['plan_code']?.toString() == current)) {
           _selectedPlanCode = null;
         }
-        _refreshing = true;
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _loadPlans(silent: true);
+        _refreshing = false;
+        _syncCategoryForNetwork(detected);
       });
     }
 
@@ -412,15 +446,16 @@ class _DataScreenState extends State<DataScreen> {
       ).compareTo(_capacityToGb(_planCapacity(b)));
     });
     
-    if (_selectedCategory == null) {
-      final cats = plans.map((p) => _extractCategory(p)).toSet().toList();
-      if (cats.isNotEmpty) {
-        _selectedCategory = cats.first;
-        return plans.where((p) => _extractCategory(p) == cats.first).toList();
-      }
-      return plans;
+    final activeCat = _selectedCategory;
+    if (activeCat != null) {
+      final filtered = plans.where((p) => _extractCategory(p) == activeCat).toList();
+      if (filtered.isNotEmpty) return filtered;
     }
-    return plans.where((p) => _extractCategory(p) == _selectedCategory).toList();
+    final cats = plans.map((p) => _extractCategory(p)).toSet().toList();
+    if (cats.isNotEmpty) {
+      return plans.where((p) => _extractCategory(p) == cats.first).toList();
+    }
+    return plans;
   }
 
   dynamic get _selectedPlan {
@@ -887,7 +922,6 @@ class _DataScreenState extends State<DataScreen> {
     setState(() {
       _invalidateRequestId();
       _network = value;
-      _selectedCategory = null;
       // Clear selection if it doesn't belong to the new network
       final plans = _plans.where((p) => p != null && (p as Map)['network']?.toString().toLowerCase() == value).toList();
       final current = _selectedPlanCode;
@@ -895,13 +929,8 @@ class _DataScreenState extends State<DataScreen> {
         _selectedPlanCode = null;
       }
       _error = null;
-      _plans = [];
-      _loadingPlans = true;
       _refreshing = false;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _loadPlans(silent: true);
+      _syncCategoryForNetwork(value);
     });
   }
 
@@ -1302,12 +1331,73 @@ class _DataScreenState extends State<DataScreen> {
                     const SizedBox(height: 24),
                     
                     if (_loadingPlans && _plans.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(child: DynamicBrandLoader(size: 80.0)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 36),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                  valueColor: AlwaysStoppedAnimation<Color>(_getNetworkColor(_network)),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Loading data plans...',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark ? Colors.white60 : Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       )
-                    else if (_error != null)
-                      const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+                    else if (_error != null && _sortedNetworkPlans.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.withValues(alpha: 0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.cloud_off_rounded, color: Colors.red, size: 36),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                _error ?? 'Unable to load plans',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark ? Colors.white70 : Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                onPressed: () => _loadPlans(forceRefresh: true),
+                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                label: const Text('Try Again'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _getNetworkColor(_network),
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
                     else if (_selectedCategory == null)
                       Padding(
                         padding: const EdgeInsets.only(top: 32, bottom: 40),
