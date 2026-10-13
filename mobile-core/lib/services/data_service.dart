@@ -21,8 +21,31 @@ class DataService {
     try {
       final data = await _client.get('/data/plans', forceRefresh: forceRefresh);
       final list = _extractList(data);
+      if (list != null && list.isNotEmpty) return list;
+
+      try {
+        final adminData = await _client.get('/admin/data-plans');
+        final adminList = _extractList(adminData);
+        if (adminList != null && adminList.isNotEmpty) {
+          return adminList.where((p) => p is Map && p['is_active'] != false).map((p) => {
+            ...p as Map,
+            'price': p['display_price'] ?? p['base_price'] ?? 0,
+          }).toList();
+        }
+      } catch (_) {}
+
       return list ?? <dynamic>[];
     } catch (e) {
+      try {
+        final adminData = await _client.get('/admin/data-plans');
+        final adminList = _extractList(adminData);
+        if (adminList != null && adminList.isNotEmpty) {
+          return adminList.where((p) => p is Map && p['is_active'] != false).map((p) => {
+            ...p as Map,
+            'price': p['display_price'] ?? p['base_price'] ?? 0,
+          }).toList();
+        }
+      } catch (_) {}
       rethrow;
     }
   }
