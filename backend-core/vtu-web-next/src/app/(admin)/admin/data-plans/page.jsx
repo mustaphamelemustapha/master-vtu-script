@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Database, RefreshCw, X, Plus, Search } from 'lucide-react';
-import { adminGetDataPlans, adminGetPricingRules, adminSyncDataPlans, adminUpdateDataPlan, adminDeleteDataPlan, apiFetch } from '@/lib/api';
+import { Database, RefreshCw, X, Plus, Search, Trash2 } from 'lucide-react';
+import { adminGetDataPlans, adminGetPricingRules, adminSyncDataPlans, adminUpdateDataPlan, adminDeleteDataPlan, adminDeleteAutosyncedPlans, apiFetch } from '@/lib/api';
 import { filterAllowedAmigoPlans } from '@/lib/amigo-plan-policy';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -100,16 +100,19 @@ export default function AdminDataPlansPage() {
   }, [load]);
 
   const [cleaning, setCleaning] = useState(false);
-  const handleCleanLegacy = useCallback(async () => {
-    if (!window.confirm("This will permanently delete all old 'unknown' or broken data plans from the database. Are you sure?")) return;
+  const handleDeleteAutosynced = useCallback(async (scope = 'autosynced') => {
+    const isAll = scope === 'all';
+    const msg = isAll
+      ? "DANGER: This will permanently DELETE ALL data plans from the database. Are you sure you want to start completely fresh?"
+      : "This will permanently delete all auto-synced data plans (Amigo, ClubKonnect, Autosync, and legacy plans) from your database, keeping only your manually configured integrated plans (e.g. SMEPlug, MELE DATA). Proceed?";
+    if (!window.confirm(msg)) return;
     setCleaning(true);
     try {
-      const { adminCleanLegacyDataPlans } = await import('@/lib/api');
-      const res = await adminCleanLegacyDataPlans();
-      alert(res.message || "Legacy plans deleted successfully");
+      const res = await adminDeleteAutosyncedPlans(scope);
+      alert(res.message || `Successfully deleted ${res.deleted_count ?? 0} data plans!`);
       await load();
     } catch (err) {
-      alert(err.message || "Failed to clean legacy plans");
+      alert(err.message || "Failed to delete auto-synced plans");
     } finally {
       setCleaning(false);
     }
@@ -503,13 +506,28 @@ export default function AdminDataPlansPage() {
               <Plus className="mr-2 h-4 w-4" />
               Add Manual Plan
             </Button>
-            <Button variant="destructive" className="rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500/20 hover:text-red-600 border-none" onClick={handleCleanLegacy} disabled={cleaning || syncing || toggling === 'all'}>
-              {cleaning ? 'Cleaning...' : 'Clean Old Plans'}
+            <Button 
+              variant="destructive" 
+              className="rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500/20 hover:text-red-600 border border-red-500/20" 
+              onClick={() => handleDeleteAutosynced('autosynced')} 
+              disabled={cleaning || syncing || toggling === 'all'}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              {cleaning ? 'Deleting...' : 'Delete Auto-Synced Plans'}
             </Button>
             <Button variant="destructive" className="rounded-xl" onClick={handleDisableAll} disabled={cleaning || syncing || toggling === 'all'}>
               {toggling === 'all' ? 'Disabling...' : 'Disable All Active'}
             </Button>
-            <Button variant="outline" className="rounded-xl bg-card/50 backdrop-blur-xl" onClick={handleSync} disabled={cleaning || syncing || toggling === 'all'}>
+            <Button 
+              variant="outline" 
+              className="rounded-xl bg-card/50 backdrop-blur-xl" 
+              onClick={() => {
+                if (window.confirm("Auto-sync will pull all default plans from upstream providers (Amigo, SMEPlug, ClubKonnect). Continue?")) {
+                  handleSync();
+                }
+              }} 
+              disabled={cleaning || syncing || toggling === 'all'}
+            >
               <RefreshCw className={syncing ? 'mr-2 h-4 w-4 animate-spin' : 'mr-2 h-4 w-4'} />
               {syncing ? 'Syncing...' : 'Sync plans'}
             </Button>
