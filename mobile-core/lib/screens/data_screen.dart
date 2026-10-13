@@ -164,15 +164,18 @@ class _DataScreenState extends State<DataScreen> {
     _autoSelectAvailableNetwork();
     final netPlans = _networkPlans;
     final cats = netPlans.map((p) => _extractCategory(p)).toSet().toList();
-    if (_selectedCategory != null && _selectedCategory != 'ALL' && !cats.contains(_selectedCategory)) {
-      _selectedCategory = 'ALL';
+    if (cats.isNotEmpty) {
+      if (_selectedCategory == null || !cats.contains(_selectedCategory)) {
+        _selectedCategory = cats.first;
+      }
+    } else {
+      _selectedCategory = null;
     }
   }
 
   @override
   void initState() {
     super.initState();
-    _selectedCategory = 'ALL';
     _appliedPromo = widget.initialPromo;
     if (_appliedPromo != null && _appliedPromo!.promoCode.applicableNetwork != 'ALL') {
       _network = _appliedPromo!.promoCode.applicableNetwork.toLowerCase();
@@ -463,9 +466,13 @@ class _DataScreenState extends State<DataScreen> {
     });
     
     final activeCat = _selectedCategory;
-    if (activeCat != null && activeCat != 'ALL') {
+    if (activeCat != null) {
       final filtered = plans.where((p) => _extractCategory(p) == activeCat).toList();
       if (filtered.isNotEmpty) return filtered;
+    }
+    final cats = plans.map((p) => _extractCategory(p)).toSet().toList();
+    if (cats.isNotEmpty) {
+      return plans.where((p) => _extractCategory(p) == cats.first).toList();
     }
     return plans;
   }
@@ -1254,61 +1261,85 @@ class _DataScreenState extends State<DataScreen> {
                   ],
                   
                   if (_network.isNotEmpty) ...[
-                    Builder(
-                      builder: (context) {
+                    const Text('Data Type', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    
+                    // Custom Dropdown for Categories
+                    GestureDetector(
+                      onTap: () {
                         final cats = _networkPlans
                             .map((p) => _extractCategory(p))
                             .toSet()
                             .toList();
-                        if (cats.length <= 1) return const SizedBox.shrink();
-                        final allChips = ['ALL', ...cats];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Plan Category', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                              const SizedBox(height: 8),
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: allChips.map((cat) {
-                                    final isSelected = (_selectedCategory == cat) ||
-                                        (_selectedCategory == null && cat == 'ALL') ||
-                                        (_selectedCategory == 'ALL' && cat == 'ALL');
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: ChoiceChip(
-                                        label: Text(cat == 'ALL' ? 'All Plans' : cat),
-                                        selected: isSelected,
-                                        selectedColor: _getNetworkColor(_network).withValues(alpha: 0.18),
-                                        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                        labelStyle: TextStyle(
-                                          color: isSelected
-                                              ? _getNetworkColor(_network)
-                                              : (isDark ? Colors.white70 : Colors.black87),
-                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                          fontSize: 12,
-                                        ),
-                                        side: BorderSide(
-                                          color: isSelected ? _getNetworkColor(_network) : Colors.transparent,
-                                          width: 1.5,
-                                        ),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                        onSelected: (selected) {
-                                          setState(() {
-                                            _selectedCategory = cat;
-                                          });
-                                        },
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
+                        
+                        if (cats.isEmpty) return;
+                        
+                        showModalBottomSheet(
+                          context: context,
+                          backgroundColor: Colors.transparent,
+                          builder: (sheetContext) => Container(
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                            ),
+                            child: SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SizedBox(height: 12),
+                                  Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2))),
+                                  const Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Text('Data Type', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                  ),
+                                  ...cats.map((cat) => ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                                    title: Text(cat, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                                    trailing: _selectedCategory == cat ? Icon(Icons.check_circle, color: _getNetworkColor(_network)) : null,
+                                    onTap: () {
+                                      Navigator.pop(sheetContext);
+                                      setState(() => _selectedCategory = cat);
+                                    },
+                                  )),
+                                  const SizedBox(height: 16),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         );
                       },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF161E2E) : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: _network.isNotEmpty ? _getNetworkColor(_network).withValues(alpha: 0.3) : Colors.transparent,
+                            width: 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            )
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _selectedCategory ?? 'Data Type',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: _selectedCategory != null ? FontWeight.bold : FontWeight.normal,
+                                color: _selectedCategory != null ? (isDark ? Colors.white : Colors.black) : Colors.grey,
+                              ),
+                            ),
+                            Icon(Icons.keyboard_arrow_down, color: _network.isNotEmpty ? _getNetworkColor(_network) : Colors.grey),
+                          ],
+                        ),
+                      ),
                     ),
                     
                     const SizedBox(height: 24),
