@@ -47,6 +47,7 @@ export default function IntegrationsPage() {
       const res = await apiFetch('/admin/integrations/providers/test', {
         method: 'POST',
         body: {
+          provider_id: provider.id,
           identifier: provider.identifier,
           base_url: provider.base_url,
           api_key: provider.api_key,
@@ -54,6 +55,9 @@ export default function IntegrationsPage() {
         }
       });
       setTestResult(res);
+      if (res.status && typeof res.balance === 'number' && provider.id) {
+        setProviders(prev => prev.map(p => p.id === provider.id ? { ...p, balance: res.balance } : p));
+      }
     } catch (err) {
       setTestResult({
         status: false,
