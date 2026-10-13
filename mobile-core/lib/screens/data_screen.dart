@@ -412,7 +412,14 @@ class _DataScreenState extends State<DataScreen> {
       ).compareTo(_capacityToGb(_planCapacity(b)));
     });
     
-    if (_selectedCategory == null) return [];
+    if (_selectedCategory == null) {
+      final cats = plans.map((p) => _extractCategory(p)).toSet().toList();
+      if (cats.isNotEmpty) {
+        _selectedCategory = cats.first;
+        return plans.where((p) => _extractCategory(p) == cats.first).toList();
+      }
+      return plans;
+    }
     return plans.where((p) => _extractCategory(p) == _selectedCategory).toList();
   }
 

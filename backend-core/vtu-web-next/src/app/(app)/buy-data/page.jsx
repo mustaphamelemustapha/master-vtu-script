@@ -148,9 +148,13 @@ export default function BuyDataPage() {
   );
 
   useEffect(() => {
-    if (activeNetwork !== 'all' && !planGroups.some((group) => group.network === activeNetwork)) {
-      if (planGroups.length > 0) {
-        // Only switch if the currently active network has no plans but others do
+    if (planGroups.length > 0) {
+      const currentGroup = planGroups.find((group) => group.network === activeNetwork);
+      if (!currentGroup || !currentGroup.plans.length) {
+        const firstWithPlans = planGroups.find((group) => group.plans && group.plans.length > 0);
+        if (firstWithPlans) {
+          setActiveNetwork(firstWithPlans.network);
+        }
       }
     }
   }, [activeNetwork, planGroups]);
