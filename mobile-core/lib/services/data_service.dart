@@ -67,56 +67,57 @@ class DataService {
     bool silent = false,
     bool forceRefresh = false,
   }) async {
+    List<dynamic>? list;
     try {
       final data = await _client.get(
         '/data/plans',
         forceRefresh: forceRefresh,
         timeout: const Duration(seconds: 6),
       );
-      final list = _extractList(data);
-      if (list != null && list.isNotEmpty) {
-        _memoryCache = list;
-        _lastFetchTime = DateTime.now();
-        SharedPreferences.getInstance().then((prefs) {
-          prefs.setString(_prefsKey, jsonEncode(list));
-        }).catchError((_) {});
-        return list;
-      }
-
-      // Fallback: If customer is admin and public endpoint returned empty, check admin catalog quickly (3s)
-      try {
-        final adminData = await _client.get(
-          '/admin/data-plans',
-          timeout: const Duration(seconds: 3),
-        );
-        final adminList = _extractList(adminData);
-        if (adminList != null && adminList.isNotEmpty) {
-          final mapped = adminList
-              .where((p) => p is Map && p['is_active'] != false)
-              .map((p) => {
-                    ...p as Map,
-                    'price': p['display_price'] ?? p['base_price'] ?? 0,
-                  })
-              .toList();
-          if (mapped.isNotEmpty) {
-            _memoryCache = mapped;
-            _lastFetchTime = DateTime.now();
-            return mapped;
-          }
-        }
-      } catch (_) {}
-
-      return _memoryCache.isNotEmpty ? _memoryCache : (list ?? <dynamic>[]);
-    } catch (e) {
-      // If network fails but cache exists, gracefully serve cached plans!
-      if (_memoryCache.isNotEmpty) {
-        return _memoryCache;
-      }
-      if (silent) {
-        return _memoryCache;
-      }
-      rethrow;
+      list = _extractList(data);
+    } catch (_) {
+      // Handled below with fallback & cache
     }
+
+    if (list != null && list.isNotEmpty) {
+      _memoryCache = list;
+      _lastFetchTime = DateTime.now();
+      SharedPreferences.getInstance().then((prefs) {
+        prefs.setString(_prefsKey, jsonEncode(list));
+      }).catchError((_) {});
+      return list;
+    }
+
+    // Fallback: Check admin data plans endpoint if user has permissions
+    try {
+      final adminData = await _client.get(
+        '/admin/data-plans',
+        timeout: const Duration(seconds: 4),
+      );
+      final adminList = _extractList(adminData);
+      if (adminList != null && adminList.isNotEmpty) {
+        final mapped = adminList
+            .where((p) => p is Map && p['is_active'] != false)
+            .map((p) => {
+                  ...p as Map,
+                  'price': p['display_price'] ?? p['base_price'] ?? 0,
+                })
+            .toList();
+        if (mapped.isNotEmpty) {
+          _memoryCache = mapped;
+          _lastFetchTime = DateTime.now();
+          SharedPreferences.getInstance().then((prefs) {
+            prefs.setString(_prefsKey, jsonEncode(mapped));
+          }).catchError((_) {});
+          return mapped;
+        }
+      }
+    } catch (_) {}
+
+    if (_memoryCache.isNotEmpty) {
+      return _memoryCache;
+    }
+    return list ?? <dynamic>[];
   }
 
   List<dynamic>? _extractList(dynamic data) {

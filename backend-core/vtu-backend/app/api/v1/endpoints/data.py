@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.config import get_settings
-from app.dependencies import get_current_user, require_admin
+from app.dependencies import get_current_user, get_optional_user, require_admin
 from app.models import User, UserRole, DataPlan, Transaction, TransactionStatus, TransactionType, ApiLog
 from app.schemas.data import DataPlanOut, BuyDataRequest
 from app.services.amigo import (
@@ -215,7 +215,7 @@ def _upsert_plan_from_provider(db: Session, item: dict) -> bool:
 # --- ENDPOINTS ---
 
 @router.get("/plans", response_model=list[DataPlanOut])
-def list_data_plans(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_data_plans(user: Optional[User] = Depends(get_optional_user), db: Session = Depends(get_db)):
     all_count = db.query(DataPlan).count()
     # Match plans where is_active is True or NULL (never drop plans unless is_active is explicitly False)
     plans = db.query(DataPlan).filter(DataPlan.is_active != False).all()
@@ -230,7 +230,7 @@ def list_data_plans(user: User = Depends(get_current_user), db: Session = Depend
 
     logger.info(
         "User %s requested plans. Total in DB: %d, Active: %d, Breakdown: %s",
-        user.email, all_count, len(plans), breakdown
+        getattr(user, "email", "guest"), all_count, len(plans), breakdown
     )
 
     promo_snapshot = {"active": False, "remaining": 0, "limit": 0, "price": Decimal("250")}
@@ -240,17 +240,18 @@ def list_data_plans(user: User = Depends(get_current_user), db: Session = Depend
         logger.warning("Failed to get promo snapshot: %s", promo_exc)
 
     user_promo_used = False
-    try:
-        user_promo_used = _user_has_used_mtn_1gb_promo(db, user.id)
-    except Exception as promo_user_exc:
-        logger.warning("Failed to check user promo: %s", promo_user_exc)
+    if user:
+        try:
+            user_promo_used = _user_has_used_mtn_1gb_promo(db, user.id)
+        except Exception as promo_user_exc:
+            logger.warning("Failed to check user promo: %s", promo_user_exc)
     
     # PERFORMANCE OPTIMIZATION: Fetch pricing rules safely
     rule_map = {}
     pricing_role = None
     try:
         from app.models import PricingRule, PricingRole, UserRole
-        pricing_role = PricingRole.RESELLER if getattr(user, "role", None) == UserRole.AGENT else PricingRole.USER
+        pricing_role = PricingRole.RESELLER if (user and getattr(user, "role", None) == UserRole.AGENT) else PricingRole.USER
         all_rules = db.query(PricingRule).filter(PricingRule.role == pricing_role).all()
         rule_map = {str(r.network or "").strip().lower(): r for r in all_rules}
     except Exception as rule_exc:
