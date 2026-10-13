@@ -110,7 +110,7 @@ class BrandConfig {
     brand: AppBrand.kullomaData,
     appName: 'KULLOMA DATA',
     tagline: 'Fast, Reliable Airtime & Utility Top-Ups',
-    baseUrl: 'https://api.meledata.ng/api/v1',
+    baseUrl: 'https://api.kullomadata.com/api/v1',
     primaryColor: Color(0xFF5B21B6), // Deep Royal Purple
     secondaryColor: Color(0xFFF59E0B), // Vibrant Amber Gold
     accentColor: Color(0xFF8B5CF6),

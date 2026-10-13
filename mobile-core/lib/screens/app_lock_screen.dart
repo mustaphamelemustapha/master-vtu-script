@@ -226,7 +226,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                                 child: Hero(
                                   tag: 'axis-logo',
                                   child: Image.asset(
-                                    'assets/images/logo.png',
+                                    AppConfig.logoAssetPath,
                                     width: 44,
                                     height: 44,
                                   ),

@@ -2,5 +2,5 @@
   "app_name": "Kulloma Data",
   "package_name": "com.kullomadata.app",
   "primary_color": "0xFF0F9D58",
-  "api_base_url": "http://37.27.152.61:8000"
+  "api_base_url": "https://api.kullomadata.com"
 }
