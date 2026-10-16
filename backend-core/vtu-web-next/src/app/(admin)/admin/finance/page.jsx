@@ -104,6 +104,8 @@ export default function FinancePage() {
             </div>
           </div>
         </div>
+      </div>
+
       {/* CASH LEAKAGE & ANOMALY AUDIT SECTION */}
       {leakData?.summary && (
         <div className="overflow-hidden rounded-xl bg-card border border-red-200 dark:border-red-900/50 shadow-sm">
