@@ -99,29 +99,29 @@ What's new in v1.2.5 (Build 41):
 All screenshots have been generated at the exact pixel dimensions required by Apple App Store Connect and Google Play Console:
 
 ### 1. Apple App Store — 6.7" Super Retina XDR (1290 x 2796 px)
-| # | Screen Name | Preview & Path |
+| # | Screen / Headline | File Path |
 | :-: | :--- | :--- |
-| **01** | **Home Dashboard** | [`01_home_dashboard_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/01_home_dashboard_1290x2796.png) |
-| **02** | **Buy Data (SME & Gifting)** | [`02_buy_data_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/02_buy_data_1290x2796.png) |
-| **03** | **Fund Wallet (Virtual Accounts)** | [`03_fund_wallet_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/03_fund_wallet_1290x2796.png) |
-| **04** | **PIN Security & Lockscreen** | [`04_pin_security_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/04_pin_security_1290x2796.png) |
-| **05** | **Agent Profile & Controls** | [`05_agent_profile_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/05_agent_profile_1290x2796.png) |
+| **01** | **All Your Services** | [`01_all_services_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/01_all_services_1290x2796.png) |
+| **02** | **Discounted Data Bundles** | [`02_buy_data_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/02_buy_data_1290x2796.png) |
+| **03** | **Instant Wallet Transfers** | [`03_wallet_transfers_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/03_wallet_transfers_1290x2796.png) |
+| **04** | **Secure Biometric Login** | [`04_biometric_login_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/04_biometric_login_1290x2796.png) |
+| **05** | **Your Profile** | [`05_your_profile_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/05_your_profile_1290x2796.png) |
 
 ---
 
 ### 2. Apple App Store — 6.5" Display (1242 x 2688 px)
 *Available if your App Store Connect account prompts for 6.5" screenshots:*
-- [`01_home_dashboard_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/01_home_dashboard_1242x2688.png)
+- [`01_all_services_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/01_all_services_1242x2688.png)
 - [`02_buy_data_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/02_buy_data_1242x2688.png)
-- [`03_fund_wallet_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/03_fund_wallet_1242x2688.png)
-- [`04_pin_security_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/04_pin_security_1242x2688.png)
-- [`05_agent_profile_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/05_agent_profile_1242x2688.png)
+- [`03_wallet_transfers_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/03_wallet_transfers_1242x2688.png)
+- [`04_biometric_login_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/04_biometric_login_1242x2688.png)
+- [`05_your_profile_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/05_your_profile_1242x2688.png)
 
 ---
 
 ### 3. Google Play Store — Phone Screenshots (1080 x 2400 px)
-- [`01_home_dashboard_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/01_home_dashboard_1080x2400.png)
+- [`01_all_services_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/01_all_services_1080x2400.png)
 - [`02_buy_data_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/02_buy_data_1080x2400.png)
-- [`03_fund_wallet_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/03_fund_wallet_1080x2400.png)
-- [`04_pin_security_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/04_pin_security_1080x2400.png)
-- [`05_agent_profile_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/05_agent_profile_1080x2400.png)
+- [`03_wallet_transfers_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/03_wallet_transfers_1080x2400.png)
+- [`04_biometric_login_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/04_biometric_login_1080x2400.png)
+- [`05_your_profile_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/05_your_profile_1080x2400.png)
