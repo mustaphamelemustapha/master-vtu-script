@@ -51,6 +51,18 @@ class PushNotificationService {
         sound: true,
       );
 
+      // On iOS, wait for APNs token to be registered before requesting FCM token
+      if (Platform.isIOS) {
+        String? apnsToken = await messaging.getAPNSToken();
+        int attempts = 0;
+        while (apnsToken == null && attempts < 10) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          apnsToken = await messaging.getAPNSToken();
+          attempts++;
+        }
+        debugPrint("[PushNotification] iOS APNs token status: ${apnsToken != null ? 'Retrieved' : 'Not available after 5s'}");
+      }
+
       // Get the token
       final fcmToken = await messaging.getToken();
       
