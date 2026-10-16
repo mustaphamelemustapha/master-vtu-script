@@ -12,7 +12,7 @@ on:
 jobs:
   build:
     name: Build iOS IPA
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
@@ -21,14 +21,10 @@ jobs:
 
       - name: Select Xcode
         run: |
-          if [ -d "/Applications/Xcode_16.2.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.0.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer
+          LATEST_XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$LATEST_XCODE" ]; then
+            echo "Selecting latest Xcode 26: $LATEST_XCODE"
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
           elif [ -d "/Applications/Xcode.app" ]; then
             sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           fi
@@ -101,22 +97,22 @@ jobs:
           if [ -n "$BUILD_CERTIFICATE_BASE64" ]; then
             echo "Building signed IPA for App Store..."
             flutter build ipa --release --dart-define=APP_FLAVOR=meledata --export-options-plist=ios/ExportOptions.plist
-            cp build/ios/ipa/*.ipa ../MELEDATA-v1.2.5+39-release.ipa
+            cp build/ios/ipa/*.ipa ../MELEDATA-v1.2.5+40-release.ipa
           else
             echo "Building unsigned iOS app and packaging into IPA..."
             flutter build ios --release --no-codesign --dart-define=APP_FLAVOR=meledata
             mkdir -p build/ios/iphoneos/Payload
             cp -r build/ios/iphoneos/Runner.app build/ios/iphoneos/Payload/
             cd build/ios/iphoneos
-            zip -qr MELEDATA-v1.2.5+39-release.ipa Payload
-            mv MELEDATA-v1.2.5+39-release.ipa ../../../
+            zip -qr MELEDATA-v1.2.5+40-release.ipa Payload
+            mv MELEDATA-v1.2.5+40-release.ipa ../../../
           fi
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MELEDATA-v1.2.5-39-ios
-          path: MELEDATA-v1.2.5+39-release.ipa
+          name: MELEDATA-v1.2.5-40-ios
+          path: MELEDATA-v1.2.5+40-release.ipa
           retention-days: 30
 
       - name: Deliver to App Store Connect (if API key configured)
