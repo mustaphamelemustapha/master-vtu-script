@@ -1,0 +1,127 @@
+# MELE DATA — App Store & Google Play Update Listing Pack
+**Version:** `1.2.5` | **Build:** `41`
+
+---
+
+## 🍎 Apple App Store (App Store Connect)
+
+### App Information & Metadata
+- **App Name:** `MELE DATA`
+- **Subtitle (max 30 chars):** `VTU, Airtime & Bill Payments`
+- **Promotional Text (max 170 chars):**  
+  `Experience the brand new MELE DATA: Instant virtual account wallet funding, discounted data bundles, and bank-grade transaction PIN security!`
+- **Primary Category:** `Finance`
+- **Secondary Category:** `Utilities` / `Productivity`
+- **Keywords (max 100 chars, comma-separated):**  
+  `vtu,data bundles,airtime,sme data,moniepoint,palmpay,electricity bills,cable tv,fintech,recharge`
+- **Support URL:** `https://meledata.ng/support`
+- **Marketing URL:** `https://meledata.ng`
+- **Privacy Policy URL:** `https://meledata.ng/privacy`
+
+---
+
+### What's New in This Version (Release Notes — Copy & Paste)
+```text
+We have completely redesigned MELE DATA to bring you a faster, sleeker, and more reliable VTU experience:
+
+• Brand New Neo-Bank Interface: Modernized fluid dashboard with quick-action utilities and live balance cards.
+• Instant Virtual Account Funding: Automated wallet top-ups via dedicated Moniepoint MFB and PalmPay virtual accounts.
+• Next-Gen Security & Transaction PIN: Bank-grade biometric and PIN lockscreen protection for every sensitive action.
+• Smart Data Bundles & Categorization: Browse SME, Gifting, and Corporate data packages with instant discount badges and validity tags.
+• Shareable Receipts & Ledger History: Instant proof of payment generation and comprehensive transaction tracking.
+• Lightning Fast Checkout: Sub-second airtime and data delivery with multi-provider failover reliability.
+```
+
+---
+
+### Full Description (App Store)
+```text
+MELE DATA is Nigeria’s modern digital utility and bill payment platform, engineered for speed, reliability, and security.
+
+Whether you're topping up airtime, purchasing discounted data bundles for work or resale, renewing your Cable TV subscription, or paying electricity bills, MELE DATA provides a seamless, bank-grade experience right from your phone.
+
+WHY CHOOSE MELE DATA?
+
+• AUTOMATED INSTANT WALLET FUNDING
+Never wait for manual confirmations. Top up your wallet in seconds with your dedicated virtual account numbers powered by Moniepoint MFB and PalmPay.
+
+• DISCOUNTED DATA BUNDLES (MTN, AIRTEL, GLO, 9MOBILE)
+Get the most affordable SME, Corporate Gifting, and Direct data bundles with instant delivery. Perfect for everyday users and high-volume data resellers.
+
+• INSTANT AIRTIME RECHARGE
+Recharge any Nigerian network in seconds with instant cashback and real-time delivery confirmations.
+
+• ELECTRICITY & UTILITY BILLS
+Pay for Prepaid and Postpaid electricity tokens across all major DISCOs (IKEDC, EKEDC, AEDC, IBEDC, PHED, etc.) with instant token generation.
+
+• CABLE TV SUBSCRIPTIONS
+Renew your DStv, GOtv, and StarTimes packages instantly without interruption.
+
+• BANK-GRADE SECURITY & TRANSACTION PIN
+Your funds are protected with end-to-end encryption, biometric authentication (Face ID / Touch ID), and a secure 4-digit transaction PIN for all approvals.
+
+• AGENT & AMBASSADOR RESELLER PROGRAM
+Earn passive income by reselling data and utility services with our dedicated Agent Dashboard, discounted wholesale rates, and referral bonuses.
+
+• CLEAN DIGITAL RECEIPTS & DETAILED LEDGER
+Generate professional, shareable transaction receipts for your customers and track every credit or debit with our detailed purchase history.
+
+24/7 CUSTOMER SUPPORT
+Have questions or need assistance? Our dedicated customer support team is available round-the-clock via in-app chat, WhatsApp, and email at support@meledata.ng.
+
+Download MELE DATA today and enjoy reliable, discounted digital services at your fingertips!
+```
+
+---
+
+## 🤖 Google Play Store (Google Play Console)
+
+### Store Listing Details
+- **App Name (max 30 chars):** `MELE DATA - VTU & Payments`
+- **Short Description (max 80 chars):**  
+  `Fast VTU, instant wallet funding, and bill payments in one premium fintech app.`
+
+### What's New / Release Notes (Google Play — max 500 chars)
+```text
+What's new in v1.2.5 (Build 41):
+• Redesigned neo-bank dashboard with live balance overview
+• Instant virtual account wallet funding (Moniepoint & PalmPay)
+• Enhanced transaction PIN and biometric lockscreen security
+• Streamlined data bundles with SME & Gifting discount badges
+• Shareable digital receipts and improved purchase history
+• Core engine optimizations for faster top-ups and reliable delivery
+```
+
+---
+
+## 📱 Screenshots Pack (Generated & Ready to Upload)
+
+All screenshots have been generated at the exact pixel dimensions required by Apple App Store Connect and Google Play Console:
+
+### 1. Apple App Store — 6.7" Super Retina XDR (1290 x 2796 px)
+| # | Screen Name | Preview & Path |
+| :-: | :--- | :--- |
+| **01** | **Home Dashboard** | [`01_home_dashboard_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/01_home_dashboard_1290x2796.png) |
+| **02** | **Buy Data (SME & Gifting)** | [`02_buy_data_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/02_buy_data_1290x2796.png) |
+| **03** | **Fund Wallet (Virtual Accounts)** | [`03_fund_wallet_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/03_fund_wallet_1290x2796.png) |
+| **04** | **PIN Security & Lockscreen** | [`04_pin_security_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/04_pin_security_1290x2796.png) |
+| **05** | **Agent Profile & Controls** | [`05_agent_profile_1290x2796.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_7_inch/05_agent_profile_1290x2796.png) |
+
+---
+
+### 2. Apple App Store — 6.5" Display (1242 x 2688 px)
+*Available if your App Store Connect account prompts for 6.5" screenshots:*
+- [`01_home_dashboard_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/01_home_dashboard_1242x2688.png)
+- [`02_buy_data_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/02_buy_data_1242x2688.png)
+- [`03_fund_wallet_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/03_fund_wallet_1242x2688.png)
+- [`04_pin_security_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/04_pin_security_1242x2688.png)
+- [`05_agent_profile_1242x2688.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ios_6_5_inch/05_agent_profile_1242x2688.png)
+
+---
+
+### 3. Google Play Store — Phone Screenshots (1080 x 2400 px)
+- [`01_home_dashboard_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/01_home_dashboard_1080x2400.png)
+- [`02_buy_data_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/02_buy_data_1080x2400.png)
+- [`03_fund_wallet_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/03_fund_wallet_1080x2400.png)
+- [`04_pin_security_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/04_pin_security_1080x2400.png)
+- [`05_agent_profile_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/05_agent_profile_1080x2400.png)
