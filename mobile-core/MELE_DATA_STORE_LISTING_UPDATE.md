@@ -141,9 +141,24 @@ All screenshots have been generated at the exact pixel dimensions required by Ap
 - **Universal Asset (16:9):** [`header_universal_5244x2950.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/app_store_header_and_search/header_universal_5244x2950.png)
 - **Search Results (3:2):** [`search_results_3840x2560.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/app_store_header_and_search/search_results_3840x2560.png)
 
+### 5. Apple App Store — iPad 13" Display (2064 x 2752 & 2048 x 2732 px)
+#### 2064 × 2752 px (Standard 13"):
+- [`01_all_services_2064x2752.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2064x2752/01_all_services_2064x2752.png)
+- [`02_buy_data_2064x2752.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2064x2752/02_buy_data_2064x2752.png)
+- [`03_wallet_transfers_2064x2752.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2064x2752/03_wallet_transfers_2064x2752.png)
+- [`04_biometric_login_2064x2752.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2064x2752/04_biometric_login_2064x2752.png)
+- [`05_your_profile_2064x2752.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2064x2752/05_your_profile_2064x2752.png)
+
+#### 2048 × 2732 px (Legacy 12.9" Pro):
+- [`01_all_services_2048x2732.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2048x2732/01_all_services_2048x2732.png)
+- [`02_buy_data_2048x2732.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2048x2732/02_buy_data_2048x2732.png)
+- [`03_wallet_transfers_2048x2732.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2048x2732/03_wallet_transfers_2048x2732.png)
+- [`04_biometric_login_2048x2732.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2048x2732/04_biometric_login_2048x2732.png)
+- [`05_your_profile_2048x2732.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/ipad_13_inch/2048x2732/05_your_profile_2048x2732.png)
+
 ---
 
-### 5. Google Play Store — Phone Screenshots (1080 x 2400 px)
+### 6. Google Play Store — Phone Screenshots (1080 x 2400 px)
 - [`01_all_services_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/01_all_services_1080x2400.png)
 - [`02_buy_data_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/02_buy_data_1080x2400.png)
 - [`03_wallet_transfers_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/03_wallet_transfers_1080x2400.png)
