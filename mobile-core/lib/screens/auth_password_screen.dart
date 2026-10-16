@@ -46,24 +46,24 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
   @override
   void initState() {
     super.initState();
-    _initBiometrics();
-    if (widget.autoPromptBiometrics) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    _initBiometrics().then((_) {
+      if (mounted && widget.autoPromptBiometrics && _hasBiometrics) {
         _checkAndTriggerBiometrics();
-      });
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _passwordFocusNode.requestFocus();
-      });
-    }
+      } else if (mounted) {
+        _passwordFocusNode.requestFocus();
+      }
+    });
   }
 
   Future<void> _initBiometrics() async {
     try {
       final avail = await BiometricService.getAvailability();
+      if (!mounted) return;
+      final session = context.read<SessionController>();
+      final isUserMatch = await session.hasBiometricsFor(widget.identifier);
       if (mounted) {
         setState(() {
-          _hasBiometrics = avail.supported;
+          _hasBiometrics = avail.supported && isUserMatch;
           _biometricLabel = avail.label;
           _biometricIcon = avail.icon;
         });
@@ -79,6 +79,13 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
   }
 
   Future<void> _checkAndTriggerBiometrics({bool isManual = false}) async {
+    final session = context.read<SessionController>();
+    final isUserMatch = await session.hasBiometricsFor(widget.identifier);
+    if (!isUserMatch) {
+      if (mounted) _passwordFocusNode.requestFocus();
+      return;
+    }
+
     if (!isManual) {
       final enabled = await BiometricService.isAppLockEnabled;
       if (!enabled) {
@@ -104,7 +111,7 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
 
       if (success) {
         final session = context.read<SessionController>();
-        final ok = await session.loginWithBiometrics();
+        final ok = await session.loginWithBiometrics(targetIdentifier: widget.identifier);
         if (!mounted) return;
 
         if (ok) {

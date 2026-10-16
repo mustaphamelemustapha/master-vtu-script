@@ -73,16 +73,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  String _cleanInputPhone(String raw) {
-    String clean = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (clean.startsWith('234') && clean.length > 10) {
-      clean = '0${clean.substring(3)}';
-    } else if (clean.length == 10 &&
-        (clean.startsWith('7') || clean.startsWith('8') || clean.startsWith('9'))) {
-      clean = '0$clean';
-    }
-    return clean;
-  }
 
   String? _detectNetwork(String raw) {
     String clean = raw.replaceAll(RegExp(r'[^0-9]'), '');
@@ -193,7 +183,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         Navigator.of(context).push(
           PageRouteBuilder(
             pageBuilder: (context, animation, secondaryAnimation) =>
-                AuthPasswordScreen(identifier: phone),
+                AuthPasswordScreen(
+                  identifier: phone,
+                  autoPromptBiometrics: false,
+                ),
             transitionsBuilder: (context, animation, secondaryAnimation, child) {
               final curved = CurvedAnimation(
                 parent: animation,

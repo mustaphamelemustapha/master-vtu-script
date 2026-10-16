@@ -253,7 +253,7 @@ class SessionController extends ChangeNotifier {
         } catch (_) {}
       }
 
-      // 2. Load security preference locally
+      // 2. Load security preference locally (default to 'smart' so users aren't locked on every brief pause)
       final userIdent = identifier ??
           _lastUser?['email']?.toString() ??
           _lastUser?['phone_number']?.toString() ??
@@ -262,15 +262,7 @@ class SessionController extends ChangeNotifier {
           ? (prefs.getString(_getUserPrefKey(userIdent.trim())) ?? prefs.getString(_securityPrefKey))
           : prefs.getString(_securityPrefKey);
 
-      if (_securityPreference == null) {
-        final allKeys = prefs.getKeys();
-        for (final k in allKeys) {
-          if (k.startsWith('axisvtu_security_preference_v1')) {
-            _securityPreference = prefs.getString(k);
-            if (_securityPreference != null) break;
-          }
-        }
-      }
+      _securityPreference ??= 'smart';
 
       // 3. Read stored secure token locally
       try {
@@ -601,9 +593,61 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  /// Attempts to restore the session using the saved biometric token or credentials.
-  Future<bool> loginWithBiometrics() async {
+  /// Compares two user identifiers (phone or email) flexibly
+  static bool isSameUser(String? a, String? b) {
+    if (a == null || b == null) return false;
+    final cleanA = a.trim().toLowerCase();
+    final cleanB = b.trim().toLowerCase();
+    if (cleanA.isEmpty || cleanB.isEmpty) return false;
+    if (cleanA == cleanB) return true;
+
+    // Email check
+    if (cleanA.contains('@') || cleanB.contains('@')) {
+      return cleanA == cleanB;
+    }
+
+    // Phone digits comparison (strip country codes, leading zeros, dashes)
+    final digitsA = cleanA.replaceAll(RegExp(r'\D'), '');
+    final digitsB = cleanB.replaceAll(RegExp(r'\D'), '');
+    if (digitsA.isEmpty || digitsB.isEmpty) return false;
+
+    final last10A = digitsA.length >= 10 ? digitsA.substring(digitsA.length - 10) : digitsA;
+    final last10B = digitsB.length >= 10 ? digitsB.substring(digitsB.length - 10) : digitsB;
+    return last10A == last10B;
+  }
+
+  /// Returns the saved identifier for biometric quick-login, if any.
+  Future<String?> getBiometricUser() async {
     try {
+      return await _secureStorage.read(key: _biometricUserKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Checks if stored biometric credentials belong to this specific user identifier.
+  Future<bool> hasBiometricsFor(String? identifier) async {
+    if (identifier == null || identifier.trim().isEmpty) return false;
+    final savedUser = await getBiometricUser();
+    if (savedUser == null || savedUser.isEmpty) return false;
+    return isSameUser(savedUser, identifier);
+  }
+
+  /// Attempts to restore the session using the saved biometric token or credentials.
+  /// If [targetIdentifier] is provided, it guarantees that biometric login only logs into that user.
+  Future<bool> loginWithBiometrics({String? targetIdentifier}) async {
+    try {
+      final savedUser = await _secureStorage.read(key: _biometricUserKey);
+
+      // CRITICAL: If a specific target identifier was requested, verify that the saved
+      // credentials actually match this account. Never log a user into someone else's account!
+      if (targetIdentifier != null && targetIdentifier.trim().isNotEmpty) {
+        if (savedUser == null || !isSameUser(savedUser, targetIdentifier)) {
+          debugPrint('[Session] loginWithBiometrics rejected: target ($targetIdentifier) != saved ($savedUser)');
+          return false;
+        }
+      }
+
       final bioToken = await _secureStorage.read(key: _biometricTokenKey);
       if (bioToken == null || bioToken.isEmpty) {
         debugPrint('[Session] No biometric token found.');
@@ -614,6 +658,14 @@ class SessionController extends ChangeNotifier {
       try {
         final user = await _fetchMe(bioToken);
         if (user != null) {
+          // Double-check fetched profile against targetIdentifier
+          if (targetIdentifier != null && targetIdentifier.trim().isNotEmpty) {
+            final fetchedPhone = user['phone_number'] ?? user['phone'] ?? user['email'];
+            if (fetchedPhone != null && !isSameUser(fetchedPhone.toString(), targetIdentifier)) {
+              debugPrint('[Session] Token belonged to different user. Aborting biometric restore.');
+              return false;
+            }
+          }
           _token = bioToken;
           _user = user;
           await _secureStorage.write(key: _tokenKey, value: _token!);
@@ -626,7 +678,6 @@ class SessionController extends ChangeNotifier {
       }
 
       // If token failed/expired, try to perform a full re-login using securely stored credentials!
-      final savedUser = await _secureStorage.read(key: _biometricUserKey);
       final savedPass = await _secureStorage.read(key: _biometricPasswordKey);
 
       if (savedUser != null && savedUser.isNotEmpty && savedPass != null && savedPass.isNotEmpty) {
@@ -637,8 +688,7 @@ class SessionController extends ChangeNotifier {
         }
       }
 
-      // If both token and credentials fail, do NOT disable biometrics or delete the keys!
-      // This is the core fix so the toggle stays enabled in settings and user can try again or use password!
+      // If both token and credentials fail, keep keys intact for settings toggle
       debugPrint('[Session] Biometric login failed. Kept credentials intact.');
       _token = null;
       return false;
