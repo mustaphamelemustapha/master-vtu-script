@@ -119,7 +119,31 @@ All screenshots have been generated at the exact pixel dimensions required by Ap
 
 ---
 
-### 3. Google Play Store — Phone Screenshots (1080 x 2400 px)
+### 3. iPhone Duo Display (1398 x 2034 & 2007 x 2853 px)
+#### Outer Display (1398 × 2034 px):
+- [`01_all_services_1398x2034.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/outer_display_1398x2034/01_all_services_1398x2034.png)
+- [`02_buy_data_1398x2034.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/outer_display_1398x2034/02_buy_data_1398x2034.png)
+- [`03_wallet_transfers_1398x2034.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/outer_display_1398x2034/03_wallet_transfers_1398x2034.png)
+- [`04_biometric_login_1398x2034.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/outer_display_1398x2034/04_biometric_login_1398x2034.png)
+- [`05_your_profile_1398x2034.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/outer_display_1398x2034/05_your_profile_1398x2034.png)
+
+#### Inner Display (2007 × 2853 px):
+- [`01_all_services_2007x2853.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/inner_display_2007x2853/01_all_services_2007x2853.png)
+- [`02_buy_data_2007x2853.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/inner_display_2007x2853/02_buy_data_2007x2853.png)
+- [`03_wallet_transfers_2007x2853.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/inner_display_2007x2853/03_wallet_transfers_2007x2853.png)
+- [`04_biometric_login_2007x2853.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/inner_display_2007x2853/04_biometric_login_2007x2853.png)
+- [`05_your_profile_2007x2853.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/iphone_duo/inner_display_2007x2853/05_your_profile_2007x2853.png)
+
+---
+
+### 4. Apple App Store — Header and Search Results Assets
+- **Header Asset (21:9):** [`header_asset_3840x1646.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/app_store_header_and_search/header_asset_3840x1646.png)
+- **Universal Asset (16:9):** [`header_universal_5244x2950.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/app_store_header_and_search/header_universal_5244x2950.png)
+- **Search Results (3:2):** [`search_results_3840x2560.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/app_store_header_and_search/search_results_3840x2560.png)
+
+---
+
+### 5. Google Play Store — Phone Screenshots (1080 x 2400 px)
 - [`01_all_services_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/01_all_services_1080x2400.png)
 - [`02_buy_data_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/02_buy_data_1080x2400.png)
 - [`03_wallet_transfers_1080x2400.png`](file:///Users/mustaphamelemustapha/Code/vtu-master-platform/mobile-core/store_assets/android_phone/03_wallet_transfers_1080x2400.png)
