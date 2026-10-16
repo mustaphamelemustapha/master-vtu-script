@@ -38,11 +38,15 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
   bool _obscurePassword = true;
   bool _loading = false;
   bool _biometricChecking = false;
+  bool _hasBiometrics = false;
+  String _biometricLabel = 'Biometrics';
+  IconData _biometricIcon = Icons.fingerprint_rounded;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+    _initBiometrics();
     if (widget.autoPromptBiometrics) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _checkAndTriggerBiometrics();
@@ -54,6 +58,19 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
     }
   }
 
+  Future<void> _initBiometrics() async {
+    try {
+      final avail = await BiometricService.getAvailability();
+      if (mounted) {
+        setState(() {
+          _hasBiometrics = avail.supported;
+          _biometricLabel = avail.label;
+          _biometricIcon = avail.icon;
+        });
+      }
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _passwordCtrl.dispose();
@@ -61,15 +78,17 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _checkAndTriggerBiometrics() async {
-    final enabled = await BiometricService.isAppLockEnabled;
-    if (!enabled) {
-      if (mounted) _passwordFocusNode.requestFocus();
-      return;
+  Future<void> _checkAndTriggerBiometrics({bool isManual = false}) async {
+    if (!isManual) {
+      final enabled = await BiometricService.isAppLockEnabled;
+      if (!enabled) {
+        if (mounted) _passwordFocusNode.requestFocus();
+        return;
+      }
     }
 
     final availability = await BiometricService.getAvailability();
-    if (!availability.ready) {
+    if (!availability.supported) {
       if (mounted) _passwordFocusNode.requestFocus();
       return;
     }
@@ -212,25 +231,62 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
     final user = session.user;
     final state = user?['state'];
 
+    void navigateToDashboard() {
+      Navigator.of(context).pushAndRemoveUntil(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const ShellScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              ),
+              child: child,
+            );
+          },
+          transitionDuration: const Duration(milliseconds: 300),
+        ),
+        (_) => false,
+      );
+    }
+
     if (state == null || state.toString().trim().isEmpty) {
       if (!mounted) return;
       StateSelectBottomSheet.show(context, onCompleted: () {
         if (!mounted) return;
-        Navigator.of(context).pushNamedAndRemoveUntil(ShellScreen.route, (_) => false);
+        navigateToDashboard();
       });
       return;
     }
 
-    // Proceed to Dashboard
-    Navigator.of(context).pushNamedAndRemoveUntil(ShellScreen.route, (_) => false);
+    // Proceed to Dashboard smoothly
+    navigateToDashboard();
   }
 
   void _handleChangePhone() {
     HapticFeedback.lightImpact();
     // Return to Step 1 keeping phone prefilled, clearing password
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => WelcomeScreen(initialPhone: widget.identifier),
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            WelcomeScreen(initialPhone: widget.identifier),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(-0.08, 0.0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 280),
       ),
       (_) => false,
     );
@@ -240,6 +296,15 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final session = context.watch<SessionController>();
+    final lastUserName = session.lastUser?['full_name'] ?? session.lastUser?['name'];
+    String greeting = 'Welcome back';
+    if (lastUserName != null && lastUserName.toString().trim().isNotEmpty) {
+      final first = lastUserName.toString().trim().split(' ').first;
+      if (first.isNotEmpty) {
+        greeting = 'Welcome back, $first';
+      }
+    }
 
     return Scaffold(
       body: GestureDetector(
@@ -252,7 +317,13 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    } else {
+                      _handleChangePhone();
+                    }
+                  },
                   icon: Icon(
                     Icons.arrow_back_ios_new_rounded,
                     color: theme.colorScheme.onSurface,
@@ -271,7 +342,7 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
 
                     // Header title
                     Text(
-                      'Welcome back',
+                      greeting,
                       style: GoogleFonts.plusJakartaSans(
                         color: theme.colorScheme.onSurface,
                         fontSize: 28,
@@ -280,6 +351,7 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
                         letterSpacing: -0.6,
                       ),
                     ),
+
                     const SizedBox(height: 6),
                     Text(
                       'Enter your password to sign in.',
@@ -472,6 +544,59 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
                             loading: _loading || _biometricChecking,
                             onPressed: _handleLogin,
                           ),
+
+                          // Biometric Quick Sign-in Button
+                          if (_hasBiometrics) ...[
+                            const SizedBox(height: 20),
+                            Center(
+                              child: InkWell(
+                                onTap: _loading || _biometricChecking
+                                    ? null
+                                    : () {
+                                        HapticFeedback.lightImpact();
+                                        _checkAndTriggerBiometrics(isManual: true);
+                                      },
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFEFF6FF),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFBFDBFE),
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _biometricIcon,
+                                        size: 22,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Sign in with $_biometricLabel',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                     ),
                     const SizedBox(height: 32),
@@ -504,6 +629,11 @@ class _LoginButtonState extends State<_LoginButton> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderRadius = BorderRadius.circular(brand.buttonRadius);
+    final gradientColors = brand.buttonGradient;
+
     return GestureDetector(
       onTapDown: widget.loading ? null : (_) {
         HapticFeedback.heavyImpact();
@@ -513,26 +643,23 @@ class _LoginButtonState extends State<_LoginButton> {
       onTapCancel: () => setState(() => _pressed = false),
       onTap: widget.loading ? null : widget.onPressed,
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeInOut,
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
         child: Container(
           width: double.infinity,
           height: 56,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFF97316), // Premium Orange
-                Color(0xFF3B82F6), // Premium Blue
-              ],
+              colors: gradientColors,
             ),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: borderRadius,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF3B82F6).withValues(alpha: 0.25),
-                blurRadius: 16,
+                color: gradientColors.first.withValues(alpha: isDark ? 0.4 : 0.28),
+                blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
             ],
@@ -547,20 +674,20 @@ class _LoginButtonState extends State<_LoginButton> {
                     valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                   ),
                 )
-              : const Row(
+              : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       'Sign In',
-                      style: TextStyle(
+                      style: GoogleFonts.plusJakartaSans(
                         color: Colors.white,
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
                       ),
                     ),
-                    SizedBox(width: 8),
-                    Icon(
+                    const SizedBox(width: 8),
+                    const Icon(
                       Icons.arrow_forward_rounded,
                       color: Colors.white,
                       size: 20,
@@ -572,3 +699,4 @@ class _LoginButtonState extends State<_LoginButton> {
     );
   }
 }
+

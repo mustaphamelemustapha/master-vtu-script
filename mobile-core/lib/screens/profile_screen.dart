@@ -20,6 +20,7 @@ import 'personal_info_screen.dart';
 import '../widgets/pin_entry_sheet.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/theme_toggle_button.dart';
+import '../widgets/theme_picker_sheet.dart';
 import '../services/transaction_pin_service.dart';
 import '../services/biometric_service.dart';
 import '../services/push_notification_service.dart';
@@ -856,12 +857,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
     final session = context.watch<SessionController>();
+    final themeController = context.watch<ThemeController>();
     final user = session.user ?? {};
     final name = _displayName(user);
     final role = (user['role'] ?? '').toString().trim().toLowerCase();
     final joined = _joinedLabel(user['created_at']);
     final initials = _initialsFromName(name);
     final profileImageUrl = user['profile_image_url'] as String?;
+    final userState = (user['state'] ?? '').toString().trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     // Header Colors
@@ -925,7 +928,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
-                              if (role == 'reseller' || role == 'agent') ...[
+                              if (session.isDeveloper) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1E64F8).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: const Color(0xFF1E64F8).withValues(alpha: 0.3)),
+                                  ),
+                                  child: const Text(
+                                    'DEVELOPER',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF1E64F8),
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ),
+                              ] else if (session.isAgent) ...[
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -962,14 +984,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _ProfileTile(label: 'Manage Agents', icon: Icons.support_agent_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AdminAgentScreen()))),
                 if (session.isAdmin)
                   _ProfileTile(label: 'Manage Promos', icon: Icons.local_activity_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AdminPromoScreen()))),
-                if (role == 'reseller' || role == 'agent')
+                if (session.isAgent)
                   _ProfileTile(label: 'Agent Dashboard', icon: Icons.analytics_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AgentDashboardScreen()))),
               ]),
 
               _buildFormGroup(context, [
                 _ProfileTile(
+                  label: 'Appearance',
+                  icon: Icons.palette_outlined,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        themeController.modeTitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: (isDark ? Colors.white : const Color(0xFF0F172A)).withValues(alpha: 0.3),
+                      ),
+                    ],
+                  ),
+                  onTap: () => ThemePickerSheet.show(context),
+                ),
+                _ProfileTile(
                   label: 'Personal Info', 
-                  icon: Icons.person_outline_rounded, 
+                  icon: Icons.person_outline_rounded,
+                  trailing: userState.isNotEmpty
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              userState,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: (isDark ? Colors.white : const Color(0xFF0F172A)).withValues(alpha: 0.3),
+                            ),
+                          ],
+                        )
+                      : null,
                   onTap: () => Navigator.push(
                     context, 
                     FastRoute(page: const PersonalInfoScreen()),

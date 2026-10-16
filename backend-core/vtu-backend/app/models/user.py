@@ -73,5 +73,9 @@ class User(Base, TimestampMixin):
     virtual_accounts = relationship("VirtualAccount", back_populates="user")
     promos = relationship("UserPromo", back_populates="user")
 
+    @property
+    def has_api_keys(self) -> bool:
+        return bool(self.api_public_key and self.api_secret_key_hash)
+
 
 Index("ix_users_role_active", User.role, User.is_active)

@@ -89,12 +89,16 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       );
       if (success && mounted) {
         final session = context.read<SessionController>();
-        final ok = await session.loginWithBiometrics();
-        if (mounted) {
-          if (ok) {
-            session.unlock();
-          } else {
-            setState(() => _errorMessage = 'Session expired. Tap "Use Password" to log in again.');
+        if (session.isAuthenticated) {
+          session.unlock();
+        } else {
+          final ok = await session.loginWithBiometrics();
+          if (mounted) {
+            if (ok) {
+              session.unlock();
+            } else {
+              setState(() => _errorMessage = 'Session expired. Tap "Use Password" to log in again.');
+            }
           }
         }
       }
@@ -144,6 +148,10 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       // 1. Instant Local Verification
       final cachedPin = await BiometricService.getPin();
       if (cachedPin != null && cachedPin == _pinCode) {
+        if (session.isAuthenticated) {
+          if (mounted) session.unlock();
+          return;
+        }
         final ok = await session.loginWithBiometrics();
         if (mounted) {
           if (ok) {

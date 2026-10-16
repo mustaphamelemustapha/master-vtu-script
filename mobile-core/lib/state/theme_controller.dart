@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeController extends ChangeNotifier {
-  static const _themeModeKey = 'axis_theme_mode_v4'; // fresh key defaulting strictly to system
+  static const _themeModeKey = 'axis_theme_mode_v5'; // fresh key strictly defaulting to system
 
   ThemeMode _mode = ThemeMode.system;
   bool _loaded = false;
@@ -14,6 +14,30 @@ class ThemeController extends ChangeNotifier {
 
   ThemeMode get mode => _mode;
   bool get isSystem => _mode == ThemeMode.system;
+  bool get isLight => _mode == ThemeMode.light;
+  bool get isDark => _mode == ThemeMode.dark;
+
+  String get modeTitle {
+    switch (_mode) {
+      case ThemeMode.light:
+        return 'Light';
+      case ThemeMode.dark:
+        return 'Dark';
+      case ThemeMode.system:
+        return 'System Default';
+    }
+  }
+
+  String get modeDescription {
+    switch (_mode) {
+      case ThemeMode.light:
+        return 'Always use light theme';
+      case ThemeMode.dark:
+        return 'Always use dark theme';
+      case ThemeMode.system:
+        return 'Syncs with your device theme';
+    }
+  }
 
   Future<void> _load() async {
     try {
@@ -41,6 +65,7 @@ class ThemeController extends ChangeNotifier {
   }
 
   void setThemeMode(ThemeMode newMode) {
+    if (_mode == newMode) return;
     _mode = newMode;
     notifyListeners();
     if (_loaded) {
@@ -54,7 +79,6 @@ class ThemeController extends ChangeNotifier {
 
   void toggle({Brightness? currentBrightness}) {
     if (_mode == ThemeMode.system) {
-      // Switch to the opposite of current brightness
       if (currentBrightness == Brightness.dark) {
         _mode = ThemeMode.light;
       } else {

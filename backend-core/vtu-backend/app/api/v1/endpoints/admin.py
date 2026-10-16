@@ -2663,15 +2663,7 @@ def pay_ambassador_commission(
         referral.is_ten_percent_paid = True
         
     elif req.commission_type == "50GB_MILESTONE":
-        if referral.is_milestone_bonus_paid:
-            raise HTTPException(status_code=400, detail="Milestone bonus already paid")
-        if not referral.is_50gb_milestone_reached:
-            raise HTTPException(status_code=400, detail="Milestone not reached yet")
-            
-        amount = Decimal('500.00')
-        credit_wallet(db, wallet.id, amount, "Ambassador 50GB Milestone Bonus")
-        
-        referral.is_milestone_bonus_paid = True
+        raise HTTPException(status_code=400, detail="50GB milestone bonuses have been discontinued.")
         
     else:
         raise HTTPException(status_code=400, detail="Invalid commission type")

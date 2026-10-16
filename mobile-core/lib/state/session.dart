@@ -10,6 +10,7 @@ import '../services/api_client.dart';
 import '../services/biometric_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/config_service.dart';
+import '../config.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class SessionController extends ChangeNotifier {
@@ -75,6 +76,53 @@ class SessionController extends ChangeNotifier {
     return role == 'admin' || role == 'superadmin';
   }
 
+  static const String _devStatusJsonKey = 'axisvtu_dev_status_v1';
+  Map<String, dynamic>? _developerStatus;
+  Map<String, dynamic>? get developerStatus => _developerStatus;
+
+  bool get isDeveloper {
+    final role = (_user?['role'] ?? '').toString().toLowerCase();
+    if (role == 'developer') return true;
+
+    // Check status fetched from /developer/status (active API keys generated via web portal)
+    final bool devHasKeys = _developerStatus?['has_keys'] == true ||
+        (_developerStatus?['api_public_key'] != null && _developerStatus!['api_public_key'].toString().trim().isNotEmpty);
+    final String devStat = (_developerStatus?['developer_status'] ?? '').toString().toLowerCase();
+    final bool devFlag = _developerStatus?['is_developer'] == true;
+    if (devHasKeys && (devFlag || devStat == 'approved')) return true;
+
+    // Check status from /auth/me user object
+    final isDev = _user?['is_developer'];
+    final bool userIsDev = isDev == true || isDev == 1 || isDev == 'true';
+    final status = (_user?['developer_status'] ?? '').toString().toLowerCase();
+    final bool userHasKeys = _user?['has_api_keys'] == true ||
+        (_user?['api_public_key'] != null && _user!['api_public_key'].toString().trim().isNotEmpty);
+
+    return userHasKeys && (userIsDev || status == 'approved');
+  }
+
+  bool get isAgent {
+    final isAg = _user?['is_agent'];
+    if (isAg == true || isAg == 1 || isAg == 'true') return true;
+    final role = (_user?['role'] ?? '').toString().toLowerCase();
+    return role == 'agent' || role == 'reseller' || role == 'ambassador';
+  }
+
+  Future<void> refreshDeveloperStatus() async {
+    if (_token == null || _token!.isEmpty) return;
+    try {
+      final res = await ApiClient(baseUrl: AppConfig.baseUrl, token: _token!).get('/developer/status', forceRefresh: true);
+      if (res['detail'] == null && res['status'] != false) {
+        _developerStatus = res;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_devStatusJsonKey, jsonEncode(res));
+        notifyListeners();
+      }
+    } catch (_) {
+      // Silently ignore if developer endpoint is inactive or user has not applied
+    }
+  }
+
   String? _securityPreference;
   String? get securityPreference => _securityPreference;
   bool get hasSecurityPreference => _securityPreference != null;
@@ -84,6 +132,9 @@ class SessionController extends ChangeNotifier {
 
   void refreshBalance() {
     _balanceRefreshTick++;
+    ApiClient.invalidate('/transactions/me');
+    ApiClient.invalidate('/wallet/me');
+    refreshDeveloperStatus();
     notifyListeners();
   }
 
@@ -98,10 +149,8 @@ class SessionController extends ChangeNotifier {
   bool _isLocked = false;
   bool get isLocked => _isLocked;
 
-  Future<void> lock() async {
+  void lock() {
     if (_securityPreference == 'max') {
-      // Also clear any stored transaction PIN for the logged‑out user
-      await BiometricService.deletePin();
       _isLocked = true;
       notifyListeners();
     }
@@ -177,7 +226,13 @@ class SessionController extends ChangeNotifier {
       // 1. Load security preference and cached profile locally FIRST (sub-millisecond)
       final prefs = await SharedPreferences.getInstance();
       final identifier = prefs.getString(lastIdentifierKey);
-      _securityPreference = prefs.getString(_getUserPrefKey(identifier));
+      await prefs.remove('axisvtu_developer_mode_v1');
+      final cachedDevJson = prefs.getString(_devStatusJsonKey);
+      if (cachedDevJson != null && cachedDevJson.isNotEmpty) {
+        try {
+          _developerStatus = jsonDecode(cachedDevJson) as Map<String, dynamic>;
+        } catch (_) {}
+      }
       
       final lastUserJson = prefs.getString(_lastUserJsonKey);
       if (lastUserJson != null && lastUserJson.isNotEmpty) {
@@ -198,7 +253,26 @@ class SessionController extends ChangeNotifier {
         } catch (_) {}
       }
 
-      // 2. Read stored secure token locally
+      // 2. Load security preference locally
+      final userIdent = identifier ??
+          _lastUser?['email']?.toString() ??
+          _lastUser?['phone_number']?.toString() ??
+          _lastUser?['phone']?.toString();
+      _securityPreference = (userIdent != null && userIdent.trim().isNotEmpty)
+          ? (prefs.getString(_getUserPrefKey(userIdent.trim())) ?? prefs.getString(_securityPrefKey))
+          : prefs.getString(_securityPrefKey);
+
+      if (_securityPreference == null) {
+        final allKeys = prefs.getKeys();
+        for (final k in allKeys) {
+          if (k.startsWith('axisvtu_security_preference_v1')) {
+            _securityPreference = prefs.getString(k);
+            if (_securityPreference != null) break;
+          }
+        }
+      }
+
+      // 3. Read stored secure token locally
       try {
         _token = await _secureStorage.read(key: _tokenKey);
       } catch (e) {
@@ -278,6 +352,8 @@ class SessionController extends ChangeNotifier {
           notifyListeners();
         }
       }
+
+      await refreshDeveloperStatus();
     }
     
     // C. Initialize Push Notifications in the background
@@ -389,6 +465,13 @@ class SessionController extends ChangeNotifier {
         final fresh = await _fetchMe(_token!);
         if (fresh != null) _user = fresh;
       }
+      if (state != null && state.trim().isNotEmpty) {
+        final current = _user != null ? Map<String, dynamic>.from(_user!) : <String, dynamic>{};
+        if (current['state'] == null || current['state'].toString().trim().isEmpty) {
+          current['state'] = state.trim();
+          _user = current;
+        }
+      }
 
       await _secureStorage.write(key: _tokenKey, value: _token!);
 
@@ -440,6 +523,7 @@ class SessionController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final identifier = prefs.getString(lastIdentifierKey);
       await prefs.remove(_getUserPrefKey(identifier));
+      await prefs.remove(_devStatusJsonKey);
       // Clear any stored transaction PIN for the logged‑out user
       await BiometricService.deletePin();
     } catch (e) {
@@ -447,6 +531,7 @@ class SessionController extends ChangeNotifier {
     }
     _token = null;
     _user = null;
+    _developerStatus = null;
     _securityPreference = null;
     _isLocked = false;
     await ApiClient.clearCache();
@@ -470,8 +555,18 @@ class SessionController extends ChangeNotifier {
   Future<void> setSecurityPreference(String pref) async {
     _securityPreference = pref;
     final prefs = await SharedPreferences.getInstance();
-    final identifier = prefs.getString(lastIdentifierKey);
-    await prefs.setString(_getUserPrefKey(identifier), pref);
+    await prefs.setString(_securityPrefKey, pref);
+    final userIdent = _user?['email']?.toString() ??
+        _user?['phone_number']?.toString() ??
+        _user?['phone']?.toString() ??
+        _lastUser?['email']?.toString() ??
+        _lastUser?['phone_number']?.toString() ??
+        _lastUser?['phone']?.toString();
+    final identifier = prefs.getString(lastIdentifierKey) ?? userIdent;
+    if (identifier != null && identifier.trim().isNotEmpty) {
+      await prefs.setString(lastIdentifierKey, identifier.trim());
+      await prefs.setString(_getUserPrefKey(identifier.trim()), pref);
+    }
     notifyListeners();
   }
 

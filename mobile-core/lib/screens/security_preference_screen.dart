@@ -231,7 +231,11 @@ class _SecurityPreferenceScreenState extends State<SecurityPreferenceScreen> {
                       final session = context.read<SessionController>();
                       await session.setSecurityPreference(_selected);
                       if (mounted) {
-                        Navigator.of(context).pushReplacementNamed(ShellScreen.route);
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        } else {
+                          Navigator.of(context).pushNamedAndRemoveUntil(ShellScreen.route, (_) => false);
+                        }
                       }
                     },
                     style: ElevatedButton.styleFrom(

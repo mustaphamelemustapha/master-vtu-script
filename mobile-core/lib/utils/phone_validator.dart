@@ -24,11 +24,27 @@ class PhoneValidator {
     return raw.replaceAll(RegExp(r'[\s\-\(\)]'), '');
   }
 
-  /// Validates a Nigerian phone number according to strict requirements:
-  /// - Must start with 0
-  /// - Must not be +234 or 234
-  /// - Must have 11 digits
-  /// - Must start with a valid Nigerian mobile network prefix (070, 080, 081, 090, 091)
+  /// Intelligently normalizes Nigerian phone numbers:
+  /// - Strips +234 or 234 and prepends 0
+  /// - If 10 digits starting with 7, 8, or 9 (user entered without 0), prepends 0
+  /// - Strips spaces, parentheses, hyphens
+  static String normalize(String raw) {
+    String cleaned = clean(raw.trim());
+    if (cleaned.startsWith('+234')) {
+      cleaned = '0${cleaned.substring(4)}';
+    } else if (cleaned.startsWith('234') && cleaned.length >= 12) {
+      cleaned = '0${cleaned.substring(3)}';
+    } else if (cleaned.length == 10 &&
+        (cleaned.startsWith('7') || cleaned.startsWith('8') || cleaned.startsWith('9'))) {
+      cleaned = '0$cleaned';
+    }
+    return cleaned;
+  }
+
+  /// Validates a Nigerian phone number with smart auto-normalization:
+  /// - Seamlessly accepts +234, 234, or standard 080/081/070/090/091
+  /// - Ensures 11 digits
+  /// - Validates Nigerian mobile network prefixes
   static PhoneValidationResult validate(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) {
@@ -48,54 +64,55 @@ class PhoneValidator {
       );
     }
 
-    final cleaned = clean(trimmed);
+    final normalized = normalize(trimmed);
 
-    // Check for non-digit characters
-    if (!RegExp(r'^[0-9]+$').hasMatch(cleaned)) {
+    // Check for non-digit characters in normalized result
+    if (!RegExp(r'^[0-9]+$').hasMatch(normalized)) {
       return PhoneValidationResult(
         isValid: false,
         error: 'Phone number can only contain digits',
-        cleanPhone: cleaned,
+        cleanPhone: normalized,
       );
     }
 
-    if (!cleaned.startsWith('0')) {
+    if (!normalized.startsWith('0')) {
       return PhoneValidationResult(
         isValid: false,
         error: 'Enter your number starting with 0',
-        cleanPhone: cleaned,
+        cleanPhone: normalized,
       );
     }
 
-    if (cleaned.length < 11) {
+    if (normalized.length < 11) {
       return PhoneValidationResult(
         isValid: false,
-        error: 'Phone number must be 11 digits (${cleaned.length}/11)',
-        cleanPhone: cleaned,
+        error: 'Phone number must be 11 digits (${normalized.length}/11)',
+        cleanPhone: normalized,
       );
     }
 
-    if (cleaned.length > 11) {
+    if (normalized.length > 11) {
       return PhoneValidationResult(
         isValid: false,
         error: 'Phone number must be exactly 11 digits',
-        cleanPhone: cleaned,
+        cleanPhone: normalized,
       );
     }
 
-    final prefix = cleaned.substring(0, 3);
+    final prefix = normalized.substring(0, 3);
     if (!_validPrefixes.contains(prefix)) {
       return PhoneValidationResult(
         isValid: false,
         error: 'Please enter a valid Nigerian network number (e.g. 080, 081, 070, 090, 091)',
-        cleanPhone: cleaned,
+        cleanPhone: normalized,
       );
     }
 
     return PhoneValidationResult(
       isValid: true,
       error: null,
-      cleanPhone: cleaned,
+      cleanPhone: normalized,
     );
   }
 }
+

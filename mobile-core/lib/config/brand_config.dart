@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appFlavor;
 
 enum AppBrand {
   meleData,
@@ -133,10 +134,13 @@ class BrandConfig {
     const rawName = String.fromEnvironment('APP_NAME', defaultValue: '');
     const rawPrefix = String.fromEnvironment('PREFIX_NAME', defaultValue: '');
 
-    final key = (rawFlavor.isNotEmpty
+    final flutterFlavor = (appFlavor ?? '').toLowerCase();
+    final envKey = (rawFlavor.isNotEmpty
             ? rawFlavor
             : (rawPrefix.isNotEmpty ? rawPrefix : rawName))
         .toLowerCase();
+
+    final key = flutterFlavor.isNotEmpty ? flutterFlavor : envKey;
 
     if (key.contains('mz')) {
       return mzData;

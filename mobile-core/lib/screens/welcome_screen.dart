@@ -134,18 +134,33 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   void _onPhoneChanged(String val) {
     if (_errorMessage != null) {
-      setState(() => _errorMessage = null);
-    } else {
-      setState(() {});
+      _errorMessage = null;
     }
+
+    // Auto-normalize if user pasted formatted phone
+    if (val.startsWith('+234') || (val.startsWith('234') && val.length >= 12)) {
+      final normalized = PhoneValidator.normalize(val);
+      _phoneCtrl.value = TextEditingValue(
+        text: normalized,
+        selection: TextSelection.collapsed(offset: normalized.length),
+      );
+      HapticFeedback.lightImpact();
+      setState(() {});
+      return;
+    }
+
+    final normalized = PhoneValidator.normalize(val);
+    if (normalized.length == 11 && _detectNetwork(normalized) != null) {
+      HapticFeedback.selectionClick();
+    }
+    setState(() {});
   }
 
   Future<void> _handleContinue() async {
     if (_loading) return;
 
     final rawPhone = _phoneCtrl.text;
-    final normalized = _cleanInputPhone(rawPhone);
-    final validation = PhoneValidator.validate(normalized);
+    final validation = PhoneValidator.validate(rawPhone);
 
     if (!validation.isValid) {
       HapticFeedback.heavyImpact();
@@ -180,20 +195,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             pageBuilder: (context, animation, secondaryAnimation) =>
                 AuthPasswordScreen(identifier: phone),
             transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              return SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(1.0, 0.0),
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  ),
+              final curved = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              );
+              return FadeTransition(
+                opacity: curved,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.08, 0.0),
+                    end: Offset.zero,
+                  ).animate(curved),
+                  child: child,
                 ),
-                child: child,
               );
             },
-            transitionDuration: const Duration(milliseconds: 320),
+            transitionDuration: const Duration(milliseconds: 280),
           ),
         );
       } else {
@@ -202,20 +219,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             pageBuilder: (context, animation, secondaryAnimation) =>
                 SignupWizardScreen(phone: phone),
             transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              return SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(1.0, 0.0),
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  ),
+              final curved = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+              );
+              return FadeTransition(
+                opacity: curved,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.08, 0.0),
+                    end: Offset.zero,
+                  ).animate(curved),
+                  child: child,
                 ),
-                child: child,
               );
             },
-            transitionDuration: const Duration(milliseconds: 320),
+            transitionDuration: const Duration(milliseconds: 280),
           ),
         );
       }
@@ -243,9 +262,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final detectedNet = _detectNetwork(_phoneCtrl.text);
     final isFocused = _phoneFocusNode.hasFocus;
     final hasError = _errorMessage != null;
+
+    final badgeBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final badgeBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final badgeText = isDark ? Colors.white : const Color(0xFF0F172A);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -338,22 +362,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                           vertical: 8,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.white,
+                                          color: badgeBg,
                                           borderRadius: BorderRadius.circular(16),
                                           border: Border.all(
-                                            color: const Color(0xFFE2E8F0),
+                                            color: badgeBorder,
                                             width: 1.0,
                                           ),
-                                          boxShadow: const [
+                                          boxShadow: [
                                             BoxShadow(
-                                              color: Color(0x0A0F172A),
+                                              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
                                               blurRadius: 20,
-                                              offset: Offset(0, 10),
+                                              offset: const Offset(0, 10),
                                             ),
                                             BoxShadow(
-                                              color: Color(0x050F172A),
+                                              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.02),
                                               blurRadius: 6,
-                                              offset: Offset(0, 2),
+                                              offset: const Offset(0, 2),
                                             ),
                                           ],
                                         ),
@@ -374,7 +398,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                               style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF0F172A),
+                                                color: badgeText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -404,22 +428,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                           vertical: 8,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.white,
+                                          color: badgeBg,
                                           borderRadius: BorderRadius.circular(16),
                                           border: Border.all(
-                                            color: const Color(0xFFE2E8F0),
+                                            color: badgeBorder,
                                             width: 1.0,
                                           ),
-                                          boxShadow: const [
+                                          boxShadow: [
                                             BoxShadow(
-                                              color: Color(0x0A0F172A),
+                                              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
                                               blurRadius: 20,
-                                              offset: Offset(0, 10),
+                                              offset: const Offset(0, 10),
                                             ),
                                             BoxShadow(
-                                              color: Color(0x050F172A),
+                                              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.02),
                                               blurRadius: 6,
-                                              offset: Offset(0, 2),
+                                              offset: const Offset(0, 2),
                                             ),
                                           ],
                                         ),
@@ -437,7 +461,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                               style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF0F172A),
+                                                color: badgeText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -447,7 +471,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                                 vertical: 2,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFFEFF6FF),
+                                                color: isDark ? const Color(0xFF1E3A8A) : const Color(0xFFEFF6FF),
                                                 borderRadius: BorderRadius.circular(8),
                                               ),
                                               child: Text(
@@ -455,7 +479,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                                 style: GoogleFonts.plusJakartaSans(
                                                   fontSize: 9.5,
                                                   fontWeight: FontWeight.w700,
-                                                  color: const Color(0xFF2563EB),
+                                                  color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                                                 ),
                                               ),
                                             ),
@@ -473,24 +497,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                       height: 68,
                                       padding: const EdgeInsets.all(7),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: badgeBg,
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
-                                          color: const Color(0xFFE0E7FF),
+                                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE0E7FF),
                                           width: 1.5,
                                         ),
                                         boxShadow: [
                                           BoxShadow(
                                             color: const Color(0xFF2563EB)
-                                                .withValues(alpha: 0.18),
+                                                .withValues(alpha: isDark ? 0.25 : 0.18),
                                             blurRadius: 30,
                                             spreadRadius: 2,
                                             offset: const Offset(0, 6),
                                           ),
-                                          const BoxShadow(
-                                            color: Color(0x0A0F172A),
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
                                             blurRadius: 16,
-                                            offset: Offset(0, 8),
+                                            offset: const Offset(0, 8),
                                           ),
                                         ],
                                       ),
@@ -516,22 +540,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                         vertical: 8,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: badgeBg,
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
-                                          color: const Color(0xFFE2E8F0),
+                                          color: badgeBorder,
                                           width: 1.0,
                                         ),
-                                        boxShadow: const [
+                                        boxShadow: [
                                           BoxShadow(
-                                            color: Color(0x0A0F172A),
+                                            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
                                             blurRadius: 18,
-                                            offset: Offset(0, 8),
+                                            offset: const Offset(0, 8),
                                           ),
                                           BoxShadow(
-                                            color: Color(0x050F172A),
+                                            color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.02),
                                             blurRadius: 6,
-                                            offset: Offset(0, 2),
+                                            offset: const Offset(0, 2),
                                           ),
                                         ],
                                       ),
@@ -552,15 +576,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                             style: GoogleFonts.plusJakartaSans(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF334155),
+                                              color: isDark ? Colors.white70 : const Color(0xFF334155),
                                             ),
                                           ),
-                                          const Padding(
-                                            padding: EdgeInsets.symmetric(horizontal: 8),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8),
                                             child: Text(
                                               '·',
                                               style: TextStyle(
-                                                color: Color(0xFFCBD5E1),
+                                                color: isDark ? Colors.white30 : const Color(0xFFCBD5E1),
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
@@ -579,13 +603,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                             style: GoogleFonts.plusJakartaSans(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF334155),
+                                              color: isDark ? Colors.white70 : const Color(0xFF334155),
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
                                   ),
+
                                 ],
                               ),
                             ),
@@ -915,6 +940,11 @@ class _TactilePrimaryButtonState extends State<_TactilePrimaryButton> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderRadius = BorderRadius.circular(brand.buttonRadius);
+    final gradientColors = brand.buttonGradient;
+
     return GestureDetector(
       onTapDown: widget.loading ? null : (_) {
         HapticFeedback.heavyImpact();
@@ -924,26 +954,23 @@ class _TactilePrimaryButtonState extends State<_TactilePrimaryButton> {
       onTapCancel: () => setState(() => _pressed = false),
       onTap: widget.loading ? null : widget.onPressed,
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeInOut,
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
         child: Container(
           width: double.infinity,
           height: 56,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFF97316), // Premium Orange
-                Color(0xFF3B82F6), // Premium Blue
-              ],
+              colors: gradientColors,
             ),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: borderRadius,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF3B82F6).withValues(alpha: 0.25),
-                blurRadius: 16,
+                color: gradientColors.first.withValues(alpha: isDark ? 0.4 : 0.28),
+                blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
             ],
@@ -982,4 +1009,5 @@ class _TactilePrimaryButtonState extends State<_TactilePrimaryButton> {
       ),
     );
   }
+
 }

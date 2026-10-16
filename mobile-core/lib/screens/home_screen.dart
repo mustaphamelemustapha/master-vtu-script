@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator, CupertinoSliverRefreshControl, RefreshIndicatorMode;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
@@ -88,16 +89,36 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _startRefreshTimer() {
     _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (!mounted) return;
       final session = context.read<SessionController>();
       final token = (session.token ?? '').trim();
       final dashboardKey =
           DashboardSnapshotCache.identityFromUser(session.user) ?? token;
       if (token.isNotEmpty && dashboardKey.isNotEmpty) {
-        _reloadDashboard(token, dashboardKey);
+        _checkWalletUpdateSilently(token, dashboardKey);
       }
     });
+  }
+
+  void _checkWalletUpdateSilently(String token, String dashboardKey) {
+    if (!mounted || dashboardKey != _activeDashboardKey) return;
+    final service = WalletService(token: token);
+    service.getWallet(forceRefresh: true).then((data) {
+      if (!mounted || dashboardKey != _activeDashboardKey) return;
+      final newMap = _asMap(data);
+      final newBalance = _extractBalance(newMap);
+      final oldBalance = _extractBalance(_cachedWalletData ?? const {});
+      
+      // If balance changed (e.g. money funded), trigger full reload
+      if ((newBalance - oldBalance).abs() > 0.001) {
+        _reloadDashboard(token, dashboardKey, forceRefresh: true);
+      } else {
+        // Keep cached wallet updated without disturbing transaction futures or UI
+        _cachedWalletData = newMap;
+        unawaited(DashboardSnapshotCache.save(dashboardKey, wallet: data));
+      }
+    }).catchError((_) {});
   }
 
   @override
@@ -211,30 +232,32 @@ class _HomeScreenState extends State<HomeScreen> {
         _cachedTransactionsData = null;
       }
       _activeDashboardKey = dashboardKey;
-      _reloadDashboard(token, dashboardKey);
+      _reloadDashboard(token, dashboardKey, forceRefresh: tickChanged);
       
       // Load from high-speed in-memory static cache synchronously on the very first frame to prevent UI flickering!
-      final memCached = DashboardSnapshotCache.loadSync(dashboardKey);
-      if (memCached != null) {
-        _cachedWalletData = _asMap(memCached['wallet']);
-        _cachedAccountsData = _asMap(memCached['accounts']);
-        final memTransactions = memCached['transactions'];
-        if (memTransactions is List) {
-          _cachedTransactionsData = memTransactions
-              .whereType<Map>()
-              .map((item) => item.map((k, v) => MapEntry(k.toString(), v)))
-              .toList();
+      if (!tickChanged && _cachedTransactionsData == null) {
+        final memCached = DashboardSnapshotCache.loadSync(dashboardKey);
+        if (memCached != null) {
+          _cachedWalletData = _asMap(memCached['wallet']);
+          _cachedAccountsData = _asMap(memCached['accounts']);
+          final memTransactions = memCached['transactions'];
+          if (memTransactions is List) {
+            _cachedTransactionsData = memTransactions
+                .whereType<Map>()
+                .map((item) => item.map((k, v) => MapEntry(k.toString(), v)))
+                .toList();
+          }
+          final memAnnouncements = memCached['announcements'];
+          if (memAnnouncements is List) {
+            _announcements = memAnnouncements
+                .whereType<Map>()
+                .map((item) => item.map((k, v) => MapEntry(k.toString(), v)))
+                .toList();
+            _checkStartupPopup();
+          }
+        } else {
+          _loadCachedDashboard(dashboardKey);
         }
-        final memAnnouncements = memCached['announcements'];
-        if (memAnnouncements is List) {
-          _announcements = memAnnouncements
-              .whereType<Map>()
-              .map((item) => item.map((k, v) => MapEntry(k.toString(), v)))
-              .toList();
-          _checkStartupPopup();
-        }
-      } else {
-        _loadCachedDashboard(dashboardKey);
       }
       
       _activeToken = token;
@@ -346,7 +369,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _benefitItem(
                     icon: Icons.group_add_rounded,
                     title: 'Register an Agent',
-                    description: 'Onboard POS agents who sell mobile data. Once an agent becomes active (sells 50GB+), you earn ₦2,000 per agent. There’s no limit, earn as much as you want.',
+                    description: 'Onboard POS agents who sell mobile data and earn commissions on their transactions automatically. Build your agent network with ease.',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 12),
@@ -496,12 +519,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _reloadDashboard(String token, String dashboardKey) {
+  void _reloadDashboard(String token, String dashboardKey, {bool forceRefresh = false}) {
     final service = WalletService(token: token);
     final txService = TransactionsService(token: token);
     _walletFuture = service.getWallet(forceRefresh: true);
     _accountsFuture = service.getBankAccounts();
-    _transactionsFuture = txService.getTransactions();
+    _transactionsFuture = txService.getTransactions(forceRefresh: forceRefresh);
     _notificationsFuture = _loadNotifications(token);
     _walletFuture!.then((data) {
       if (!mounted || dashboardKey != _activeDashboardKey) return;
@@ -529,7 +552,9 @@ class _HomeScreenState extends State<HomeScreen> {
             (item) => item.map((k, v) => MapEntry(k.toString(), v)),
           )
           .toList();
-      _cachedTransactionsData = normalized;
+      setState(() {
+        _cachedTransactionsData = normalized;
+      });
       unawaited(
         DashboardSnapshotCache.save(
           dashboardKey,
@@ -604,6 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _accountsFuture!,
         _transactionsFuture ?? Future.value(<dynamic>[]),
         _notificationsFuture ?? Future.value(<Map<String, dynamic>>[]),
+        Future.delayed(const Duration(milliseconds: 650)),
       ]);
     } catch (e) {
       if (mounted) {
@@ -625,12 +651,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _copyAccountNumber(String value) async {
-    if (value.trim().isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: value));
+    final cleanDigits = value.replaceAll(RegExp(r'\s+'), '').trim();
+    if (cleanDigits.isEmpty) return;
+    HapticFeedback.selectionClick();
+    await Clipboard.setData(ClipboardData(text: cleanDigits));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Account number copied')));
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Account number copied! Transfer here to fund your wallet instantly.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   String _formatAccountNumber(String value) {
@@ -670,7 +702,71 @@ class _HomeScreenState extends State<HomeScreen> {
     return (tx['tx_type'] ?? 'transaction').toString().trim().toLowerCase();
   }
 
-  bool _txIsCredit(Map<String, dynamic> tx) => _txTypeOf(tx) == 'wallet_fund';
+  bool _txIsCredit(Map<String, dynamic> tx) {
+    final type = _txTypeOf(tx);
+    final failure = (tx['failure_reason'] ?? '').toString().trim().toLowerCase();
+    final ref = (tx['reference'] ?? '').toString().trim().toUpperCase();
+
+    String ledger = '';
+    final meta = tx['meta'];
+    if (meta is Map) {
+      ledger = (meta['ledger_description'] ?? '').toString().trim().toLowerCase();
+    }
+
+    // Explicit debits must never be counted as credit
+    if (failure.contains('debit') || ledger.contains('debit')) {
+      return false;
+    }
+
+    const creditTypes = {
+      'wallet_fund',
+      'wallet_funding',
+      'fund',
+      'funding',
+      'topup',
+      'top_up',
+      'admin_credit',
+      'agent_reward',
+      'deposit',
+      'credit',
+      'refund',
+      'cashback',
+      'bonus',
+      'referral_bonus',
+      'transfer_in',
+      'receive',
+    };
+    if (creditTypes.contains(type)) {
+      return true;
+    }
+
+    if (failure.contains('credit') ||
+        failure.contains('fund') ||
+        failure.contains('deposit') ||
+        failure.contains('reward') ||
+        failure.contains('refund') ||
+        failure.contains('bonus') ||
+        ledger.contains('credit') ||
+        ledger.contains('fund') ||
+        ledger.contains('deposit') ||
+        ledger.contains('reward') ||
+        ledger.contains('refund') ||
+        ledger.contains('bonus')) {
+      return true;
+    }
+
+    if (ref.startsWith('FUND_') ||
+        ref.startsWith('DEP_') ||
+        ref.startsWith('TOP_') ||
+        ref.startsWith('CREDIT_') ||
+        ref.startsWith('MONNIFY_') ||
+        ref.startsWith('PAYSTACK_') ||
+        ref.startsWith('FLW_')) {
+      return true;
+    }
+
+    return false;
+  }
 
   Color _txStatusColor(BuildContext context, String status) {
     final s = status.toLowerCase();
@@ -689,9 +785,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _txTitleFor(Map<String, dynamic> tx) {
+    if (_txIsCredit(tx)) {
+      final type = _txTypeOf(tx);
+      if (type == 'agent_reward') return 'Agent Reward';
+      if (type == 'admin_credit') return 'Admin Credit';
+      final failure = (tx['failure_reason'] ?? '').toString().trim().toLowerCase();
+      if (failure.contains('admin credit')) return 'Admin Credit';
+      if (failure.contains('reward')) return 'Agent Reward';
+      if (failure.contains('refund')) return 'Refund Credit';
+      if (failure.contains('bonus')) return 'Bonus Credit';
+      return 'Credit Added';
+    }
     return switch (_txTypeOf(tx)) {
       'data' => 'Data Bundle',
-      'wallet_fund' => 'Credit Added',
       'airtime' => 'Mobile Airtime',
       'cable' => 'TV Subscription',
       'electricity' => 'Power Token',
@@ -1161,7 +1267,12 @@ class _HomeScreenState extends State<HomeScreen> {
     Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 360 || size.height < 760;
-    final user = context.watch<SessionController>().user ?? {};
+    final session = context.watch<SessionController>();
+    final user = session.user ?? {};
+    final isDeveloper = session.isDeveloper;
+    final isAgent = !isDeveloper && session.isAgent;
+    final isAdmin = !isDeveloper && !isAgent && session.isAdmin;
+    debugPrint('[HeaderRoleCheck] isDev: $isDeveloper, isAgent: $isAgent, role: ${user['role']}');
     final name = (user['full_name'] ?? user['name'] ?? '${AppConfig.appName} User')
         .toString()
         .trim();
@@ -1250,115 +1361,248 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ];
 
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              displacement: 18,
-              edgeOffset: 10,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-                children: [
-                  // Minimalist Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Container(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // Minimalist Header (Pinned at top, stays clean during pull-to-refresh)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            image: profileImageUrl != null && profileImageUrl.isNotEmpty
+                                ? DecorationImage(
+                                    image: NetworkImage(profileImageUrl),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          child: profileImageUrl != null && profileImageUrl.isNotEmpty ? null : Center(
+                            child: Text(
+                              initials,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Hi, ${name.split(" ").first}',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                Text(
+                                  isDeveloper
+                                      ? '${AppConfig.appName} Developer'
+                                      : isAgent
+                                          ? '${AppConfig.appName} Agent'
+                                          : isAdmin
+                                              ? '${AppConfig.appName} Admin'
+                                              : AppConfig.appName,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.verified_rounded,
+                                  size: 13,
+                                  color: isAgent
+                                      ? const Color(0xFFF59E0B)
+                                      : isAdmin
+                                          ? const Color(0xFF8B5CF6)
+                                          : const Color(0xFF1E64F8),
+                                ),
+                                if (isDeveloper) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF1E64F8).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: const Color(0xFF1E64F8).withValues(alpha: 0.25)),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.code_rounded, size: 10, color: Color(0xFF1E64F8)),
+                                        SizedBox(width: 2.5),
+                                        Text(
+                                          'DEV',
+                                          style: TextStyle(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFF1E64F8),
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ] else if (isAgent) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.support_agent_rounded, size: 10, color: Color(0xFFD97706)),
+                                        SizedBox(width: 2.5),
+                                        Text(
+                                          'AGENT',
+                                          style: TextStyle(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFFD97706),
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ] else if (isAdmin) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.shield_rounded, size: 10, color: Color(0xFF7C3AED)),
+                                        SizedBox(width: 2.5),
+                                        Text(
+                                          'ADMIN',
+                                          style: TextStyle(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFF7C3AED),
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+                            ],
+                          ),
+                          child: IconButton(
+                            icon: Icon(Icons.notifications_outlined, size: 22, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                            onPressed: _openNotificationsCenter,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: () => _openScreen(const PromoScreen()),
+                          child: Container(
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              image: profileImageUrl != null && profileImageUrl.isNotEmpty
-                                  ? DecorationImage(
-                                      image: NetworkImage(profileImageUrl),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : null,
-                              color: Theme.of(context).colorScheme.primary,
+                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFFFF1F2),
+                              border: isDark ? null : Border.all(color: const Color(0xFFFFE4E6)),
                             ),
-                            child: profileImageUrl != null && profileImageUrl.isNotEmpty ? null : Center(
-                              child: Text(
-                                initials,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
+                            child: Icon(Icons.card_giftcard_rounded, color: isDark ? const Color(0xFFFDA4AF) : const Color(0xFFE11D48), size: 20),
                           ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Hi, ${name.split(" ").first}',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                ),
-                              ),
-                              Text(
-                                AppConfig.appName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Smooth Scrollable Content with iOS Cupertino Bounce & Refresh
+              Expanded(
+                child: CustomScrollView(
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  slivers: [
+                    CupertinoSliverRefreshControl(
+                      refreshTriggerPullDistance: 80.0,
+                      refreshIndicatorExtent: 52.0,
+                      onRefresh: _refresh,
+                      builder: (
+                        BuildContext context,
+                        RefreshIndicatorMode refreshState,
+                        double pulledExtent,
+                        double refreshTriggerPullDistance,
+                        double refreshIndicatorExtent,
+                      ) {
+                        final double percentageComplete = (pulledExtent / refreshTriggerPullDistance).clamp(0.0, 1.0);
+                        return Container(
+                          height: refreshIndicatorExtent,
+                          alignment: Alignment.center,
+                          child: refreshState == RefreshIndicatorMode.refresh || refreshState == RefreshIndicatorMode.armed
+                              ? CupertinoActivityIndicator(
+                                  radius: 12,
+                                  color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                )
+                              : CupertinoActivityIndicator.partiallyRevealed(
+                                  radius: 12,
+                                  progress: percentageComplete,
                                   color: isDark ? Colors.white70 : const Color(0xFF64748B),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
+                        );
+                      },
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          // Hero Balance Card (Amigo Lite Polish)
                           Container(
-                            decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
-                              ],
-                            ),
-                            child: IconButton(
-                              icon: Icon(Icons.notifications_outlined, size: 22, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                              onPressed: _openNotificationsCenter,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: () => _openScreen(const PromoScreen()),
-                            child: Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFFFF1F2),
-                                border: isDark ? null : Border.all(color: const Color(0xFFFFE4E6)),
-                              ),
-                              child: Icon(Icons.card_giftcard_rounded, color: isDark ? const Color(0xFFFDA4AF) : const Color(0xFFE11D48), size: 20),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Hero Balance Card (Amigo Lite Polish)
-                  Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
                           color: const Color(0x06000000),
@@ -1400,7 +1644,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         TweenAnimationBuilder<double>(
                           tween: Tween<double>(begin: 0, end: balance),
                           duration: const Duration(milliseconds: 1200),
@@ -1417,22 +1661,22 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   '₦',
-                                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                                 ),
                                 const SizedBox(width: 4),
                                 if (_hideBalance)
                                   Text(
                                     '••••••',
-                                    style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.5),
+                                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.0),
                                   )
                                 else ...[
                                   Text(
                                     NumberFormat('#,##0').format(int.tryParse(whole) ?? 0),
-                                    style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.5),
+                                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.0),
                                   ),
                                   Text(
                                     decimal,
-                                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: const Color(0xFF94A3B8)),
+                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: const Color(0xFF94A3B8)),
                                   ),
                                   if (_showBalanceDiff) ...[
                                     const SizedBox(width: 8),
@@ -1468,20 +1712,23 @@ class _HomeScreenState extends State<HomeScreen> {
                             );
                           },
                         ),
-                        const SizedBox(height: 20),
-                        
-                        // Virtual Account Chip
+                        const SizedBox(height: 12),
+
+                        // Dedicated Virtual Bank Account Card
                         FutureBuilder<Map<String, dynamic>>(
                           future: _accountsFuture,
                           initialData: _cachedAccountsData,
                           builder: (context, snapshot) {
                             if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
                               return Container(
-                                height: 44,
-                                width: 180,
+                                height: 56,
+                                width: double.infinity,
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isDark ? const Color(0xFF334155).withValues(alpha: 0.6) : const Color(0xFFE2E8F0),
+                                  ),
                                 ),
                               );
                             }
@@ -1490,17 +1737,53 @@ class _HomeScreenState extends State<HomeScreen> {
                               return GestureDetector(
                                 onTap: _showAccountActivationDialog,
                                 child: Container(
-                                  height: 46,
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F4F9),
-                                    borderRadius: BorderRadius.circular(12),
+                                    color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.55) : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF334155).withValues(alpha: 0.75) : const Color(0xFFE2E8F0),
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.account_balance, size: 16, color: Color(0xFF64748B)),
-                                      const SizedBox(width: 8),
-                                      const Text('Tap to link BVN/NIN', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600, fontSize: 13)),
+                                      Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: const Icon(Icons.account_balance_rounded, size: 18, color: Color(0xFFD97706)),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Activate Virtual Account',
+                                              style: TextStyle(
+                                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Tap to link BVN/NIN for automated funding',
+                                              style: TextStyle(
+                                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.chevron_right_rounded, color: isDark ? Colors.white54 : const Color(0xFF64748B), size: 20),
                                     ],
                                   ),
                                 ),
@@ -1517,33 +1800,149 @@ class _HomeScreenState extends State<HomeScreen> {
                             });
 
                             final activeAccount = accounts.first;
-                            final bankName = (activeAccount['bank_name'] ?? 'Bank').toString().trim();
-                            final accountNumber = activeAccount['account_number'] ?? '';
+                            final rawBankName = (activeAccount['bank_name'] ?? 'Bank').toString().trim();
+                            final bankNameLower = rawBankName.toLowerCase();
+                            final displayBankName = bankNameLower.contains('moniepoint')
+                                ? 'Moniepoint MFB'
+                                : (bankNameLower.contains('palmpay')
+                                    ? 'PalmPay'
+                                    : (bankNameLower.contains('wema')
+                                        ? 'Wema Bank'
+                                        : (bankNameLower.contains('sterling')
+                                            ? 'Sterling Bank'
+                                            : (bankNameLower.contains('9psb')
+                                                ? '9PSB'
+                                                : rawBankName))));
+                            final accountNumber = (activeAccount['account_number'] ?? '').toString().trim();
+                            final formattedNumber = _formatAccountNumber(accountNumber);
 
                             return GestureDetector(
                               onTap: () => FundWalletSheet.show(context),
                               child: Container(
-                                height: 44,
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.55) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isDark ? const Color(0xFF334155).withValues(alpha: 0.75) : const Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
-                                    Text(
-                                      bankName == 'Moniepoint' ? 'Moniepoint MFB' : bankName,
-                                      style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF64748B), fontWeight: FontWeight.w600, fontSize: 13),
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: isDark 
+                                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.22)
+                                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(
+                                        Icons.account_balance_rounded,
+                                        size: 18,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
                                     ),
-                                    const Spacer(),
-                                    Text(
-                                      accountNumber,
-                                      style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 15, letterSpacing: 0.6),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  displayBankName,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                width: 3,
+                                                height: 3,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                'Auto-Fund',
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: isDark ? const Color(0xFF38BDF8) : Theme.of(context).colorScheme.primary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            formattedNumber.isNotEmpty ? formattedNumber : accountNumber,
+                                            style: TextStyle(
+                                              fontSize: 16.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 1.0,
+                                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
-                                    GestureDetector(
-                                      onTap: () => _copyAccountNumber(accountNumber),
-                                      child: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF64748B)),
+                                    Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        onTap: () => _copyAccountNumber(accountNumber),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Ink(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: isDark ? const Color(0xFF334155) : Colors.white,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                                            ),
+                                            boxShadow: isDark
+                                                ? null
+                                                : [
+                                                    BoxShadow(
+                                                      color: Colors.black.withValues(alpha: 0.04),
+                                                      blurRadius: 4,
+                                                      offset: const Offset(0, 1),
+                                                    ),
+                                                  ],
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.copy_rounded,
+                                                size: 13,
+                                                color: Theme.of(context).colorScheme.primary,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Copy',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Theme.of(context).colorScheme.primary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1552,7 +1951,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 14),
                         // Quick Action Buttons Row
                         Row(
                           children: [
@@ -1560,19 +1959,26 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: GestureDetector(
                                 onTap: () => FundWalletSheet.show(context),
                                 child: Container(
-                                  height: 44,
+                                  height: 42,
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF1E64F8),
-                                    borderRadius: BorderRadius.circular(22),
+                                    borderRadius: BorderRadius.circular(21),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF1E64F8).withValues(alpha: 0.25),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
                                   ),
                                   alignment: Alignment.center,
-                                  child: Row(
+                                  child: const Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Icon(Icons.add, color: Colors.white, size: 18),
-                                      const SizedBox(width: 4),
-                                      const Text(
-                                        'Balance',
+                                      Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'Add Money',
                                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                                       ),
                                     ],
@@ -1580,52 +1986,25 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransferScreen())),
+                                onTap: () => Navigator.push(context, FastRoute(page: const TransferScreen())),
                                 child: Container(
-                                  height: 44,
+                                  height: 42,
                                   decoration: BoxDecoration(
                                     color: isDark ? const Color(0xFF1E64F8).withValues(alpha: 0.15) : const Color(0xFFEEF4FF),
-                                    borderRadius: BorderRadius.circular(22),
+                                    borderRadius: BorderRadius.circular(21),
                                   ),
                                   alignment: Alignment.center,
-                                  child: Row(
+                                  child: const Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Icon(Icons.send_rounded, size: 16, color: Color(0xFF1E64F8)),
-                                      const SizedBox(width: 4),
-                                      const Text(
+                                      Icon(Icons.send_rounded, size: 16, color: Color(0xFF1E64F8)),
+                                      SizedBox(width: 6),
+                                      Text(
                                         'Transfer',
                                         style: TextStyle(color: Color(0xFF1E64F8), fontWeight: FontWeight.w700, fontSize: 13),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () {
-                                  // Feature placeholder
-                                },
-                                child: Container(
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF334155) : const Color(0xFFF3F5F9),
-                                    borderRadius: BorderRadius.circular(22),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.payment_rounded, size: 16, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Pay',
-                                        style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontWeight: FontWeight.w700, fontSize: 13),
                                       ),
                                     ],
                                   ),
@@ -1638,20 +2017,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
                   
                   if (_activeCampaigns.any((c) => !c.isClaimed)) ...[
                     ..._activeCampaigns.where((c) => !c.isClaimed).map((c) => _buildCampaignProgressCard(c)).toList(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                   ],
 
                   // Top Services Row Card
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
                           color: const Color(0x04000000),
@@ -1798,11 +2177,26 @@ class _HomeScreenState extends State<HomeScreen> {
               initialData: _cachedTransactionsData,
               builder: (context, snapshot) {
                 final isLoading = snapshot.connectionState == ConnectionState.waiting;
-                final raw = snapshot.data ?? const <dynamic>[];
+                final raw = snapshot.data ?? _cachedTransactionsData ?? const <dynamic>[];
                 final items = _normalizeTransactions(raw);
                 final recent = items.take(4).toList();
                 
-                if (recent.isEmpty && !isLoading) {
+                if (recent.isEmpty) {
+                  if (isLoading && _cachedTransactionsData == null) {
+                    return GlassCard(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
                   return GlassCard(
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
@@ -1824,6 +2218,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           title: _txTitleFor(recent[i]),
                           subtitle: _txSubtitleFor(recent[i]),
                           amount: _txAmountLabel(recent[i]),
+                          isCredit: _txIsCredit(recent[i]),
                           date: _txDateLabel(recent[i]).split(' • ').first,
                           onTap: () {
                             HapticFeedback.lightImpact();
@@ -1913,11 +2308,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-          ],
-        ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -3595,6 +3995,7 @@ class _RecentActivityTile extends StatelessWidget {
     required this.subtitle,
     required this.amount,
     required this.date,
+    required this.isCredit,
     required this.onTap,
   });
   final Map<String, dynamic> tx;
@@ -3602,23 +4003,24 @@ class _RecentActivityTile extends StatelessWidget {
   final String subtitle;
   final String amount;
   final String date;
+  final bool isCredit;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final type = tx['tx_type']?.toString() ?? '';
-    final isCredit = type == 'wallet_fund';
     final status = (tx['status'] ?? 'success').toString().toLowerCase();
 
-    final icon = switch (type) {
-      'data' => Icons.wifi_rounded,
-      'airtime' => Icons.phone_iphone_rounded,
-      'electricity' => Icons.bolt_rounded,
-      'cable' => Icons.live_tv_rounded,
-      'exam' => Icons.school_rounded,
-      'wallet_fund' => Icons.add_rounded,
-      _ => Icons.receipt_long_rounded,
-    };
+    final icon = isCredit
+        ? Icons.add_rounded
+        : switch (type) {
+            'data' => Icons.wifi_rounded,
+            'airtime' => Icons.phone_iphone_rounded,
+            'electricity' => Icons.bolt_rounded,
+            'cable' => Icons.live_tv_rounded,
+            'exam' => Icons.school_rounded,
+            _ => Icons.receipt_long_rounded,
+          };
 
     final statusColor = status == 'success'
         ? const Color(0xFF10B981)

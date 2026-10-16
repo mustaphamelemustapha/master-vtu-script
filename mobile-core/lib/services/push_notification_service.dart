@@ -61,7 +61,7 @@ class PushNotificationService {
           await messaging.unsubscribeFromTopic('all_users');
           // Subscribe to the new ${AppConfig.appName} exclusive topic
           await messaging.subscribeToTopic(AppConfig.topicName);
-          debugPrint("[PushNotification] Subscribed to broadcast topic: kullomadata_users");
+          debugPrint("[PushNotification] Subscribed to broadcast topic: ${AppConfig.topicName}");
         } catch (topicExc) {
           debugPrint("[PushNotification] Failed to manage topic subscriptions: $topicExc");
         }

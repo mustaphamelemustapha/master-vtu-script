@@ -34,6 +34,19 @@ class ApiClient {
     }
   }
 
+  static void invalidate(String pathPattern) {
+    _memoryCache.removeWhere((key, _) => key.contains(pathPattern));
+    _cacheTimestamps.removeWhere((key, _) => key.contains(pathPattern));
+    SharedPreferences.getInstance().then((prefs) {
+      final keys = prefs.getKeys();
+      for (final key in keys) {
+        if (key.startsWith('api_cache_') && key.contains(pathPattern)) {
+          prefs.remove(key);
+        }
+      }
+    }).catchError((_) {});
+  }
+
   void _log(String message) {
     if (kDebugMode) {
       debugPrint(message);

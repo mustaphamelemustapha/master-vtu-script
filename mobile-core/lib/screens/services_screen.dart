@@ -6,11 +6,11 @@ import 'electricity_screen.dart';
 import 'cable_screen.dart';
 import 'exam_screen.dart';
 import 'referral_screen.dart';
-import 'wallet_screen.dart';
 import 'senior_men_board_screen.dart';
 import 'transfer_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/concentric_circles_bg.dart';
+import '../utils/fast_route.dart';
 class ServicesScreen extends StatelessWidget {
   const ServicesScreen({super.key});
 
@@ -100,12 +100,8 @@ class ServicesScreen extends StatelessWidget {
   }
 
   void _openScreen(BuildContext context, Widget screen) {
-    HapticFeedback.mediumImpact();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => screen,
-      ),
-    );
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(FastRoute(page: screen));
   }
 }
 

@@ -165,8 +165,8 @@ class _DataScreenState extends State<DataScreen> {
     final netPlans = _networkPlans;
     final cats = netPlans.map((p) => _extractCategory(p)).toSet().toList();
     if (cats.isNotEmpty) {
-      if (_selectedCategory == null || !cats.contains(_selectedCategory)) {
-        _selectedCategory = cats.first;
+      if (_selectedCategory != null && !cats.contains(_selectedCategory)) {
+        _selectedCategory = null;
       }
     } else {
       _selectedCategory = null;
@@ -467,14 +467,9 @@ class _DataScreenState extends State<DataScreen> {
     
     final activeCat = _selectedCategory;
     if (activeCat != null) {
-      final filtered = plans.where((p) => _extractCategory(p) == activeCat).toList();
-      if (filtered.isNotEmpty) return filtered;
+      return plans.where((p) => _extractCategory(p) == activeCat).toList();
     }
-    final cats = plans.map((p) => _extractCategory(p)).toSet().toList();
-    if (cats.isNotEmpty) {
-      return plans.where((p) => _extractCategory(p) == cats.first).toList();
-    }
-    return plans;
+    return [];
   }
 
   dynamic get _selectedPlan {
@@ -1096,7 +1091,7 @@ class _DataScreenState extends State<DataScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                FastRoute(page: const HistoryScreen()),
+                FastRoute(page: const HistoryScreen(isTab: false)),
               );
             },
           )
@@ -1176,6 +1171,12 @@ class _DataScreenState extends State<DataScreen> {
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black),
                             decoration: const InputDecoration(
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              focusedErrorBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              filled: false,
                               contentPadding: EdgeInsets.symmetric(horizontal: 16),
                             ),
                             onChanged: (v) => _onPhoneChanged(),
@@ -1202,30 +1203,37 @@ class _DataScreenState extends State<DataScreen> {
                   // Animated Recent Avatars (Restored functional feature)
                   if (_recentNumbers.isNotEmpty) ...[
                     SizedBox(
-                      height: 60,
+                      height: 44,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _recentNumbers.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 16),
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
                         itemBuilder: (context, index) {
                           final number = _recentNumbers[index];
                           return GestureDetector(
                             onTap: () => _applySuggestedNumber(number),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.1)),
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: isDark ? Colors.white10 : const Color(0xFFDBEAFE),
+                                  width: 1,
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.history_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                                  const Icon(Icons.history_rounded, size: 15, color: Color(0xFF2563EB)),
                                   const SizedBox(width: 6),
                                   Text(
                                     number,
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF2563EB),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1287,20 +1295,55 @@ class _DataScreenState extends State<DataScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const SizedBox(height: 12),
-                                  Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2))),
-                                  const Padding(
-                                    padding: EdgeInsets.all(16),
-                                    child: Text('Data Type', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                  Container(
+                                    width: 40,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.withValues(alpha: 0.3),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
                                   ),
-                                  ...cats.map((cat) => ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                                    title: Text(cat, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                                    trailing: _selectedCategory == cat ? Icon(Icons.check_circle, color: _getNetworkColor(_network)) : null,
-                                    onTap: () {
-                                      Navigator.pop(sheetContext);
-                                      setState(() => _selectedCategory = cat);
-                                    },
-                                  )),
+                                  const SizedBox(height: 8),
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 12),
+                                    child: Text(
+                                      'Data Type',
+                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  ...cats.map((cat) {
+                                    final isSelected = _selectedCategory == cat;
+                                    return InkWell(
+                                      onTap: () {
+                                        Navigator.pop(sheetContext);
+                                        setState(() {
+                                          _selectedCategory = cat;
+                                          _selectedPlanCode = null;
+                                        });
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              cat,
+                                              style: TextStyle(
+                                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                                fontSize: 16,
+                                                color: isSelected
+                                                    ? _getNetworkColor(_network)
+                                                    : (isDark ? Colors.white : Colors.black87),
+                                              ),
+                                            ),
+                                            if (isSelected)
+                                              Icon(Icons.check_circle_rounded, color: _getNetworkColor(_network), size: 20),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                   const SizedBox(height: 16),
                                 ],
                               ),
@@ -1344,7 +1387,9 @@ class _DataScreenState extends State<DataScreen> {
                     
                     const SizedBox(height: 24),
                     
-                    if (_loadingPlans && _plans.isEmpty)
+                    if (_selectedCategory == null)
+                      _buildSelectCategoryEmptyState(isDark)
+                    else if (_loadingPlans && _plans.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 36),
                         child: Center(
@@ -1435,9 +1480,7 @@ class _DataScreenState extends State<DataScreen> {
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 32),
                                 child: Text(
-                                  (_selectedCategory != null && _selectedCategory != 'ALL')
-                                      ? 'There are currently no active plans for $_selectedCategory on ${_network.toUpperCase()}.'
-                                      : 'There are currently no active plans for ${_network.toUpperCase()}.',
+                                  'There are currently no active plans for $_selectedCategory on ${_network.toUpperCase()}.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: isDark ? Colors.white60 : Colors.black54, fontSize: 13, height: 1.5),
                                 ),
@@ -1453,8 +1496,8 @@ class _DataScreenState extends State<DataScreen> {
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,
                           crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 0.7,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.82,
                         ),
                         itemCount: _sortedNetworkPlans.length,
                         itemBuilder: (context, index) {
@@ -1498,10 +1541,68 @@ class _DataScreenState extends State<DataScreen> {
 
         ],
       ),
-    ),);
+    ),
+  );
+}
+
+  Widget _buildSelectCategoryEmptyState(bool isDark) {
+    final netColor = _network.isNotEmpty ? _getNetworkColor(_network) : const Color(0xFFEAB308);
+    return Padding(
+      padding: const EdgeInsets.only(top: 48, bottom: 40),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 82,
+              height: 82,
+              decoration: BoxDecoration(
+                color: isDark 
+                    ? const Color(0xFFFEF08A).withValues(alpha: 0.14) 
+                    : const Color(0xFFFEF9C3),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 4,
+                    value: 0.72,
+                    valueColor: AlwaysStoppedAnimation<Color>(netColor),
+                    backgroundColor: Colors.transparent,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              'Select a Data Type',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 36),
+              child: Text(
+                'Please select a data category from the dropdown above to view available plans.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
-
-
 }
 
 
@@ -3092,74 +3193,58 @@ class _ElitePlanTile extends StatelessWidget {
       promoOldPrice = double.tryParse(plan['promo_old_price'].toString());
     }
 
-    final unselectedGradient = isDark 
-      ? const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1F2937), Color(0xFF111827)],
-        )
-      : const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0xFFF8FAFC)],
-        );
-
-    final selectedGradient = isDark
-      ? LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primary.withValues(alpha: 0.25), const Color(0xFF0F172A)],
-        )
-      : LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primary.withValues(alpha: 0.1), Colors.white],
-        );
+    final tileColor = selected
+        ? (isDark ? primary.withValues(alpha: 0.16) : primary.withValues(alpha: 0.08))
+        : (isDark ? const Color(0xFF1E293B) : Colors.white);
 
     Widget tile = GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          gradient: selected ? selectedGradient : unselectedGradient,
+          color: tileColor,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected 
                 ? primary 
-                : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)),
-            width: selected ? 1.5 : 1.0,
+                : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)),
+            width: selected ? 2.0 : 1.0,
           ),
-          boxShadow: selected ? [
-            BoxShadow(
-              color: primary.withValues(alpha: 0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 4),
-            )
-          ] : [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            )
-          ],
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: primary.withValues(alpha: 0.25),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
         child: Stack(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              padding: const EdgeInsets.fromLTRB(14, 16, 12, 16),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   FittedBox(
                     fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
                     child: RichText(
                       text: TextSpan(
                         text: capNumber,
                         style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : Colors.black87,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
                           letterSpacing: -0.5,
                         ),
                         children: [
@@ -3167,9 +3252,9 @@ class _ElitePlanTile extends StatelessWidget {
                             TextSpan(
                               text: capUnit,
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white70 : Colors.black54,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                               ),
                             ),
                         ],
@@ -3182,24 +3267,24 @@ class _ElitePlanTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white60 : Colors.black54,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   FittedBox(
                     fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           '₦$price',
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white70 : Colors.black87,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         if (promoOldPrice != null) ...[
@@ -3207,9 +3292,9 @@ class _ElitePlanTile extends StatelessWidget {
                           Text(
                             '₦${_formatMoneyValue(promoOldPrice)}',
                             style: TextStyle(
-                              fontSize: 9,
+                              fontSize: 10,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white30 : Colors.black38,
+                              color: isDark ? Colors.white38 : Colors.black38,
                               decoration: TextDecoration.lineThrough,
                             ),
                           ),
@@ -3218,22 +3303,19 @@ class _ElitePlanTile extends StatelessWidget {
                     ),
                   ),
                   if (cashbackLabel != null || promoLabel != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
                         color: const Color(0xFF00BFA5).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          cashbackLabel ?? promoLabel!,
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF00BFA5),
-                          ),
+                      child: Text(
+                        cashbackLabel ?? promoLabel!,
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF00BFA5),
                         ),
                       ),
                     ),
@@ -3241,17 +3323,31 @@ class _ElitePlanTile extends StatelessWidget {
                 ],
               ),
             ),
-            if (promoActive && promoOldPrice != null)
+            if (selected)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: primary,
+                  ),
+                  child: const Icon(Icons.check, size: 12, color: Colors.white),
+                ),
+              ),
+            if (promoActive && promoOldPrice != null && !selected)
               Positioned(
                 top: 0,
                 right: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: const BoxDecoration(
                     color: Color(0xFFE53935),
                     borderRadius: BorderRadius.only(
-                      topRight: Radius.circular(9),
-                      bottomLeft: Radius.circular(6),
+                      topRight: Radius.circular(16),
+                      bottomLeft: Radius.circular(8),
                     ),
                   ),
                   child: const Text(

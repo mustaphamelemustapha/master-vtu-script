@@ -277,34 +277,34 @@ class BiometricService {
         await _auth.stopAuthentication();
       } catch (_) {}
 
-      switch (e.code) {
-        case _errLockedOut:
-          return const BiometricAuthResult(
-            success: false,
-            isLockedOut: true,
-            errorMessage: 'Too many failed attempts. Biometrics locked temporarily.',
-          );
-        case _errPermanentlyLockedOut:
-          return const BiometricAuthResult(
-            success: false,
-            isPermanentlyLockedOut: true,
-            errorMessage: 'Biometrics permanently locked. Please unlock using your device passcode.',
-          );
-        case _errNotEnrolled:
-          return const BiometricAuthResult(
-            success: false,
-            errorMessage: 'No biometric credentials enrolled on this device.',
-          );
-        case _errPasscodeNotSet:
-          return const BiometricAuthResult(
-            success: false,
-            errorMessage: 'Please enable a screen lock passcode in device settings.',
-          );
-        default:
-          return BiometricAuthResult(
-            success: false,
-            errorMessage: e.message ?? 'Authentication failed',
-          );
+      final code = e.code.toLowerCase();
+      if (code.contains('permanent') && code.contains('lock')) {
+        return const BiometricAuthResult(
+          success: false,
+          isPermanentlyLockedOut: true,
+          errorMessage: 'Biometrics permanently locked. Please unlock using your device passcode.',
+        );
+      } else if (code.contains('lock')) {
+        return const BiometricAuthResult(
+          success: false,
+          isLockedOut: true,
+          errorMessage: 'Too many failed attempts. Biometrics locked temporarily.',
+        );
+      } else if (code.contains('notenrolled') || code.contains('nobiometrics') || code.contains('not_enrolled')) {
+        return const BiometricAuthResult(
+          success: false,
+          errorMessage: 'No biometric credentials enrolled on this device.',
+        );
+      } else if (code.contains('passcode')) {
+        return const BiometricAuthResult(
+          success: false,
+          errorMessage: 'Please enable a screen lock passcode in device settings.',
+        );
+      } else {
+        return BiometricAuthResult(
+          success: false,
+          errorMessage: e.message ?? 'Authentication failed',
+        );
       }
     } catch (e) {
       debugPrint('[Biometrics] General auth exception: $e');

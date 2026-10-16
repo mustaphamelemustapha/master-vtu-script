@@ -55,9 +55,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
 
     final gradientColors = widget.backgroundColor != null
         ? [primary, primary]
-        : (widget.isPremium
-            ? const [Color(0xFF4F46E5), Color(0xFFF97316)]
-            : brand.buttonGradient);
+        : brand.buttonGradient;
 
     return SizedBox(
       width: double.infinity,

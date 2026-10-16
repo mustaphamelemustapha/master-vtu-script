@@ -115,10 +115,14 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final session = context.read<SessionController>();
     if (state == AppLifecycleState.resumed) {
-      final session = context.read<SessionController>();
       if (session.isAuthenticated) {
         session.refreshBalance();
+      }
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (session.isAuthenticated && session.securityPreference == 'max') {
+        session.lock();
       }
     }
   }
