@@ -87,9 +87,11 @@ jobs:
           PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
           echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o "$PROFILE_PATH"
           UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< $(security cms -D -i "$PROFILE_PATH") 2>/dev/null || echo "appstore")
+          NAME=$(/usr/libexec/PlistBuddy -c "Print Name" /dev/stdin <<< $(security cms -D -i "$PROFILE_PATH") 2>/dev/null || echo "MELE DATA AppStore Prod")
           cp "$PROFILE_PATH" "$PROFILES_DIR/$UUID.mobileprovision"
+          cp "$PROFILE_PATH" "$PROFILES_DIR/$NAME.mobileprovision"
           cp "$PROFILE_PATH" "$PROFILES_DIR/profile.mobileprovision"
-          echo "Code signing configuration complete for UUID: $UUID"
+          echo "Code signing configuration complete for UUID: $UUID (Name: $NAME)"
 
       - name: Build IPA (Signed if certificate present, otherwise build-ipa/no-codesign)
         working-directory: mobile-core
@@ -98,7 +100,7 @@ jobs:
         run: |
           if [ -n "$BUILD_CERTIFICATE_BASE64" ]; then
             echo "Building signed IPA for App Store..."
-            flutter build ipa --release --dart-define=APP_FLAVOR=meledata --export-method=app-store
+            flutter build ipa --release --dart-define=APP_FLAVOR=meledata --export-options-plist=ios/ExportOptions.plist
             cp build/ios/ipa/*.ipa ../MELEDATA-v1.2.5+39-release.ipa
           else
             echo "Building unsigned iOS app and packaging into IPA..."
