@@ -350,165 +350,165 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                     "account_name": db_acc.account_name,
                 })
 
-        # 3. Fetch/Create Billstack Reserved Accounts (9PSB & SAFEHAVEN)
-        if is_gateway_active(db, "billstack", settings.billstack_enabled):
-            db_billstack = db.query(VirtualAccount).filter(
-                VirtualAccount.user_id == user.id,
-                VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,
-                VirtualAccount.status == VirtualAccountStatus.ACTIVE
-            ).all()
+    # 3. Fetch/Create Billstack Reserved Accounts (9PSB & SAFEHAVEN)
+    if is_gateway_active(db, "billstack", settings.billstack_enabled):
+        db_billstack = db.query(VirtualAccount).filter(
+            VirtualAccount.user_id == user.id,
+            VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,
+            VirtualAccount.status == VirtualAccountStatus.ACTIVE
+        ).all()
 
-            existing_bank_codes = set()
-            for acc in db_billstack:
-                if acc.account_number:
-                    b_id = (acc.bank_code or "").upper()
-                    b_nm = (acc.bank_name or "").upper()
-                    if "9PSB" in b_id or "9PSB" in b_nm:
-                        existing_bank_codes.add("9PSB")
-                    if "SAFEHAVEN" in b_id or "SAFEHAVEN" in b_nm or "SAFE HAVEN" in b_nm:
-                        existing_bank_codes.add("SAFEHAVEN")
+        existing_bank_codes = set()
+        for acc in db_billstack:
+            if acc.account_number:
+                b_id = (acc.bank_code or "").upper()
+                b_nm = (acc.bank_name or "").upper()
+                if "9PSB" in b_id or "9PSB" in b_nm:
+                    existing_bank_codes.add("9PSB")
+                if "SAFEHAVEN" in b_id or "SAFEHAVEN" in b_nm or "SAFE HAVEN" in b_nm:
+                    existing_bank_codes.add("SAFEHAVEN")
 
-            first = (user.full_name or "").strip().split(" ")[0] or "Mele"
-            last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
-            target_banks = ["9PSB", "SAFEHAVEN"]
+        first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+        last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+        target_banks = ["9PSB", "SAFEHAVEN"]
 
-            for target_bank in target_banks:
-                if target_bank in existing_bank_codes:
-                    continue
-                try:
-                    bank_slug = target_bank.lower()
-                    resp = generate_billstack_virtual_account(
-                        email=user.email,
-                        reference=f"{account_reference}_billstack_{bank_slug}_{secrets.token_hex(4)}",
-                        phone=user.phone_number or "",
-                        first_name=first,
-                        last_name=last,
-                        bank=target_bank,
-                    )
-                    if resp.get("status") is True:
-                        data = resp.get("data", {})
-                        accounts = data.get("account") or []
-                        reservation_ref = data.get("reference") or secrets.token_hex(8)
-                        for acc in accounts:
-                            db_acc = VirtualAccount(
-                                user_id=user.id,
-                                provider=VirtualAccountProvider.BILLSTACK,
-                                account_number=acc["account_number"],
-                                account_name=acc["account_name"],
-                                bank_name=acc["bank_name"],
-                                bank_code=acc.get("bank_id", target_bank),
-                                customer_reference=f"{account_reference}_billstack_{bank_slug}",
-                                reservation_reference=reservation_ref,
-                                status=VirtualAccountStatus.ACTIVE,
-                            )
-                            db.add(db_acc)
-                            db_billstack.append(db_acc)
-                        db.commit()
-                    else:
-                        logger.warning("Billstack %s account generation failed for user %s: %s", target_bank, user.id, resp)
-                except Exception as exc:
-                    db.rollback()
-                    logger.warning("Auto-generate Billstack %s account failed for user %s: %s", target_bank, user.id, exc)
-                    messages.append(f"Billstack {target_bank}: {exc}")
+        for target_bank in target_banks:
+            if target_bank in existing_bank_codes:
+                continue
+            try:
+                bank_slug = target_bank.lower()
+                resp = generate_billstack_virtual_account(
+                    email=user.email,
+                    reference=f"{account_reference}_billstack_{bank_slug}_{secrets.token_hex(4)}",
+                    phone=user.phone_number or "",
+                    first_name=first,
+                    last_name=last,
+                    bank=target_bank,
+                )
+                if resp.get("status") is True:
+                    data = resp.get("data", {})
+                    accounts = data.get("account") or []
+                    reservation_ref = data.get("reference") or secrets.token_hex(8)
+                    for acc in accounts:
+                        db_acc = VirtualAccount(
+                            user_id=user.id,
+                            provider=VirtualAccountProvider.BILLSTACK,
+                            account_number=acc["account_number"],
+                            account_name=acc["account_name"],
+                            bank_name=acc["bank_name"],
+                            bank_code=acc.get("bank_id", target_bank),
+                            customer_reference=f"{account_reference}_billstack_{bank_slug}",
+                            reservation_reference=reservation_ref,
+                            status=VirtualAccountStatus.ACTIVE,
+                        )
+                        db.add(db_acc)
+                        db_billstack.append(db_acc)
+                    db.commit()
+                else:
+                    logger.warning("Billstack %s account generation failed for user %s: %s", target_bank, user.id, resp)
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Auto-generate Billstack %s account failed for user %s: %s", target_bank, user.id, exc)
+                messages.append(f"Billstack {target_bank}: {exc}")
 
-            for db_acc in db_billstack:
-                if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
-                    if not any(a["account_number"] == db_acc.account_number for a in all_accounts):
-                        all_accounts.append({
-                            "bank_name": db_acc.bank_name,
-                            "account_number": db_acc.account_number,
-                            "account_name": db_acc.account_name,
-                        })
-
-        # 4. Fetch/Create Aspfiy Reserved Account
-        if is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
-            db_aspfiy = db.query(VirtualAccount).filter(
-                VirtualAccount.user_id == user.id,
-                VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
-            ).all()
-
-            active_aspfiy = [
-                acc for acc in db_aspfiy
-                if acc.status == VirtualAccountStatus.ACTIVE and acc.account_number
-            ]
-
-            if active_aspfiy:
-                for db_acc in active_aspfiy:
+        for db_acc in db_billstack:
+            if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
+                if not any(a["account_number"] == db_acc.account_number for a in all_accounts):
                     all_accounts.append({
                         "bank_name": db_acc.bank_name,
                         "account_number": db_acc.account_number,
                         "account_name": db_acc.account_name,
                     })
-            elif db_aspfiy:
-                # We already have an account record (pending or inactive/failed).
-                # Do NOT hammer Aspfiy on GET requests to prevent runaway account generation loops!
-                logger.info("Aspfiy account already recorded for user %s (status=%s); skipping auto-generation on GET.", user.id, db_aspfiy[0].status)
-            else:
-                try:
-                    first = (user.full_name or "").strip().split(" ")[0] or "Mele"
-                    last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
-                    reference = f"{account_reference}_aspfiy_paga"
-                
-                    resp = AspfiyService.create_reserved_account(
-                        email=user.email,
-                        first_name=first,
-                        last_name=last,
-                        phone=user.phone_number or "08000000000",
-                        reference=reference
+
+    # 4. Fetch/Create Aspfiy Reserved Account
+    if is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
+        db_aspfiy = db.query(VirtualAccount).filter(
+            VirtualAccount.user_id == user.id,
+            VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
+        ).all()
+
+        active_aspfiy = [
+            acc for acc in db_aspfiy
+            if acc.status == VirtualAccountStatus.ACTIVE and acc.account_number
+        ]
+
+        if active_aspfiy:
+            for db_acc in active_aspfiy:
+                all_accounts.append({
+                    "bank_name": db_acc.bank_name,
+                    "account_number": db_acc.account_number,
+                    "account_name": db_acc.account_name,
+                })
+        elif db_aspfiy:
+            # We already have an account record (pending or inactive/failed).
+            # Do NOT hammer Aspfiy on GET requests to prevent runaway account generation loops!
+            logger.info("Aspfiy account already recorded for user %s (status=%s); skipping auto-generation on GET.", user.id, db_aspfiy[0].status)
+        else:
+            try:
+                first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+                last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+                reference = f"{account_reference}_aspfiy_paga"
+            
+                resp = AspfiyService.create_reserved_account(
+                    email=user.email,
+                    first_name=first,
+                    last_name=last,
+                    phone=user.phone_number or "08000000000",
+                    reference=reference
+                )
+            
+                acc_info = AspfiyService.parse_reserved_account_response(resp)
+                if acc_info:
+                    db_acc = VirtualAccount(
+                        user_id=user.id,
+                        provider=VirtualAccountProvider.ASPFIY,
+                        account_number=acc_info["account_number"],
+                        account_name=acc_info["account_name"],
+                        bank_name=acc_info["bank_name"],
+                        bank_code="000",
+                        customer_reference=reference,
+                        reservation_reference=reference,
+                        status=VirtualAccountStatus.ACTIVE,
                     )
-                
-                    acc_info = AspfiyService.parse_reserved_account_response(resp)
-                    if acc_info:
-                        db_acc = VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.ASPFIY,
-                            account_number=acc_info["account_number"],
-                            account_name=acc_info["account_name"],
-                            bank_name=acc_info["bank_name"],
-                            bank_code="000",
-                            customer_reference=reference,
-                            reservation_reference=reference,
-                            status=VirtualAccountStatus.ACTIVE,
-                        )
-                        db.add(db_acc)
-                        db.commit()
-                        all_accounts.append(acc_info)
-                    else:
-                        logger.warning("Aspfiy returned unparseable or empty account for user %s: %s", user.id, resp)
-                        # Cache failure to prevent retry loop on subsequent GET requests
-                        db.add(VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.ASPFIY,
-                            account_number="",
-                            account_name="Failed",
-                            bank_name="Paga",
-                            bank_code="000",
-                            customer_reference=reference,
-                            reservation_reference=reference,
-                            status=VirtualAccountStatus.INACTIVE,
-                        ))
-                        db.commit()
-                        messages.append("Failed to reserve Aspfiy account: Invalid response format.")
-                except Exception as exc:
-                    db.rollback()
-                    logger.warning("Auto-generate Aspfiy account failed: %s", exc)
-                    messages.append(f"Aspfiy: {exc}")
+                    db.add(db_acc)
+                    db.commit()
+                    all_accounts.append(acc_info)
+                else:
+                    logger.warning("Aspfiy returned unparseable or empty account for user %s: %s", user.id, resp)
                     # Cache failure to prevent retry loop on subsequent GET requests
-                    try:
-                        db.add(VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.ASPFIY,
-                            account_number="",
-                            account_name="Failed",
-                            bank_name="Paga",
-                            bank_code="000",
-                            customer_reference=f"{account_reference}_aspfiy_paga",
-                            reservation_reference=f"{account_reference}_aspfiy_paga",
-                            status=VirtualAccountStatus.INACTIVE,
-                        ))
-                        db.commit()
-                    except Exception:
-                        db.rollback()
+                    db.add(VirtualAccount(
+                        user_id=user.id,
+                        provider=VirtualAccountProvider.ASPFIY,
+                        account_number="",
+                        account_name="Failed",
+                        bank_name="Paga",
+                        bank_code="000",
+                        customer_reference=reference,
+                        reservation_reference=reference,
+                        status=VirtualAccountStatus.INACTIVE,
+                    ))
+                    db.commit()
+                    messages.append("Failed to reserve Aspfiy account: Invalid response format.")
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Auto-generate Aspfiy account failed: %s", exc)
+                messages.append(f"Aspfiy: {exc}")
+                # Cache failure to prevent retry loop on subsequent GET requests
+                try:
+                    db.add(VirtualAccount(
+                        user_id=user.id,
+                        provider=VirtualAccountProvider.ASPFIY,
+                        account_number="",
+                        account_name="Failed",
+                        bank_name="Paga",
+                        bank_code="000",
+                        customer_reference=f"{account_reference}_aspfiy_paga",
+                        reservation_reference=f"{account_reference}_aspfiy_paga",
+                        status=VirtualAccountStatus.INACTIVE,
+                    ))
+                    db.commit()
+                except Exception:
+                    db.rollback()
 
         # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
         def sort_key(acc):

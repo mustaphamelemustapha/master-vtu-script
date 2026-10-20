@@ -92,3 +92,72 @@ def test_billstack_safehaven_generation():
             assert "Safehaven MFB" in saved_banks
     finally:
         db.close()
+
+def test_existing_user_with_9psb_gets_safehaven_auto_generated():
+    db = SessionLocal()
+    try:
+        email = f"test_existing_9psb_{secrets.token_hex(4)}@example.com"
+        user = User(
+            email=email,
+            hashed_password="pw",
+            full_name="Existing 9PSB User",
+            phone_number="08099887766",
+            referral_code=f"REF-{secrets.token_hex(4)}"
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        # Pre-seed existing 9PSB account
+        existing_9psb = VirtualAccount(
+            user_id=user.id,
+            provider=VirtualAccountProvider.BILLSTACK,
+            account_number="1112223334",
+            account_name="Existing 9PSB User",
+            bank_name="9PSB Bank",
+            bank_code="9PSB",
+            customer_reference=f"ref_existing_9psb_{user.id}",
+            reservation_reference="res_existing_9psb",
+            status=VirtualAccountStatus.ACTIVE,
+        )
+        db.add(existing_9psb)
+        db.commit()
+
+        generated_banks = []
+        def mock_generate(*, email, reference, phone, first_name, last_name, bank, **kwargs):
+            generated_banks.append(bank)
+            if bank == "SAFEHAVEN":
+                return {
+                    "status": True,
+                    "message": "Account reserved",
+                    "data": {
+                        "reference": f"ref_sh_{secrets.token_hex(4)}",
+                        "account": [{
+                            "account_number": "5556667778",
+                            "account_name": f"Mele-{first_name}",
+                            "bank_name": "Safehaven MFB",
+                            "bank_id": "SAFEHAVEN"
+                        }]
+                    }
+                }
+            return {"status": False, "message": "Unexpected bank"}
+
+        with patch("app.api.v1.endpoints.wallet.generate_billstack_virtual_account", side_effect=mock_generate):
+            from app.api.v1.endpoints.wallet import get_bank_transfer_accounts
+            res = get_bank_transfer_accounts(user=user, db=db)
+            
+            # Verify 9PSB was NOT re-requested from Billstack, but Safehaven was!
+            assert "9PSB" not in generated_banks
+            assert "SAFEHAVEN" in generated_banks
+
+            # Verify both accounts are returned to user
+            returned_acc_numbers = [a["account_number"] for a in res["accounts"]]
+            assert "1112223334" in returned_acc_numbers
+            assert "5556667778" in returned_acc_numbers
+
+            returned_banks = [a["bank_name"] for a in res["accounts"]]
+            assert "9PSB Bank" in returned_banks
+            assert "Safehaven MFB" in returned_banks
+    finally:
+        db.close()
+
