@@ -921,24 +921,21 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
         return 2
     all_accounts.sort(key=sort_key)
 
-    # If user explicitly requested KYC account generation with BVN or NIN:
-    if bvn or nin:
-        has_moniepoint = any("moniepoint" in str(a.get("bank_name", "")).lower() for a in all_accounts)
-        has_palmpay = any("palmpay" in str(a.get("bank_name", "")).lower() for a in all_accounts)
-        if not has_moniepoint and not has_palmpay:
-            kyc_errs = [m for m in messages if any(k in m for k in ["Monnify", "PALMPAY", "Billstack", "KYC"])]
-            err_text = " | ".join(kyc_errs) if kyc_errs else "Failed to verify KYC or create account."
-            err_lower = err_text.lower()
-            doc_name = "NIN" if nin else "BVN"
-            if any(w in err_lower for w in ["already", "exist", "duplicate", "registered", "linked"]):
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"This {doc_name} is already registered or linked to an existing account. Please enter a different {doc_name}."
-                )
+    # If user explicitly requested KYC account generation with BVN or NIN and no account could be created:
+    if (bvn or nin) and not all_accounts:
+        kyc_errs = [m for m in messages if any(k in m for k in ["Monnify", "PALMPAY", "Billstack", "KYC"])]
+        err_text = " | ".join(kyc_errs) if kyc_errs else "Failed to verify KYC or create account."
+        err_lower = err_text.lower()
+        doc_name = "NIN" if nin else "BVN"
+        if any(w in err_lower for w in ["already", "exist", "duplicate", "registered", "linked"]):
             raise HTTPException(
                 status_code=400,
-                detail=f"Unable to generate account with this {doc_name}: {err_text}"
+                detail=f"This {doc_name} is already registered or linked to an existing account. Please enter a different {doc_name}."
             )
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unable to generate account with this {doc_name}: {err_text}"
+        )
 
     return {
         "provider": "combined",
