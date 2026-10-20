@@ -359,9 +359,14 @@ class ApiClient {
     if (resp.body.isNotEmpty && resp.statusCode >= 400) {
       _log('API BODY [$path]: ${resp.body}');
     }
-    final data = resp.body.isNotEmpty
-        ? jsonDecode(resp.body)
-        : <String, dynamic>{};
+    dynamic data;
+    try {
+      data = resp.body.isNotEmpty
+          ? jsonDecode(resp.body)
+          : <String, dynamic>{};
+    } catch (_) {
+      data = {'detail': resp.body.trim()};
+    }
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       if (data is Map<String, dynamic>) {
         return data;

@@ -818,136 +818,136 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
                 logger.warning("Billstack KYC upgrade failed: %s", kyc_exc)
                 messages.append(f"Billstack KYC: {kyc_exc}")
 
-        if not all_accounts and messages:
-            raise HTTPException(status_code=502, detail=" | ".join(messages))
+    if not all_accounts and messages:
+        raise HTTPException(status_code=502, detail=" | ".join(messages))
 
-        # 4. Fetch/Create Aspfiy Reserved Account
-        if is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
-            db_aspfiy = db.query(VirtualAccount).filter(
-                VirtualAccount.user_id == user.id,
-                VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
-            ).all()
+    # 4. Fetch/Create Aspfiy Reserved Account
+    if is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
+        db_aspfiy = db.query(VirtualAccount).filter(
+            VirtualAccount.user_id == user.id,
+            VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
+        ).all()
 
-            active_aspfiy = [
-                acc for acc in db_aspfiy
-                if acc.status == VirtualAccountStatus.ACTIVE and acc.account_number
-            ]
+        active_aspfiy = [
+            acc for acc in db_aspfiy
+            if acc.status == VirtualAccountStatus.ACTIVE and acc.account_number
+        ]
 
-            if active_aspfiy:
-                for db_acc in active_aspfiy:
-                    all_accounts.append({
-                        "bank_name": db_acc.bank_name,
-                        "account_number": db_acc.account_number,
-                        "account_name": db_acc.account_name,
-                    })
-            else:
-                # User explicitly requested account generation/retry via POST: clear previous inactive records
-                for old_acc in db_aspfiy:
-                    if old_acc.status == VirtualAccountStatus.INACTIVE:
-                        db.delete(old_acc)
-                db.commit()
+        if active_aspfiy:
+            for db_acc in active_aspfiy:
+                all_accounts.append({
+                    "bank_name": db_acc.bank_name,
+                    "account_number": db_acc.account_number,
+                    "account_name": db_acc.account_name,
+                })
+        else:
+            # User explicitly requested account generation/retry via POST: clear previous inactive records
+            for old_acc in db_aspfiy:
+                if old_acc.status == VirtualAccountStatus.INACTIVE:
+                    db.delete(old_acc)
+            db.commit()
 
-                try:
-                    first = (user.full_name or "").strip().split(" ")[0] or "Mele"
-                    last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
-                    reference = f"{account_reference}_aspfiy_paga"
+            try:
+                first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+                last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+                reference = f"{account_reference}_aspfiy_paga"
 
-                    resp = AspfiyService.create_reserved_account(
-                        email=user.email,
-                        first_name=first,
-                        last_name=last,
-                        phone=user.phone_number or "08000000000",
-                        reference=reference
-                    )
-
-                    acc_info = AspfiyService.parse_reserved_account_response(resp)
-                    if acc_info:
-                        db_acc = VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.ASPFIY,
-                            account_number=acc_info["account_number"],
-                            account_name=acc_info["account_name"],
-                            bank_name=acc_info["bank_name"],
-                            bank_code="000",
-                            customer_reference=reference,
-                            reservation_reference=reference,
-                            status=VirtualAccountStatus.ACTIVE,
-                        )
-                        db.add(db_acc)
-                        db.commit()
-                        all_accounts.append(acc_info)
-                    else:
-                        logger.warning("Aspfiy POST returned unparseable or empty account for %s: %s", user.id, resp)
-                        db.add(VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.ASPFIY,
-                            account_number="",
-                            account_name="Failed",
-                            bank_name="Paga",
-                            bank_code="000",
-                            customer_reference=reference,
-                            reservation_reference=reference,
-                            status=VirtualAccountStatus.INACTIVE,
-                        ))
-                        db.commit()
-                        messages.append("Failed to reserve Aspfiy account: Invalid response format.")
-                except Exception as exc:
-                    db.rollback()
-                    logger.warning("Auto-generate Aspfiy account failed: %s", exc)
-                    messages.append(f"Aspfiy: {exc}")
-                    try:
-                        db.add(VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.ASPFIY,
-                            account_number="",
-                            account_name="Failed",
-                            bank_name="Paga",
-                            bank_code="000",
-                            customer_reference=f"{account_reference}_aspfiy_paga",
-                            reservation_reference=f"{account_reference}_aspfiy_paga",
-                            status=VirtualAccountStatus.INACTIVE,
-                        ))
-                        db.commit()
-                    except Exception:
-                        db.rollback()
-
-        # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
-        def sort_key(acc):
-            bank_name = str(acc.get("bank_name", "")).lower()
-            if "palmpay" in bank_name or "paga" in bank_name:
-                return 0
-            if "moniepoint" in bank_name or "monnify" in bank_name:
-                return 1
-            return 2
-        all_accounts.sort(key=sort_key)
-
-        # If user explicitly requested KYC account generation with BVN or NIN:
-        if bvn or nin:
-            has_moniepoint = any("moniepoint" in str(a.get("bank_name", "")).lower() for a in all_accounts)
-            has_palmpay = any("palmpay" in str(a.get("bank_name", "")).lower() for a in all_accounts)
-            if not has_moniepoint and not has_palmpay:
-                kyc_errs = [m for m in messages if any(k in m for k in ["Monnify", "PALMPAY", "Billstack", "KYC"])]
-                err_text = " | ".join(kyc_errs) if kyc_errs else "Failed to verify KYC or create account."
-                err_lower = err_text.lower()
-                doc_name = "NIN" if nin else "BVN"
-                if any(w in err_lower for w in ["already", "exist", "duplicate", "registered", "linked"]):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"This {doc_name} is already registered or linked to an existing account. Please enter a different {doc_name}."
-                    )
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Unable to generate account with this {doc_name}: {err_text}"
+                resp = AspfiyService.create_reserved_account(
+                    email=user.email,
+                    first_name=first,
+                    last_name=last,
+                    phone=user.phone_number or "08000000000",
+                    reference=reference
                 )
 
-        return {
-            "provider": "combined",
-            "account_reference": account_reference,
-            "accounts": all_accounts,
-            "requires_kyc": requires_kyc,
-            "requires_phone": requires_phone if not all_accounts else False,
-            "message": " | ".join(messages) if messages else None,
-        }
+                acc_info = AspfiyService.parse_reserved_account_response(resp)
+                if acc_info:
+                    db_acc = VirtualAccount(
+                        user_id=user.id,
+                        provider=VirtualAccountProvider.ASPFIY,
+                        account_number=acc_info["account_number"],
+                        account_name=acc_info["account_name"],
+                        bank_name=acc_info["bank_name"],
+                        bank_code="000",
+                        customer_reference=reference,
+                        reservation_reference=reference,
+                        status=VirtualAccountStatus.ACTIVE,
+                    )
+                    db.add(db_acc)
+                    db.commit()
+                    all_accounts.append(acc_info)
+                else:
+                    logger.warning("Aspfiy POST returned unparseable or empty account for %s: %s", user.id, resp)
+                    db.add(VirtualAccount(
+                        user_id=user.id,
+                        provider=VirtualAccountProvider.ASPFIY,
+                        account_number="",
+                        account_name="Failed",
+                        bank_name="Paga",
+                        bank_code="000",
+                        customer_reference=reference,
+                        reservation_reference=reference,
+                        status=VirtualAccountStatus.INACTIVE,
+                    ))
+                    db.commit()
+                    messages.append("Failed to reserve Aspfiy account: Invalid response format.")
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Auto-generate Aspfiy account failed: %s", exc)
+                messages.append(f"Aspfiy: {exc}")
+                try:
+                    db.add(VirtualAccount(
+                        user_id=user.id,
+                        provider=VirtualAccountProvider.ASPFIY,
+                        account_number="",
+                        account_name="Failed",
+                        bank_name="Paga",
+                        bank_code="000",
+                        customer_reference=f"{account_reference}_aspfiy_paga",
+                        reservation_reference=f"{account_reference}_aspfiy_paga",
+                        status=VirtualAccountStatus.INACTIVE,
+                    ))
+                    db.commit()
+                except Exception:
+                    db.rollback()
+
+    # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
+    def sort_key(acc):
+        bank_name = str(acc.get("bank_name", "")).lower()
+        if "palmpay" in bank_name or "paga" in bank_name:
+            return 0
+        if "moniepoint" in bank_name or "monnify" in bank_name:
+            return 1
+        return 2
+    all_accounts.sort(key=sort_key)
+
+    # If user explicitly requested KYC account generation with BVN or NIN:
+    if bvn or nin:
+        has_moniepoint = any("moniepoint" in str(a.get("bank_name", "")).lower() for a in all_accounts)
+        has_palmpay = any("palmpay" in str(a.get("bank_name", "")).lower() for a in all_accounts)
+        if not has_moniepoint and not has_palmpay:
+            kyc_errs = [m for m in messages if any(k in m for k in ["Monnify", "PALMPAY", "Billstack", "KYC"])]
+            err_text = " | ".join(kyc_errs) if kyc_errs else "Failed to verify KYC or create account."
+            err_lower = err_text.lower()
+            doc_name = "NIN" if nin else "BVN"
+            if any(w in err_lower for w in ["already", "exist", "duplicate", "registered", "linked"]):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"This {doc_name} is already registered or linked to an existing account. Please enter a different {doc_name}."
+                )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unable to generate account with this {doc_name}: {err_text}"
+            )
+
+    return {
+        "provider": "combined",
+        "account_reference": account_reference,
+        "accounts": all_accounts,
+        "requires_kyc": requires_kyc,
+        "requires_phone": requires_phone if not all_accounts else False,
+        "message": " | ".join(messages) if messages else None,
+    }
 
 
 @router.delete("/bank-transfer-accounts")
