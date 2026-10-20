@@ -40,7 +40,7 @@ def generate_billstack_virtual_account(
         "reference": reference,
         "firstName": first_name or "Customer",
         "lastName": last_name or "Customer",
-        "phone": phone or "",
+        "phone": (phone or "08012345678").strip(),
         "bank": bank,
     }
     if id_type and id_number:
