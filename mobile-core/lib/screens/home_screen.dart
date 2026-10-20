@@ -666,17 +666,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _formatAccountNumber(String value) {
-    final digits = value.replaceAll(RegExp(r'\s+'), '');
-    if (digits.isEmpty) return '';
-    if (digits.length == 10) {
-      return '${digits.substring(0, 4)} ${digits.substring(4, 7)} ${digits.substring(7)}';
-    }
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && i % 4 == 0) buffer.write(' ');
-      buffer.write(digits[i]);
-    }
-    return buffer.toString();
+    return value.replaceAll(RegExp(r'\s+'), '').trim();
   }
 
   String _formatNaira(dynamic value) {
@@ -1802,17 +1792,21 @@ class _HomeScreenState extends State<HomeScreen> {
                             final activeAccount = accounts.first;
                             final rawBankName = (activeAccount['bank_name'] ?? 'Bank').toString().trim();
                             final bankNameLower = rawBankName.toLowerCase();
-                            final displayBankName = bankNameLower.contains('moniepoint')
-                                ? 'Moniepoint MFB'
-                                : (bankNameLower.contains('palmpay')
-                                    ? 'PalmPay'
-                                    : (bankNameLower.contains('wema')
-                                        ? 'Wema Bank'
-                                        : (bankNameLower.contains('sterling')
-                                            ? 'Sterling Bank'
-                                            : (bankNameLower.contains('9psb')
-                                                ? '9PSB'
-                                                : rawBankName))));
+                            final displayBankName = (bankNameLower.contains('9psb') || bankNameLower.contains('9 payment'))
+                                ? '9 Payment Service Bank (9PSB)'
+                                : (bankNameLower.contains('safehaven') || bankNameLower.contains('safe haven')
+                                    ? 'Safehaven MFB'
+                                    : (bankNameLower.contains('moniepoint')
+                                        ? 'Moniepoint MFB'
+                                        : (bankNameLower.contains('palmpay')
+                                            ? 'PalmPay'
+                                            : (bankNameLower.contains('paga') || bankNameLower.contains('aspfiy')
+                                                ? 'Paga'
+                                                : (bankNameLower.contains('wema')
+                                                    ? 'Wema Bank'
+                                                    : (bankNameLower.contains('sterling')
+                                                        ? 'Sterling Bank'
+                                                        : rawBankName))))));
                             final accountNumber = (activeAccount['account_number'] ?? '').toString().trim();
                             final formattedNumber = _formatAccountNumber(accountNumber);
 

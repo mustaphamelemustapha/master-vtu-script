@@ -25,36 +25,51 @@ class FundWalletSheet extends StatefulWidget {
 }
 
 class _FundWalletSheetState extends State<FundWalletSheet> {
-  // Navigation step: 0 = Add Balance (Main), 1 = Account Picker, 2 = BVN Input
-  int _currentStep = 0;
+  // Page controller for razor-sharp, smooth 60fps horizontal transitions
+  late final PageController _pageController;
 
   bool _loading = true;
   bool _creating = false;
   String? _error;
   List<Map<String, dynamic>> _accounts = [];
-  bool _showAccounts = true;
   bool _bannerDismissed = false;
-  bool _useNin = true; // Default to NIN for user safety & comfort
+  bool _useNin = true; // Default to NIN for safety & peace of mind
 
   // Selected account in Step 1
   String _selectedProviderKey = 'moniepoint'; // 'moniepoint' or 'palmpay'
 
-  // BVN Controller for Step 2
-  final TextEditingController _bvnController = TextEditingController();
+  // Controller for Step 2
+  final TextEditingController _idController = TextEditingController();
+  String? _inputError;
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: 0, keepPage: false);
     _loadAccounts();
-    _bvnController.addListener(() {
-      if (mounted) setState(() {});
+    _idController.addListener(() {
+      if (_inputError != null) {
+        setState(() => _inputError = null);
+      } else if (mounted) {
+        setState(() {});
+      }
     });
   }
 
   @override
   void dispose() {
-    _bvnController.dispose();
+    _pageController.dispose();
+    _idController.dispose();
     super.dispose();
+  }
+
+  void _goToPage(int page) {
+    if (!mounted) return;
+    _pageController.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _loadAccounts({bool silent = false}) async {
@@ -71,18 +86,23 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     try {
       final res = await WalletService(token: token).getBankAccounts(forceRefresh: true);
       final List raw = res['accounts'] ?? [];
-      
+
       if (raw.isNotEmpty) {
         final accounts = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        
+
+        // Priority sort: 9PSB -> Safehaven -> Moniepoint -> PalmPay -> Paga
         accounts.sort((a, b) {
           final aName = (a['bank_name'] ?? '').toString().toLowerCase();
           final bName = (b['bank_name'] ?? '').toString().toLowerCase();
-          if (aName.contains('moniepoint') && !bName.contains('moniepoint')) return -1;
-          if (!aName.contains('moniepoint') && bName.contains('moniepoint')) return 1;
-          if (aName.contains('palmpay') && !bName.contains('palmpay')) return -1;
-          if (!aName.contains('palmpay') && bName.contains('palmpay')) return 1;
-          return 0;
+          int score(String n) {
+            if (n.contains('9psb') || n.contains('9 payment')) return 1;
+            if (n.contains('safehaven') || n.contains('safe haven')) return 2;
+            if (n.contains('moniepoint')) return 3;
+            if (n.contains('palmpay')) return 4;
+            if (n.contains('paga') || n.contains('aspfiy')) return 5;
+            return 6;
+          }
+          return score(aName).compareTo(score(bName));
         });
 
         if (mounted) {
@@ -120,8 +140,33 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     });
   }
 
+  String _formatBankDisplayName(String rawBank) {
+    final b = rawBank.trim();
+    final lower = b.toLowerCase();
+    if (lower.contains('9psb') || lower.contains('9 payment')) {
+      return '9 Payment Service Bank (9PSB)';
+    }
+    if (lower.contains('safehaven') || lower.contains('safe haven')) {
+      return 'Safehaven MFB';
+    }
+    if (lower.contains('moniepoint')) {
+      return 'Moniepoint MFB';
+    }
+    if (lower.contains('palmpay')) {
+      return 'PalmPay';
+    }
+    if (lower.contains('paga') || lower.contains('aspfiy')) {
+      return 'Paga';
+    }
+    if (lower.contains('titan') || lower.contains('paystack')) {
+      return 'Paystack-Titan';
+    }
+    return b;
+  }
+
   void _copyToClipboard(String text) {
-    Clipboard.setData(ClipboardData(text: text));
+    final clean = _formatAccountNumber(text);
+    Clipboard.setData(ClipboardData(text: clean));
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -133,26 +178,28 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
   }
 
   void _shareDetails(String bank, String accNum, String accName) {
+    final clean = _formatAccountNumber(accNum);
     final text = 'Please fund my ${AppConfig.appName} wallet with these details:\n\n'
         'Bank: $bank\n'
-        'Account Number: $accNum\n'
+        'Account Number: $clean\n'
         'Account Name: $accName';
     Share.share(text);
   }
 
+  // Account number with NO SPACES
   String _formatAccountNumber(String value) {
-    final digits = value.replaceAll(RegExp(r'\s+'), '');
-    if (digits.isEmpty) return '';
-    if (digits.length == 10) {
-      return '${digits.substring(0, 4)} ${digits.substring(4, 8)} ${digits.substring(8)}';
-    }
-    return digits;
+    return value.replaceAll(RegExp(r'\s+'), '').trim();
   }
 
-  Future<void> _handleCreateWithBvn() async {
-    final idVal = _bvnController.text.trim();
+  Future<void> _handleCreateWithId() async {
+    final idVal = _idController.text.trim();
     final idTypeLabel = _useNin ? 'NIN' : 'BVN';
+    final targetBankName = _selectedProviderKey == 'moniepoint' ? 'Moniepoint' : 'PalmPay';
+
     if (idVal.length != 11) {
+      setState(() {
+        _inputError = 'Please enter a valid 11-digit $idTypeLabel.';
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Please enter a valid 11-digit $idTypeLabel'),
@@ -162,19 +209,120 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
       return;
     }
 
+    if (_hasBank(_selectedProviderKey)) {
+      setState(() {
+        _inputError = 'You already have an active $targetBankName account.';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('You already have an active $targetBankName account.'),
+          backgroundColor: const Color(0xFF10B981),
+        ),
+      );
+      _goToPage(0);
+      return;
+    }
+
     final token = (context.read<SessionController>().token ?? '').trim();
     if (token.isEmpty) return;
 
-    setState(() => _creating = true);
+    setState(() {
+      _creating = true;
+      _inputError = null;
+    });
 
     try {
       final res = await WalletService(token: token).createBankAccounts(
         nin: _useNin ? idVal : null,
         bvn: !_useNin ? idVal : null,
       );
-      final rawAccounts = res['accounts'] as List? ?? [];
+
+      final List rawAccs = res['accounts'] ?? [];
+      final hasCreatedTarget = rawAccs.any((a) {
+        final name = (a['bank_name'] ?? '').toString().toLowerCase();
+        return name.contains(_selectedProviderKey);
+      });
+
+      if (!hasCreatedTarget && res['message'] != null) {
+        final msg = res['message'].toString();
+        final lower = msg.toLowerCase();
+        if (lower.contains('already') ||
+            lower.contains('exist') ||
+            lower.contains('duplicate') ||
+            lower.contains('linked') ||
+            lower.contains('registered')) {
+          if (mounted) {
+            setState(() {
+              _creating = false;
+              _inputError = 'This $idTypeLabel is already registered or linked to an account on our platform.';
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('This $idTypeLabel is already registered or linked to an existing account.'),
+                backgroundColor: Colors.redAccent,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+          }
+          return;
+        }
+      }
 
       if (mounted) {
+        HapticFeedback.mediumImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$targetBankName virtual account created successfully!'),
+            backgroundColor: const Color(0xFF10B981),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+        _idController.clear();
+        _inputError = null;
+        await _loadAccounts(silent: true);
+        setState(() => _creating = false);
+        _goToPage(0); // Return smoothly to main accounts screen
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _creating = false);
+        final raw = e.toString().replaceAll("Exception:", "").trim();
+        final lower = raw.toLowerCase();
+        String friendly;
+        if (lower.contains('already') ||
+            lower.contains('exist') ||
+            lower.contains('duplicate') ||
+            lower.contains('linked') ||
+            lower.contains('registered')) {
+          friendly = 'This $idTypeLabel is already registered or linked to an existing account. Please enter a different $idTypeLabel.';
+        } else {
+          friendly = raw.isNotEmpty ? raw : 'Failed to create $targetBankName account. Please verify your $idTypeLabel.';
+        }
+        setState(() {
+          _inputError = friendly;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendly),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleCreateWithoutId(String bankKey) async {
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+
+    setState(() => _loading = true);
+    _goToPage(0);
+
+    try {
+      await WalletService(token: token).createBankAccounts();
+      if (mounted) {
+        await _loadAccounts(silent: true);
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -183,21 +331,14 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             duration: Duration(seconds: 3),
           ),
         );
-        _bvnController.clear();
-        await _loadAccounts(silent: true);
-        setState(() {
-          _creating = false;
-          _currentStep = 0; // Return to main accounts screen
-        });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _creating = false);
+        setState(() => _loading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: ${e.toString().replaceAll("Exception:", "").trim()}'),
             backgroundColor: Colors.redAccent,
-            duration: const Duration(seconds: 4),
           ),
         );
       }
@@ -210,31 +351,26 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final sheetSurfaceColor = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final sheetHeight = MediaQuery.of(context).size.height * 0.80;
 
     return AnimatedPadding(
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 150),
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         child: Container(
+          height: sheetHeight,
           color: bgColor,
           child: SafeArea(
             top: false,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.05, 0),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              child: _buildCurrentStep(isDark, sheetSurfaceColor, textColor),
+            child: PageView(
+              controller: _pageController,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                _buildMainAddBalanceStep(isDark, sheetSurfaceColor, textColor),
+                _buildAccountPickerStep(isDark, sheetSurfaceColor, textColor),
+                _buildIdInputStep(isDark, sheetSurfaceColor, textColor),
+              ],
             ),
           ),
         ),
@@ -242,25 +378,11 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     );
   }
 
-  Widget _buildCurrentStep(bool isDark, Color cardColor, Color textColor) {
-    switch (_currentStep) {
-      case 1:
-        return _buildAccountPickerStep(isDark, cardColor, textColor);
-      case 2:
-        return _buildBvnInputStep(isDark, cardColor, textColor);
-      case 0:
-      default:
-        return _buildMainAddBalanceStep(isDark, cardColor, textColor);
-    }
-  }
-
   // ==========================================
   // STEP 0: MAIN ADD BALANCE SHEET (Screenshot 1)
   // ==========================================
   Widget _buildMainAddBalanceStep(bool isDark, Color cardColor, Color textColor) {
     return Column(
-      key: const ValueKey('step_0_main'),
-      mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 12),
         // Handle bar
@@ -283,17 +405,17 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: textColor.withOpacity(0.06),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(
+                  child: const Text(
                     'Close',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF2563EB),
+                      color: Color(0xFF2563EB),
                     ),
                   ),
                 ),
@@ -310,124 +432,26 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               GestureDetector(
                 onTap: () {
                   HapticFeedback.lightImpact();
-                  setState(() => _currentStep = 1);
+                  _goToPage(1);
                 },
                 child: Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: textColor.withOpacity(0.06),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.add, color: const Color(0xFF2563EB), size: 22),
+                  child: const Icon(Icons.add, color: Color(0xFF2563EB), size: 22),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
 
-        // Segmented Control: Accounts | Cards
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0).withOpacity(0.6),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _showAccounts = true),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: _showAccounts ? const Color(0xFF2563EB) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: _showAccounts ? [
-                          BoxShadow(
-                            color: const Color(0xFF2563EB).withOpacity(0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ] : [],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.account_balance,
-                            size: 16,
-                            color: _showAccounts ? Colors.white : textColor.withOpacity(0.6),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Accounts',
-                            style: TextStyle(
-                              color: _showAccounts ? Colors.white : textColor.withOpacity(0.6),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _showAccounts = false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: !_showAccounts ? (isDark ? const Color(0xFF334155) : Colors.white) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: !_showAccounts ? [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ] : [],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.credit_card,
-                            size: 16,
-                            color: !_showAccounts ? textColor : textColor.withOpacity(0.6),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Cards',
-                            style: TextStyle(
-                              color: !_showAccounts ? textColor : textColor.withOpacity(0.6),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Accounts or Cards body
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.62,
-          ),
-          child: _showAccounts
-              ? _buildAccountsList(isDark, cardColor, textColor)
-              : _buildCardsList(textColor),
+        // Accounts list directly (Cards section completely removed)
+        Expanded(
+          child: _buildAccountsList(isDark, cardColor, textColor),
         ),
       ],
     );
@@ -435,11 +459,8 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
 
   Widget _buildAccountsList(bool isDark, Color cardColor, Color textColor) {
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 60),
-        child: Center(
-          child: CircularProgressIndicator(strokeWidth: 2.5),
-        ),
+      return const Center(
+        child: CircularProgressIndicator(strokeWidth: 2.5),
       );
     }
 
@@ -447,7 +468,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(Icons.error_outline, color: Colors.redAccent, size: 40),
             const SizedBox(height: 12),
@@ -467,8 +488,8 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     }
 
     return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       children: [
         // Announcement Banner
         if (!_bannerDismissed) ...[
@@ -525,7 +546,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
         // Accounts List
         if (_accounts.isEmpty) ...[
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(20),
@@ -557,40 +578,9 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     );
   }
 
-  Widget _buildCardsList(Color textColor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.credit_card_outlined, size: 48, color: textColor.withOpacity(0.3)),
-          const SizedBox(height: 16),
-          Text(
-            'Instant Debit Card Funding',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Fund your account instantly using any Nigerian Debit or Credit Card via Paystack.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: textColor.withOpacity(0.6)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildBankCard(Map<String, dynamic> account, bool isDark, Color cardColor, Color textColor) {
     final rawBank = (account['bank_name'] ?? 'Bank').toString().trim();
-    final bankName = rawBank.toLowerCase().contains('titan') || rawBank.toLowerCase().contains('paystack')
-        ? 'Paystack-Titan'
-        : rawBank.toLowerCase().contains('moniepoint')
-            ? 'Moniepoint MFB'
-            : rawBank.toLowerCase().contains('palmpay')
-                ? 'PalmPay'
-                : rawBank.toLowerCase().contains('safehaven')
-                    ? 'Safehaven MFB'
-                    : rawBank;
+    final bankName = _formatBankDisplayName(rawBank);
     final accountNumber = (account['account_number'] ?? '').toString();
     final accountName = (account['account_name'] ?? '').toString();
 
@@ -616,20 +606,20 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
           Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: textColor.withOpacity(0.06),
+                  color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.account_balance, color: textColor.withOpacity(0.8), size: 18),
+                child: const Icon(Icons.account_balance, color: Color(0xFF2563EB), size: 19),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   bankName,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: textColor,
                     letterSpacing: -0.2,
@@ -638,7 +628,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
           // Subtitle
           Text(
@@ -647,29 +637,29 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
           ),
           const SizedBox(height: 8),
 
-          // Big Account Number
+          // Big Account Number - NO SPACES
           Text(
             _formatAccountNumber(accountNumber),
             style: TextStyle(
-              fontSize: 27,
+              fontSize: 28,
               fontWeight: FontWeight.w900,
-              letterSpacing: 2.0,
+              letterSpacing: 0.5,
               color: textColor,
             ),
           ),
           const SizedBox(height: 20),
 
-          // Action Buttons: Copy Number (Blue) | Share Details (Green)
+          // Action Buttons: Copy Number (Soft Blue) | Share Details (Vibrant Green)
           Row(
             children: [
               Expanded(
                 child: GestureDetector(
                   onTap: () => _copyToClipboard(accountNumber),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    height: 44,
                     decoration: BoxDecoration(
                       color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -694,10 +684,10 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                 child: GestureDetector(
                   onTap: () => _shareDetails(bankName, accountNumber, accountName),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    height: 44,
                     decoration: BoxDecoration(
                       color: const Color(0xFF10B981),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -728,16 +718,15 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
   // STEP 1: ACCOUNT NUMBER PICKER (Screenshot 2)
   // ==========================================
   Widget _buildAccountPickerStep(bool isDark, Color cardColor, Color textColor) {
-    final has9psb = _hasBank('9psb');
+    final has9psb = _hasBank('9psb') || _hasBank('9 payment');
     final hasSafehaven = _hasBank('safehaven');
     final hasPaga = _hasBank('paga') || _hasBank('aspfiy');
+    final hasNoBvnGroup = has9psb || hasSafehaven || hasPaga;
+
     final hasMoniepoint = _hasBank('moniepoint');
     final hasPalmpay = _hasBank('palmpay');
 
     return Column(
-      key: const ValueKey('step_1_picker'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
         Center(
@@ -759,9 +748,9 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               GestureDetector(
-                onTap: () => setState(() => _currentStep = 0),
+                onTap: () => _goToPage(0),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: textColor.withOpacity(0.06),
                     borderRadius: BorderRadius.circular(20),
@@ -784,42 +773,43 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                   color: textColor,
                 ),
               ),
-              const SizedBox(width: 60), // balance header
+              const SizedBox(width: 65), // balance header
             ],
-          ),
-        ),
-        const SizedBox(height: 24),
-
-        // Hero title
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: RichText(
-            text: TextSpan(
-              style: TextStyle(
-                fontSize: 24,
-                color: textColor,
-                fontWeight: FontWeight.w400,
-                letterSpacing: -0.5,
-              ),
-              children: const [
-                TextSpan(
-                  text: 'Account. ',
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-                TextSpan(text: 'Which one works for you?'),
-              ],
-            ),
           ),
         ),
         const SizedBox(height: 20),
 
-        // Scrollable Options Container
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.52,
+        // Hero title
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: 23,
+                  color: textColor,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: -0.5,
+                ),
+                children: const [
+                  TextSpan(
+                    text: 'Account. ',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                  TextSpan(text: 'Which one works for you?'),
+                ],
+              ),
+            ),
           ),
+        ),
+        const SizedBox(height: 16),
+
+        // Options Cards List
+        Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
             children: [
               // SECTION 1: No BVN needed
               _buildPickerSectionCard(
@@ -828,60 +818,66 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                 textColor: textColor,
                 title: 'No BVN needed',
                 subtitle: 'Ready in seconds',
-                badgeText: 'Free',
-                hasActiveBadge: has9psb || hasSafehaven || hasPaga,
+                isOwned: hasNoBvnGroup,
                 children: [
                   _buildPickerOptionRow(
-                    isDark: isDark,
                     textColor: textColor,
-                    bankName: '9PSB Bank',
+                    bankName: '9 Payment Service Bank (9PSB)',
                     subName: '9PSB Bank',
                     isOwned: has9psb,
                     isSelected: false,
                     onTap: () {
-                      if (has9psb) setState(() => _currentStep = 0);
+                      if (has9psb) {
+                        _goToPage(0);
+                      } else {
+                        _handleCreateWithoutId('9psb');
+                      }
                     },
                   ),
                   _buildDivider(textColor),
                   _buildPickerOptionRow(
-                    isDark: isDark,
                     textColor: textColor,
                     bankName: 'Safehaven MFB',
                     subName: 'Safehaven MFB',
                     isOwned: hasSafehaven,
                     isSelected: false,
                     onTap: () {
-                      if (hasSafehaven) setState(() => _currentStep = 0);
+                      if (hasSafehaven) {
+                        _goToPage(0);
+                      } else {
+                        _handleCreateWithoutId('safehaven');
+                      }
                     },
                   ),
                   _buildDivider(textColor),
                   _buildPickerOptionRow(
-                    isDark: isDark,
                     textColor: textColor,
                     bankName: 'Paga',
                     subName: 'Paga (Instant)',
                     isOwned: hasPaga,
                     isSelected: false,
                     onTap: () {
-                      if (hasPaga) setState(() => _currentStep = 0);
+                      if (hasPaga) {
+                        _goToPage(0);
+                      } else {
+                        _handleCreateWithoutId('paga');
+                      }
                     },
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-              // SECTION 2: NIN / BVN required
+              // SECTION 2: NIN required
               _buildPickerSectionCard(
                 isDark: isDark,
                 cardColor: cardColor,
                 textColor: textColor,
                 title: 'NIN required',
                 subtitle: 'Verified safely with your 11-digit NIN',
-                badgeText: 'Free',
-                hasActiveBadge: hasMoniepoint && hasPalmpay,
+                isOwned: hasMoniepoint && hasPalmpay,
                 children: [
                   _buildPickerOptionRow(
-                    isDark: isDark,
                     textColor: textColor,
                     bankName: 'Moniepoint',
                     subName: 'Opens with your NIN or BVN',
@@ -889,15 +885,15 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                     isSelected: !hasMoniepoint && _selectedProviderKey == 'moniepoint',
                     onTap: () {
                       if (hasMoniepoint) {
-                        setState(() => _currentStep = 0);
+                        _goToPage(0);
                       } else {
                         setState(() => _selectedProviderKey = 'moniepoint');
+                        _goToPage(2);
                       }
                     },
                   ),
                   _buildDivider(textColor),
                   _buildPickerOptionRow(
-                    isDark: isDark,
                     textColor: textColor,
                     bankName: 'PalmPay',
                     subName: 'Opens with your NIN or BVN',
@@ -905,15 +901,16 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                     isSelected: !hasPalmpay && _selectedProviderKey == 'palmpay',
                     onTap: () {
                       if (hasPalmpay) {
-                        setState(() => _currentStep = 0);
+                        _goToPage(0);
                       } else {
                         setState(() => _selectedProviderKey = 'palmpay');
+                        _goToPage(2);
                       }
                     },
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -929,14 +926,12 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                 child: ElevatedButton(
                   onPressed: () {
                     HapticFeedback.lightImpact();
-                    // If selected bank is not owned, transition to BVN input step
                     if (_selectedProviderKey == 'moniepoint' && !hasMoniepoint) {
-                      setState(() => _currentStep = 2);
+                      _goToPage(2);
                     } else if (_selectedProviderKey == 'palmpay' && !hasPalmpay) {
-                      setState(() => _currentStep = 2);
+                      _goToPage(2);
                     } else {
-                      // Already has accounts, go back to main screen
-                      setState(() => _currentStep = 0);
+                      _goToPage(0);
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -946,9 +941,12 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                       borderRadius: BorderRadius.circular(26),
                     ),
                   ),
-                  child: const Text(
-                    'Show my number',
-                    style: TextStyle(
+                  child: Text(
+                    (!hasMoniepoint && _selectedProviderKey == 'moniepoint') ||
+                            (!hasPalmpay && _selectedProviderKey == 'palmpay')
+                        ? 'Continue with NIN'
+                        : 'Show my number',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -966,7 +964,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
           ),
         ),
@@ -980,56 +978,76 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     required Color textColor,
     required String title,
     required String subtitle,
-    required String badgeText,
-    required bool hasActiveBadge,
+    required bool isOwned,
     required List<Widget> children,
   }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: hasActiveBadge ? const Color(0xFF2563EB) : textColor.withOpacity(0.08),
-              width: hasActiveBadge ? 1.5 : 1.0,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Section Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isOwned ? const Color(0xFF2563EB) : textColor.withOpacity(0.08),
+          width: isOwned ? 1.5 : 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Section Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: textColor.withOpacity(0.55),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
+                    if (isOwned) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'You have this',
                           style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: textColor,
+                            color: Color(0xFF16A34A),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: textColor.withOpacity(0.55),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      badgeText,
-                      style: const TextStyle(
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    const Text(
+                      'Free',
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF10B981),
@@ -1037,40 +1055,18 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                     ),
                   ],
                 ),
-              ),
-              _buildDivider(textColor),
-              // Bank Rows
-              ...children,
-            ],
-          ),
-        ),
-        if (hasActiveBadge)
-          Positioned(
-            top: -10,
-            right: 18,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD1FAE5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF10B981).withOpacity(0.3)),
-              ),
-              child: const Text(
-                'You have this',
-                style: TextStyle(
-                  color: Color(0xFF059669),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              ],
             ),
           ),
-      ],
+          _buildDivider(textColor),
+          // Bank Rows
+          ...children,
+        ],
+      ),
     );
   }
 
   Widget _buildPickerOptionRow({
-    required bool isDark,
     required Color textColor,
     required String bankName,
     required String subName,
@@ -1082,7 +1078,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Container(
@@ -1092,7 +1088,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                 color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.account_balance, color: Color(0xFF2563EB), size: 20),
+              child: const Icon(Icons.account_balance, color: Color(0xFF2563EB), size: 19),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1135,8 +1131,8 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isSelected ? const Color(0xFF2563EB) : textColor.withOpacity(0.3),
-                    width: isSelected ? 6 : 1.5,
+                    color: isSelected ? const Color(0xFF2563EB) : textColor.withOpacity(0.25),
+                    width: isSelected ? 5.5 : 1.5,
                   ),
                 ),
               ),
@@ -1155,15 +1151,13 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
   }
 
   // ==========================================
-  // STEP 2: YOUR BVN INPUT (Screenshot 3)
+  // STEP 2: YOUR NIN/BVN INPUT (Screenshot 3)
   // ==========================================
-  Widget _buildBvnInputStep(bool isDark, Color cardColor, Color textColor) {
-    final bvnLength = _bvnController.text.trim().length;
-    final isReady = bvnLength == 11;
+  Widget _buildIdInputStep(bool isDark, Color cardColor, Color textColor) {
+    final idLength = _idController.text.trim().length;
+    final isReady = idLength == 11;
 
     return Column(
-      key: const ValueKey('step_2_bvn'),
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
@@ -1186,9 +1180,9 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               GestureDetector(
-                onTap: () => setState(() => _currentStep = 1),
+                onTap: () => _goToPage(1),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: textColor.withOpacity(0.06),
                     borderRadius: BorderRadius.circular(20),
@@ -1211,10 +1205,12 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                   color: textColor,
                 ),
               ),
-              const SizedBox(width: 50), // balance
+              const SizedBox(width: 55), // balance
             ],
           ),
         ),
+        const SizedBox(height: 20),
+
         // Mode Toggle: NIN (Recommended) | BVN
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1233,7 +1229,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                         HapticFeedback.selectionClick();
                         setState(() {
                           _useNin = true;
-                          _bvnController.clear();
+                          _idController.clear();
                         });
                       }
                     },
@@ -1272,7 +1268,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                         HapticFeedback.selectionClick();
                         setState(() {
                           _useNin = false;
-                          _bvnController.clear();
+                          _idController.clear();
                         });
                       }
                     },
@@ -1351,14 +1347,16 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isReady
-                    ? const Color(0xFF2563EB)
-                    : textColor.withOpacity(0.12),
-                width: isReady ? 1.5 : 1.0,
+                color: _inputError != null
+                    ? const Color(0xFFDC2626)
+                    : (isReady
+                        ? const Color(0xFF2563EB)
+                        : textColor.withOpacity(0.12)),
+                width: (_inputError != null || isReady) ? 1.5 : 1.0,
               ),
             ),
             child: TextField(
-              controller: _bvnController,
+              controller: _idController,
               keyboardType: TextInputType.number,
               maxLength: 11,
               style: TextStyle(
@@ -1372,6 +1370,14 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               ],
               decoration: InputDecoration(
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 counterText: '',
                 hintText: _useNin ? '11-digit  NIN' : '11-digit  BVN',
                 hintStyle: TextStyle(
@@ -1384,7 +1390,39 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             ),
           ),
         ),
-        const SizedBox(height: 40),
+
+        // Inline Error Message (if any)
+        if (_inputError != null) ...[
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF450A0A) : const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFCA5A5)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _inputError!,
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const Spacer(),
 
         // Bottom Button: "Create it"
         Padding(
@@ -1393,7 +1431,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
-              onPressed: (isReady && !_creating) ? _handleCreateWithBvn : null,
+              onPressed: (isReady && !_creating) ? _handleCreateWithId : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: isReady ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
                 disabledBackgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
@@ -1422,7 +1460,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
       ],
     );
   }
