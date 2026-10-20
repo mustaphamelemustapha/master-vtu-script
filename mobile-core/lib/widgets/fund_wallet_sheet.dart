@@ -34,6 +34,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
   List<Map<String, dynamic>> _accounts = [];
   bool _showAccounts = true;
   bool _bannerDismissed = false;
+  bool _useNin = true; // Default to NIN for user safety & comfort
 
   // Selected account in Step 1
   String _selectedProviderKey = 'moniepoint'; // 'moniepoint' or 'palmpay'
@@ -149,11 +150,12 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
   }
 
   Future<void> _handleCreateWithBvn() async {
-    final bvn = _bvnController.text.trim();
-    if (bvn.length != 11) {
+    final idVal = _bvnController.text.trim();
+    final idTypeLabel = _useNin ? 'NIN' : 'BVN';
+    if (idVal.length != 11) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a valid 11-digit BVN'),
+        SnackBar(
+          content: Text('Please enter a valid 11-digit $idTypeLabel'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -166,7 +168,10 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
     setState(() => _creating = true);
 
     try {
-      final res = await WalletService(token: token).createBankAccounts(bvn: bvn);
+      final res = await WalletService(token: token).createBankAccounts(
+        nin: _useNin ? idVal : null,
+        bvn: !_useNin ? idVal : null,
+      );
       final rawAccounts = res['accounts'] as List? ?? [];
 
       if (mounted) {
@@ -865,13 +870,13 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               ),
               const SizedBox(height: 18),
 
-              // SECTION 2: BVN required
+              // SECTION 2: NIN / BVN required
               _buildPickerSectionCard(
                 isDark: isDark,
                 cardColor: cardColor,
                 textColor: textColor,
-                title: 'BVN required',
-                subtitle: 'Verified with your BVN',
+                title: 'NIN required',
+                subtitle: 'Verified safely with your 11-digit NIN',
                 badgeText: 'Free',
                 hasActiveBadge: hasMoniepoint && hasPalmpay,
                 children: [
@@ -879,7 +884,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                     isDark: isDark,
                     textColor: textColor,
                     bankName: 'Moniepoint',
-                    subName: 'Opens with your BVN',
+                    subName: 'Opens with your NIN or BVN',
                     isOwned: hasMoniepoint,
                     isSelected: !hasMoniepoint && _selectedProviderKey == 'moniepoint',
                     onTap: () {
@@ -895,7 +900,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                     isDark: isDark,
                     textColor: textColor,
                     bankName: 'PalmPay',
-                    subName: 'Opens with your BVN',
+                    subName: 'Opens with your NIN or BVN',
                     isOwned: hasPalmpay,
                     isSelected: !hasPalmpay && _selectedProviderKey == 'palmpay',
                     onTap: () {
@@ -1210,13 +1215,106 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             ],
           ),
         ),
-        const SizedBox(height: 28),
+        // Mode Toggle: NIN (Recommended) | BVN
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0).withOpacity(0.6),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      if (!_useNin) {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _useNin = true;
+                          _bvnController.clear();
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        color: _useNin ? const Color(0xFF2563EB) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: _useNin
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFF2563EB).withOpacity(0.3),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : [],
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'NIN (Recommended)',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      if (_useNin) {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _useNin = false;
+                          _bvnController.clear();
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        color: !_useNin ? (isDark ? const Color(0xFF334155) : Colors.white) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: !_useNin
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : [],
+                      ),
+                      child: Center(
+                        child: Text(
+                          'BVN',
+                          style: TextStyle(
+                            color: !_useNin ? textColor : textColor.withOpacity(0.55),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
 
-        // Title: "Your BVN"
+        // Title: "Your NIN" or "Your BVN"
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            'Your BVN',
+            _useNin ? 'Your NIN' : 'Your BVN',
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w900,
@@ -1225,13 +1323,15 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // Subtitle explanation
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            'Your bank needs this to open the account in your name. We send it once and never store it.',
+            _useNin
+                ? 'Your bank needs your National Identity Number to open the account in your name. NIN is 100% safe, verified once, and never stored.'
+                : 'Your bank needs this to open the account in your name. We send it once and never store it.',
             style: TextStyle(
               fontSize: 14,
               height: 1.45,
@@ -1240,9 +1340,9 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
             ),
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
 
-        // 11-digit BVN Input Field
+        // 11-digit Input Field
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
@@ -1273,7 +1373,7 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
               decoration: InputDecoration(
                 border: InputBorder.none,
                 counterText: '',
-                hintText: '11-digit  BVN',
+                hintText: _useNin ? '11-digit  NIN' : '11-digit  BVN',
                 hintStyle: TextStyle(
                   fontSize: 18,
                   letterSpacing: 1.5,
