@@ -40,7 +40,10 @@ from app.models.virtual_account import VirtualAccount, VirtualAccountProvider, V
 from app.models.integration import PaymentGateway
 
 def is_gateway_active(db: Session, identifier: str, fallback_setting: bool) -> bool:
-    gw = db.query(PaymentGateway).filter(PaymentGateway.identifier == identifier).first()
+    aliases = [identifier]
+    if identifier in ("asfiy", "aspfiy", "aspify"):
+        aliases = ["aspfiy", "asfiy", "aspify"]
+    gw = db.query(PaymentGateway).filter(PaymentGateway.identifier.in_(aliases)).first()
     if gw:
         return gw.is_active
     return fallback_setting
@@ -347,7 +350,7 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                     "account_name": db_acc.account_name,
                 })
 
-        # 3. Fetch/Create Billstack Reserved Account
+        # 3. Fetch/Create Billstack Reserved Accounts (9PSB & SAFEHAVEN)
         if is_gateway_active(db, "billstack", settings.billstack_enabled):
             db_billstack = db.query(VirtualAccount).filter(
                 VirtualAccount.user_id == user.id,
@@ -355,17 +358,32 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                 VirtualAccount.status == VirtualAccountStatus.ACTIVE
             ).all()
 
-            if not db_billstack:
+            existing_bank_codes = set()
+            for acc in db_billstack:
+                if acc.account_number:
+                    b_id = (acc.bank_code or "").upper()
+                    b_nm = (acc.bank_name or "").upper()
+                    if "9PSB" in b_id or "9PSB" in b_nm:
+                        existing_bank_codes.add("9PSB")
+                    if "SAFEHAVEN" in b_id or "SAFEHAVEN" in b_nm or "SAFE HAVEN" in b_nm:
+                        existing_bank_codes.add("SAFEHAVEN")
+
+            first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+            last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+            target_banks = ["9PSB", "SAFEHAVEN"]
+
+            for target_bank in target_banks:
+                if target_bank in existing_bank_codes:
+                    continue
                 try:
-                    first = (user.full_name or "").strip().split(" ")[0] or "Mele"
-                    last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+                    bank_slug = target_bank.lower()
                     resp = generate_billstack_virtual_account(
                         email=user.email,
-                        reference=f"{account_reference}_billstack_{settings.billstack_preferred_bank.lower()}_{secrets.token_hex(4)}",
+                        reference=f"{account_reference}_billstack_{bank_slug}_{secrets.token_hex(4)}",
                         phone=user.phone_number or "",
                         first_name=first,
                         last_name=last,
-                        bank=settings.billstack_preferred_bank,
+                        bank=target_bank,
                     )
                     if resp.get("status") is True:
                         data = resp.get("data", {})
@@ -378,54 +396,24 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                                 account_number=acc["account_number"],
                                 account_name=acc["account_name"],
                                 bank_name=acc["bank_name"],
-                                bank_code=acc.get("bank_id", "000"),
-                                customer_reference=f"{account_reference}_billstack_{settings.billstack_preferred_bank.lower()}",
+                                bank_code=acc.get("bank_id", target_bank),
+                                customer_reference=f"{account_reference}_billstack_{bank_slug}",
                                 reservation_reference=reservation_ref,
                                 status=VirtualAccountStatus.ACTIVE,
                             )
                             db.add(db_acc)
+                            db_billstack.append(db_acc)
                         db.commit()
-                        for acc in accounts:
-                            all_accounts.append({
-                                "bank_name": acc["bank_name"],
-                                "account_number": acc["account_number"],
-                                "account_name": acc["account_name"],
-                            })
                     else:
-                        messages.append("Billstack account generation is pending.")
-                        # Cache failure to prevent retry loop
-                        db.add(VirtualAccount(
-                            user_id=user.id,
-                            provider=VirtualAccountProvider.BILLSTACK,
-                            account_number="",
-                            account_name="Failed",
-                            bank_name="Billstack",
-                            bank_code="000",
-                            customer_reference=f"failed_{secrets.token_hex(4)}",
-                            reservation_reference=f"failed_{secrets.token_hex(4)}",
-                            status=VirtualAccountStatus.INACTIVE,
-                        ))
-                        db.commit()
+                        logger.warning("Billstack %s account generation failed for user %s: %s", target_bank, user.id, resp)
                 except Exception as exc:
                     db.rollback()
-                    logger.warning("Auto-generate Billstack account failed: %s", exc)
-                    messages.append(f"Billstack: {exc}")
-                    # Cache failure to prevent retry loop
-                    db.add(VirtualAccount(
-                        user_id=user.id,
-                        provider=VirtualAccountProvider.BILLSTACK,
-                        account_number="",
-                        account_name="Failed",
-                        bank_name="Billstack",
-                        bank_code="000",
-                        customer_reference=f"failed_{secrets.token_hex(4)}",
-                        reservation_reference=f"failed_{secrets.token_hex(4)}",
-                        status=VirtualAccountStatus.INACTIVE,
-                    ))
-                    db.commit()
-            else:
-                for db_acc in db_billstack:
-                    if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
+                    logger.warning("Auto-generate Billstack %s account failed for user %s: %s", target_bank, user.id, exc)
+                    messages.append(f"Billstack {target_bank}: {exc}")
+
+            for db_acc in db_billstack:
+                if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
+                    if not any(a["account_number"] == db_acc.account_number for a in all_accounts):
                         all_accounts.append({
                             "bank_name": db_acc.bank_name,
                             "account_number": db_acc.account_number,
@@ -726,60 +714,84 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
             requires_kyc = True
             messages.append(f"Monnify: {exc}")
 
-    # 3. Recreate / Update Billstack Reserved Account
+    # 3. Recreate / Update Billstack Reserved Accounts (9PSB & SAFEHAVEN)
     if is_gateway_active(db, "billstack", settings.billstack_enabled):
-        # Keep existing Billstack accounts (e.g. 9PSB)
-        # and just generate a Palmpay account alongside them.
+        db_billstack = db.query(VirtualAccount).filter(
+            VirtualAccount.user_id == user.id,
+            VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,
+            VirtualAccount.status == VirtualAccountStatus.ACTIVE
+        ).all()
 
-        try:
-            first = (user.full_name or "").strip().split(" ")[0] or "Mele"
-            last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
-            resp = generate_billstack_virtual_account(
-                email=user.email,
-                reference=f"{account_reference}_billstack_palmpay_{secrets.token_hex(4)}",
-                phone=user.phone_number or "",
-                first_name=first,
-                last_name=last,
-                bank="PALMPAY",
-            )
-            if resp.get("status") is True:
-                data = resp.get("data", {})
-                accounts = data.get("account") or []
-                reservation_ref = data.get("reference") or secrets.token_hex(8)
-                for acc in accounts:
-                    db_acc = VirtualAccount(
-                        user_id=user.id,
-                        provider=VirtualAccountProvider.BILLSTACK,
-                        account_number=acc["account_number"],
-                        account_name=acc["account_name"],
-                        bank_name=acc["bank_name"],
-                        bank_code=acc.get("bank_id", "000"),
-                        customer_reference=f"{account_reference}_billstack_palmpay_{secrets.token_hex(4)}",
-                        reservation_reference=reservation_ref,
-                        status=VirtualAccountStatus.ACTIVE,
+        existing_bank_codes = set()
+        for acc in db_billstack:
+            if acc.account_number:
+                b_id = (acc.bank_code or "").upper()
+                b_nm = (acc.bank_name or "").upper()
+                if "9PSB" in b_id or "9PSB" in b_nm:
+                    existing_bank_codes.add("9PSB")
+                if "SAFEHAVEN" in b_id or "SAFEHAVEN" in b_nm or "SAFE HAVEN" in b_nm:
+                    existing_bank_codes.add("SAFEHAVEN")
+
+        first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+        last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+        target_banks = ["9PSB", "SAFEHAVEN"]
+
+        for target_bank in target_banks:
+            if target_bank in existing_bank_codes:
+                continue
+            try:
+                bank_slug = target_bank.lower()
+                resp = generate_billstack_virtual_account(
+                    email=user.email,
+                    reference=f"{account_reference}_billstack_{bank_slug}_{secrets.token_hex(4)}",
+                    phone=user.phone_number or "",
+                    first_name=first,
+                    last_name=last,
+                    bank=target_bank,
+                )
+                if resp.get("status") is True:
+                    data = resp.get("data", {})
+                    accounts = data.get("account") or []
+                    reservation_ref = data.get("reference") or secrets.token_hex(8)
+                    for acc in accounts:
+                        db_acc = VirtualAccount(
+                            user_id=user.id,
+                            provider=VirtualAccountProvider.BILLSTACK,
+                            account_number=acc["account_number"],
+                            account_name=acc["account_name"],
+                            bank_name=acc["bank_name"],
+                            bank_code=acc.get("bank_id", target_bank),
+                            customer_reference=f"{account_reference}_billstack_{bank_slug}",
+                            reservation_reference=reservation_ref,
+                            status=VirtualAccountStatus.ACTIVE,
                         )
-                    db.add(db_acc)
-                db.commit()
-                for acc in accounts:
+                        db.add(db_acc)
+                        db_billstack.append(db_acc)
+                    db.commit()
+                else:
+                    logger.warning("Billstack %s account generation failed: %s", target_bank, resp)
+                    messages.append(f"Failed to reserve Billstack {target_bank} account.")
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Recreate Billstack %s account failed: %s", target_bank, exc)
+                messages.append(f"Billstack {target_bank}: {exc}")
+
+        for db_acc in db_billstack:
+            if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
+                if not any(a["account_number"] == db_acc.account_number for a in all_accounts):
                     all_accounts.append({
-                        "bank_name": acc["bank_name"],
-                        "account_number": acc["account_number"],
-                        "account_name": acc["account_name"],
+                        "bank_name": db_acc.bank_name,
+                        "account_number": db_acc.account_number,
+                        "account_name": db_acc.account_name,
                     })
-                
-                # Upgrade KYC if BVN is provided
-                if bvn:
-                    try:
-                        upgrade_billstack_kyc(email=user.email, bvn=bvn)
-                    except Exception as kyc_exc:
-                        logger.warning("Billstack KYC upgrade failed: %s", kyc_exc)
-                        messages.append(f"Billstack KYC: {kyc_exc}")
-            else:
-                messages.append("Failed to reserve Billstack account.")
-        except Exception as exc:
-            db.rollback()
-            logger.warning("Recreate Billstack account failed: %s", exc)
-            messages.append(f"Billstack: {exc}")
+
+        # Upgrade KYC if BVN is provided
+        if bvn:
+            try:
+                upgrade_billstack_kyc(email=user.email, bvn=bvn)
+            except Exception as kyc_exc:
+                logger.warning("Billstack KYC upgrade failed: %s", kyc_exc)
+                messages.append(f"Billstack KYC: {kyc_exc}")
 
     if not all_accounts and messages:
         raise HTTPException(status_code=502, detail=" | ".join(messages))
@@ -1032,7 +1044,7 @@ def paystack_verify(reference: str, user: User = Depends(get_current_user), db: 
 
 # --- Backward Compatibility for Webhooks ---
 # Webhooks were moved to webhooks.py, but providers may still have the old /wallet/... URLs configured.
-from app.api.v1.endpoints.webhooks import paystack_webhook, monnify_webhook, billstack_webhook, smeplug_webhook
+from app.api.v1.endpoints.webhooks import paystack_webhook, monnify_webhook, billstack_webhook, smeplug_webhook, aspfiy_webhook
 
 router.post("/paystack/webhook", include_in_schema=False)(paystack_webhook)
 router.post("/monnify/webhook", include_in_schema=False)(monnify_webhook)
@@ -1041,6 +1053,12 @@ router.post("/smeplug/webhook", include_in_schema=False)(smeplug_webhook)
 router.post("/smeplug", include_in_schema=False)(smeplug_webhook)
 router.post("/monnify", include_in_schema=False)(monnify_webhook)
 router.post("/billstack", include_in_schema=False)(billstack_webhook)
+router.post("/aspfiy", include_in_schema=False)(aspfiy_webhook)
+router.post("/aspfiy/", include_in_schema=False)(aspfiy_webhook)
+router.post("/aspify", include_in_schema=False)(aspfiy_webhook)
+router.post("/aspify/", include_in_schema=False)(aspfiy_webhook)
+router.post("/asfiy", include_in_schema=False)(aspfiy_webhook)
+router.post("/asfiy/", include_in_schema=False)(aspfiy_webhook)
 
 @router.post("/transfer/verify", response_model=TransferVerifyResponse)
 @limiter.limit("10/minute")
