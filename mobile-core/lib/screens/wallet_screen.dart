@@ -138,10 +138,10 @@ class _WalletScreenState extends State<WalletScreen> {
     });
   }
 
-  void _reloadWallet(String token, String dashboardKey) {
+  void _reloadWallet(String token, String dashboardKey, {bool forceRefresh = false}) {
     final service = WalletService(token: token);
-    _walletFuture = service.getWallet();
-    _accountsFuture = service.getBankAccounts();
+    _walletFuture = service.getWallet(forceRefresh: forceRefresh);
+    _accountsFuture = service.getBankAccounts(forceRefresh: forceRefresh);
     _transactionsFuture = _loadRecentTransactions(token);
     _walletFuture!.then((data) {
       if (!mounted || dashboardKey != _activeDashboardKey) return;
@@ -193,7 +193,7 @@ class _WalletScreenState extends State<WalletScreen> {
           context.read<SessionController>().user,
         ) ??
         token;
-    setState(() => _reloadWallet(token, dashboardKey));
+    setState(() => _reloadWallet(token, dashboardKey, forceRefresh: true));
     try {
       await Future.wait([
         _walletFuture!,
