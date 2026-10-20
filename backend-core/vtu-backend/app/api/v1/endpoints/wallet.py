@@ -731,16 +731,22 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                     existing_bank_codes.add("9PSB")
                 if "SAFEHAVEN" in b_id or "SAFEHAVEN" in b_nm or "SAFE HAVEN" in b_nm:
                     existing_bank_codes.add("SAFEHAVEN")
+                if "PALMPAY" in b_id or "PALMPAY" in b_nm:
+                    existing_bank_codes.add("PALMPAY")
 
         first = (user.full_name or "").strip().split(" ")[0] or "Mele"
         last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
         target_banks = ["9PSB", "SAFEHAVEN"]
+        if bvn or nin:
+            target_banks.append("PALMPAY")
 
         for target_bank in target_banks:
             if target_bank in existing_bank_codes:
                 continue
             try:
                 bank_slug = target_bank.lower()
+                id_type = ("bvn" if bvn else "nin") if target_bank == "PALMPAY" else None
+                id_number = (bvn or nin) if target_bank == "PALMPAY" else None
                 resp = generate_billstack_virtual_account(
                     email=user.email,
                     reference=f"{account_reference}_billstack_{bank_slug}_{secrets.token_hex(4)}",
@@ -748,6 +754,8 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                     first_name=first,
                     last_name=last,
                     bank=target_bank,
+                    id_type=id_type,
+                    id_number=id_number,
                 )
                 if resp.get("status") is True:
                     data = resp.get("data", {})

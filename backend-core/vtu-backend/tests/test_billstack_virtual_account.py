@@ -112,12 +112,12 @@ def test_existing_user_with_9psb_gets_safehaven_auto_generated():
         existing_9psb = VirtualAccount(
             user_id=user.id,
             provider=VirtualAccountProvider.BILLSTACK,
-            account_number="1112223334",
+            account_number=f"111222{secrets.token_hex(2)}",
             account_name="Existing 9PSB User",
             bank_name="9PSB Bank",
             bank_code="9PSB",
-            customer_reference=f"ref_existing_9psb_{user.id}",
-            reservation_reference="res_existing_9psb",
+            customer_reference=f"ref_existing_9psb_{user.id}_{secrets.token_hex(4)}",
+            reservation_reference=f"res_existing_9psb_{secrets.token_hex(4)}",
             status=VirtualAccountStatus.ACTIVE,
         )
         db.add(existing_9psb)
@@ -152,7 +152,7 @@ def test_existing_user_with_9psb_gets_safehaven_auto_generated():
 
             # Verify both accounts are returned to user
             returned_acc_numbers = [a["account_number"] for a in res["accounts"]]
-            assert "1112223334" in returned_acc_numbers
+            assert existing_9psb.account_number in returned_acc_numbers
             assert "5556667778" in returned_acc_numbers
 
             returned_banks = [a["bank_name"] for a in res["accounts"]]
