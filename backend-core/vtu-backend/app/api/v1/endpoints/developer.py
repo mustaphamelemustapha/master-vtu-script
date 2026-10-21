@@ -414,6 +414,46 @@ def developer_buy_data(request: Request, payload: DeveloperDataPurchaseRequest, 
         raise DeveloperAPIException("Active data plan not found. Please provide a valid plan ID or system code.", 404)
 
     price = get_price_for_user(db, plan, user.role)
+    is_test = getattr(user, "is_test_mode", False)
+
+    if is_test:
+        current_sandbox_bal = SANDBOX_BALANCES.get(user.id, 1000000.0)
+        if current_sandbox_bal < float(price):
+            raise DeveloperAPIException("Insufficient sandbox balance.", 400)
+        SANDBOX_BALANCES[user.id] = current_sandbox_bal - float(price)
+
+        phone_clean = payload.phone_number.strip()
+        simulated_failed = phone_clean.endswith("0000")
+
+        tx = Transaction(
+            user_id=user.id,
+            amount=price,
+            tx_type=TransactionType.DATA,
+            status=TransactionStatus.FAILED if simulated_failed else TransactionStatus.SUCCESS,
+            reference=client_ref,
+            network=plan.network,
+            recipient_phone=phone_clean,
+            data_plan_code=plan.plan_code,
+            provider="sandbox",
+            provider_plan_id="sandbox_test",
+            failure_reason="Carrier network timeout (Simulated)" if simulated_failed else None,
+        )
+        db.add(tx)
+        db.commit()
+
+        final_status = "failed" if simulated_failed else "delivered"
+        return {
+            "status": not simulated_failed,
+            "message": "Carrier network timeout (Simulated)" if simulated_failed else "Transaction successful",
+            "data": {
+                "status": final_status,
+                "reference": payload.reference.strip(),
+                "amount": float(price),
+                "network": payload.network.upper(),
+                "phone_number": phone_clean
+            }
+        }
+
     wallet = get_or_create_wallet(db, user.id)
     if wallet.balance < price:
         raise DeveloperAPIException("Insufficient wallet balance.", 400)
@@ -681,6 +721,50 @@ def developer_buy_airtime(request: Request, payload: DeveloperAirtimePurchaseReq
     )
     if charge_amount <= 0:
         raise DeveloperAPIException("Invalid final purchase amount.", 400)
+
+    is_test = getattr(user, "is_test_mode", False)
+    if is_test:
+        current_sandbox_bal = SANDBOX_BALANCES.get(user.id, 1000000.0)
+        if current_sandbox_bal < float(charge_amount):
+            raise DeveloperAPIException("Insufficient sandbox balance.", 400)
+        SANDBOX_BALANCES[user.id] = current_sandbox_bal - float(charge_amount)
+
+        phone_clean = payload.phone_number.strip()
+        simulated_failed = phone_clean.endswith("0000")
+
+        tx = ServiceTransaction(
+            user_id=user.id,
+            reference=client_ref,
+            tx_type=TransactionType.AIRTIME.value,
+            amount=charge_amount,
+            status=TransactionStatus.FAILED.value if simulated_failed else TransactionStatus.SUCCESS.value,
+            provider=payload.network.strip().lower(),
+            customer=phone_clean,
+            failure_reason="Carrier network timeout (Simulated)" if simulated_failed else None,
+            meta={
+                "network": payload.network.strip().lower(),
+                "phone_number": phone_clean,
+                "base_amount": str(base_amount),
+                "margin_applied": str(margin),
+                "charge_amount": str(charge_amount),
+                "simulated": True,
+            },
+        )
+        db.add(tx)
+        db.commit()
+
+        final_status = "failed" if simulated_failed else "delivered"
+        return {
+            "status": not simulated_failed,
+            "message": "Carrier network timeout (Simulated)" if simulated_failed else "Transaction successful",
+            "data": {
+                "status": final_status,
+                "reference": payload.reference.strip(),
+                "amount": float(charge_amount),
+                "network": payload.network.upper(),
+                "phone_number": phone_clean
+            }
+        }
 
     wallet = get_or_create_wallet(db, user.id)
     if wallet.balance < charge_amount:

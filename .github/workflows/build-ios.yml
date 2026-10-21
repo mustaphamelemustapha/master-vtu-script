@@ -94,25 +94,30 @@ jobs:
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
         run: |
+          VERSION_LINE=$(grep '^version: ' pubspec.yaml | sed 's/version: //; s/"//g; s/'"'"'//g; s/ //g')
+          BUILD_NAME=$(echo "$VERSION_LINE" | cut -d'+' -f1)
+          BUILD_NUMBER=$(echo "$VERSION_LINE" | cut -d'+' -f2)
+          echo "Building MELE DATA iOS version ${BUILD_NAME}+${BUILD_NUMBER}..."
+
           if [ -n "$BUILD_CERTIFICATE_BASE64" ]; then
-            echo "Building signed IPA for App Store (1.2.5+41)..."
-            flutter build ipa --release --build-name=1.2.5 --build-number=41 --dart-define=APP_FLAVOR=meledata --export-options-plist=ios/ExportOptions.plist
-            cp build/ios/ipa/*.ipa ../MELEDATA-v1.2.5+41-release.ipa
+            echo "Building signed IPA for App Store (${BUILD_NAME}+${BUILD_NUMBER})..."
+            flutter build ipa --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define=APP_FLAVOR=meledata --export-options-plist=ios/ExportOptions.plist
+            cp build/ios/ipa/*.ipa ../MELEDATA-v${BUILD_NAME}+${BUILD_NUMBER}-release.ipa
           else
-            echo "Building unsigned iOS app and packaging into IPA (1.2.5+41)..."
-            flutter build ios --release --no-codesign --build-name=1.2.5 --build-number=41 --dart-define=APP_FLAVOR=meledata
+            echo "Building unsigned iOS app and packaging into IPA (${BUILD_NAME}+${BUILD_NUMBER})..."
+            flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define=APP_FLAVOR=meledata
             mkdir -p build/ios/iphoneos/Payload
             cp -r build/ios/iphoneos/Runner.app build/ios/iphoneos/Payload/
             cd build/ios/iphoneos
-            zip -qr MELEDATA-v1.2.5+41-release.ipa Payload
-            mv MELEDATA-v1.2.5+41-release.ipa ../../../
+            zip -qr MELEDATA-v${BUILD_NAME}+${BUILD_NUMBER}-release.ipa Payload
+            mv MELEDATA-v${BUILD_NAME}+${BUILD_NUMBER}-release.ipa ../../../
           fi
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MELEDATA-v1.2.5-41-ios
-          path: MELEDATA-v1.2.5+41-release.ipa
+          name: MELEDATA-ios-appstore-ipa
+          path: MELEDATA-*-release.ipa
           retention-days: 30
 
       - name: Deliver to App Store Connect (if API key configured)
@@ -126,7 +131,12 @@ jobs:
             echo "App Store credentials or certificate not configured, skipping delivery."
             exit 0
           fi
-          echo "Delivering IPA to App Store Connect..."
+          IPA_FILE=$(ls MELEDATA-*-release.ipa 2>/dev/null | head -n 1)
+          if [ -z "$IPA_FILE" ]; then
+            echo "IPA file not found, cannot deliver to App Store Connect."
+            exit 1
+          fi
+          echo "Delivering $IPA_FILE to App Store Connect..."
           mkdir -p ~/.appstoreconnect/private_keys
           echo "$APP_STORE_PRIVATE_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${APP_STORE_KEY_ID}.p8
-          xcrun altool --upload-app -f MELEDATA-v1.2.5+41-release.ipa -t ios --apiKey "$APP_STORE_KEY_ID" --apiIssuer "$APP_STORE_ISSUER_ID"
+          xcrun altool --upload-app -f "$IPA_FILE" -t ios --apiKey "$APP_STORE_KEY_ID" --apiIssuer "$APP_STORE_ISSUER_ID"

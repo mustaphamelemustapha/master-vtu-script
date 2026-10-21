@@ -57,13 +57,13 @@ async def developer_api_exception_handler(request: Request, exc: DeveloperAPIExc
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    from fastapi.responses import JSONResponse
     if request.url.path.startswith("/api/v1/developer"):
         return JSONResponse(
             status_code=400,
             content={"status": False, "message": "Invalid request payload or missing required fields."}
         )
     # Default for non-developer routes
-    from fastapi.responses import JSONResponse
     return JSONResponse(
         status_code=422,
         content={"detail": exc.errors()}
