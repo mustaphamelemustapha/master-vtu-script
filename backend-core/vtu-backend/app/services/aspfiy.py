@@ -24,10 +24,10 @@ class AspfiyService:
             ).first()
             if db_settings and db_settings.is_active:
                 secret_key = db_settings.secret_key or settings.aspfiy_secret_key
-                webhook_url = db_settings.webhook_url or settings.aspfiy_webhook_url or "https://vtu-backend-8gsi.onrender.com/api/v1/webhooks/aspfiy"
+                webhook_url = db_settings.webhook_url or settings.aspfiy_webhook_url or "https://api.meledata.ng/api/v1/webhooks/aspfiy"
             else:
                 secret_key = settings.aspfiy_secret_key
-                webhook_url = settings.aspfiy_webhook_url or "https://vtu-backend-8gsi.onrender.com/api/v1/webhooks/aspfiy"
+                webhook_url = settings.aspfiy_webhook_url or "https://api.meledata.ng/api/v1/webhooks/aspfiy"
         finally:
             db.close()
 

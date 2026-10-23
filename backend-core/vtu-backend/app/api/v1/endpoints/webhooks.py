@@ -942,6 +942,33 @@ async def aspfiy_webhook(request: Request, raw_body: bytes = Depends(get_raw_bod
     headers_dict = dict(request.headers)
     logger.info("Aspfiy webhook incoming headers: %s", headers_dict)
 
+    # Legacy Render proxy: If request hits an onrender.com host, forward directly to production Coolify (api.meledata.ng)
+    host_header = (request.headers.get("host") or "").lower()
+    forward_target = os.environ.get("FORWARD_ASPIFY_WEBHOOK_TO") or (
+        "https://api.meledata.ng/api/v1/webhooks/aspfiy" if "onrender.com" in host_header else None
+    )
+    if forward_target and not host_header.startswith("api.meledata.ng"):
+        logger.info("Forwarding Aspfiy webhook from legacy host %s to %s", host_header, forward_target)
+        try:
+            import httpx
+            from fastapi.responses import Response
+            fwd_headers = {
+                k: v for k, v in headers_dict.items()
+                if k.lower() not in ("host", "content-length", "transfer-encoding")
+            }
+            fwd_headers["x-forwarded-from-host"] = host_header
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                fwd_resp = await client.post(
+                    forward_target,
+                    content=raw_body,
+                    headers=fwd_headers,
+                    params=dict(request.query_params)
+                )
+            logger.info("Aspfiy webhook forwarded to Coolify, response status: %s", fwd_resp.status_code)
+            return Response(content=fwd_resp.content, status_code=fwd_resp.status_code, media_type="application/json")
+        except Exception as fwd_err:
+            logger.error("Failed to forward Aspfiy webhook to %s: %s; falling back to local processing", forward_target, fwd_err)
+
     # 1. Resolve secret key from DB (Admin Integrations) or Environment
     db_gw = db.query(PaymentGateway).filter(
         PaymentGateway.identifier.in_(["aspfiy", "asfiy", "aspify"])

@@ -238,3 +238,20 @@ def test_aspfiy_webhook_db_secret_key(client):
     finally:
         db.close()
 
+
+def test_aspfiy_webhook_render_forward(client, monkeypatch):
+    import respx
+    import httpx
+
+    with respx.mock(base_url='https://api.meledata.ng') as respx_mock:
+        route = respx_mock.post('/api/v1/webhooks/aspfiy').respond(200, json={'status': 'success', 'message': 'forwarded'})
+
+        payload = {'event': 'payment.success', 'data': {'reference': 'fwd_ref_1', 'amount': '500'}}
+        response = client.post(
+            '/api/v1/webhooks/aspfiy',
+            json=payload,
+            headers={'host': 'vtu-backend-8gsi.onrender.com', 'x-wiaxy-signature': 'sig123'}
+        )
+        assert response.status_code == 200
+        assert response.json()['message'] == 'forwarded'
+        assert route.called
