@@ -20,6 +20,16 @@ class AuthService {
     return data;
   }
 
+  Future<Map<String, dynamic>> pinLogin({
+    required String identifier,
+    required String pin,
+  }) async {
+    return _client.post('/auth/pin-login', {
+      'identifier': identifier.trim(),
+      'pin': pin.trim(),
+    });
+  }
+
   Future<Map<String, dynamic>> lookupUser(String identifier) async {
     return _client.post('/auth/lookup', {'identifier': identifier});
   }

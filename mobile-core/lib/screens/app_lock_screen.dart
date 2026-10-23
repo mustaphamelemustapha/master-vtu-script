@@ -6,7 +6,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../state/session.dart';
 import '../widgets/concentric_circles_bg.dart';
-import '../services/api_client.dart';
 import '../services/biometric_service.dart';
 import '../services/transaction_pin_service.dart';
 
@@ -153,40 +152,51 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
           return;
         }
         final ok = await session.loginWithBiometrics();
-        if (mounted) {
-          if (ok) {
-            session.unlock();
-          } else {
-            setState(() {
-              _errorMessage = 'Session expired. Tap "Use Password" to log in again.';
-              _isVerifyingPin = false;
-              _pinCode = '';
-            });
-          }
+        if (mounted && ok) {
+          session.unlock();
+          return;
         }
+        final pinOk = await session.loginWithPin(_pinCode);
+        if (mounted && pinOk) {
+          session.unlock();
+          return;
+        }
+      }
+
+      // 2. Network PIN Authentication (Authenticates & refreshes session even if token expired)
+      final pinOk = await session.loginWithPin(_pinCode);
+      if (pinOk && mounted) {
+        await BiometricService.savePin(_pinCode);
+        session.unlock();
         return;
       }
 
-      // 2. Fallback Network Verification
-      final service = TransactionPinService(token: token);
-      await service.verify(_pinCode);
-      
-      // If network verification succeeds, cache the correct PIN for future instant logins
-      await BiometricService.savePin(_pinCode);
-      
-      if (mounted) {
-        session.unlock();
-      }
-    } catch (e) {
-      if (mounted) {
-        String err = 'Incorrect PIN, try again.';
-        if (e is ApiException && (e.statusCode == 401 || e.statusCode == 403)) {
-          err = 'Session expired. Tap "Use Password" to log in again.';
+      // 3. Fallback verification if session token was still active
+      if (token.isNotEmpty) {
+        final service = TransactionPinService(token: token);
+        await service.verify(_pinCode);
+        await BiometricService.savePin(_pinCode);
+        if (mounted) {
+          session.unlock();
+          return;
         }
+      }
+
+      // If we reach here, PIN was incorrect
+      if (mounted) {
         setState(() {
           _pinCode = '';
           _isVerifyingPin = false;
-          _errorMessage = err;
+          _errorMessage = 'Incorrect PIN, try again.';
+        });
+        _shakeController.forward(from: 0.0);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _pinCode = '';
+          _isVerifyingPin = false;
+          _errorMessage = 'Incorrect PIN, try again.';
         });
         _shakeController.forward(from: 0.0);
       }

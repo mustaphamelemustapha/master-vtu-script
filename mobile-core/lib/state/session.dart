@@ -688,6 +688,16 @@ class SessionController extends ChangeNotifier {
         }
       }
 
+      // If biometric password is not available, check if we have a cached PIN to silently refresh the session
+      final cachedPin = await BiometricService.getPin();
+      if (cachedPin != null && cachedPin.isNotEmpty) {
+        debugPrint('[Session] Re-authenticating session using cached PIN.');
+        final pinSuccess = await loginWithPin(cachedPin, targetIdentifier: targetIdentifier ?? savedUser);
+        if (pinSuccess) {
+          return true;
+        }
+      }
+
       // If both token and credentials fail, keep keys intact for settings toggle
       debugPrint('[Session] Biometric login failed. Kept credentials intact.');
       _token = null;
@@ -695,6 +705,55 @@ class SessionController extends ChangeNotifier {
     } catch (e) {
       debugPrint('[Session] loginWithBiometrics unexpected error: $e');
       _token = null;
+      return false;
+    }
+  }
+
+  /// Authenticates using the user's 4-digit PIN and mints a fresh long-lived session token.
+  Future<bool> loginWithPin(String pin, {String? targetIdentifier}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final identifier = targetIdentifier ??
+        prefs.getString(lastIdentifierKey) ??
+        _lastUser?['phone_number']?.toString() ??
+        _lastUser?['email']?.toString() ??
+        _lastUser?['phone']?.toString();
+
+    if (identifier == null || identifier.trim().isEmpty) {
+      debugPrint('[Session] loginWithPin failed: No cached user identifier');
+      return false;
+    }
+
+    try {
+      final res = await AuthService().pinLogin(identifier: identifier.trim(), pin: pin);
+      final newToken = _extractToken(res);
+      final newUser = _extractUser(res);
+
+      if (newToken != null && newToken.isNotEmpty) {
+        _token = newToken;
+        if (newUser != null && _hasMeaningfulProfile(newUser)) {
+          _user = newUser;
+          _lastUser = newUser;
+        } else {
+          final fetched = await _fetchMe(_token!);
+          if (fetched != null) {
+            _user = fetched;
+            _lastUser = fetched;
+          }
+        }
+
+        await _secureStorage.write(key: _tokenKey, value: _token!);
+        await _secureStorage.write(key: _biometricTokenKey, value: _token!);
+        await BiometricService.savePin(pin);
+
+        _isLocked = false;
+        _setError(null);
+        notifyListeners();
+        debugPrint('[Session] Successfully re-authenticated session via PIN!');
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('[Session] loginWithPin failed: $e');
       return false;
     }
   }

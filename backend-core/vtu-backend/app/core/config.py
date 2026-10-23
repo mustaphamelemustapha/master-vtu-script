@@ -32,8 +32,9 @@ class Settings(BaseSettings):
 
     # Security
     secret_key: str = ""
-    access_token_expire_minutes: int = 144000
-    refresh_token_expire_days: int = 7
+    legacy_secret_keys: str = ""  # Comma-separated fallback secret keys (e.g. from Render or legacy migrations)
+    access_token_expire_minutes: int = 525600  # 1 full year (365 days)
+    refresh_token_expire_days: int = 365
     password_bcrypt_rounds: int = 12
     pin_bcrypt_rounds: int = 12
     pin_max_failed_attempts: int = 5

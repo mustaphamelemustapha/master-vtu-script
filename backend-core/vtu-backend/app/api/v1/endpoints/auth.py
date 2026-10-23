@@ -14,13 +14,13 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.middlewares.rate_limit import limiter
 from app.models import User, UserRole
-from app.schemas.auth import RegisterRequest, LoginRequest, TokenPair, RefreshRequest, Message, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, VerifyResetTokenRequest, ChangePasswordRequest, UpdateMeRequest, EmailVerification, LookupRequest, FCMTokenRequest
+from app.schemas.auth import RegisterRequest, LoginRequest, PinLoginRequest, TokenPair, RefreshRequest, Message, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, VerifyResetTokenRequest, ChangePasswordRequest, UpdateMeRequest, EmailVerification, LookupRequest, FCMTokenRequest
 from app.schemas.user import UserOut
 from app.dependencies import get_current_user
 from app.services.wallet import get_or_create_wallet
 from app.services.email import send_password_reset_email, send_password_reset_otp_email, send_transaction_pin_reset_email, send_welcome_email
 from app.services.referrals import ensure_user_referral_code, attach_signup_referral
-from app.services.transaction_pin import set_pin
+from app.services.transaction_pin import set_pin, verify_pin_for_user
 from app.models.system_settings import SystemSettings
 
 settings = get_settings()
@@ -120,6 +120,34 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
     if not user.is_active:
         raise HTTPException(status_code=403, detail="User is inactive")
 
+    return TokenPair(
+        access_token=create_access_token(str(user.id), user.role.value),
+        refresh_token=create_refresh_token(str(user.id), user.role.value),
+    )
+
+
+@router.post("/pin-login", response_model=TokenPair)
+@limiter.limit("10/minute")
+def pin_login(request: Request, payload: PinLoginRequest, db: Session = Depends(get_db)):
+    identifier = (payload.identifier or "").strip()
+    user = None
+    if "@" in identifier:
+        user = db.query(User).filter(User.email == identifier).first()
+    else:
+        phone = _normalize_phone(identifier)
+        if phone:
+            user = db.query(User).filter(User.phone_number == phone).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="User is inactive")
+
+    ok, err_msg = verify_pin_for_user(user, payload.pin)
+    if not ok:
+        db.commit()
+        raise HTTPException(status_code=401, detail=err_msg or "Incorrect PIN, try again.")
+
+    db.commit()
     return TokenPair(
         access_token=create_access_token(str(user.id), user.role.value),
         refresh_token=create_refresh_token(str(user.id), user.role.value),
