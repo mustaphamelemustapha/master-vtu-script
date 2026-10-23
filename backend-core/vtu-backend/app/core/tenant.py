@@ -28,14 +28,26 @@ def get_tenant_brand(request: Optional[Request] = None) -> str:
                     return "kullomadata"
                 return clean
 
-        # 2. Host header
-        host = (request.headers.get("host") or "").lower()
-        if "meledata" in host:
-            return "meledata"
-        if "mzdata" in host:
-            return "mzdata"
-        if "kulloma" in host:
-            return "kullomadata"
+        # 2. Host headers (including reverse proxy forwarding)
+        for h_key in ("x-forwarded-host", "x-original-host", "host"):
+            h_val = (request.headers.get(h_key) or "").lower()
+            if "meledata" in h_val:
+                return "meledata"
+            if "mzdata" in h_val:
+                return "mzdata"
+            if "kulloma" in h_val:
+                return "kullomadata"
+
+        try:
+            url_host = (request.url.hostname or "").lower()
+            if "meledata" in url_host:
+                return "meledata"
+            if "mzdata" in url_host:
+                return "mzdata"
+            if "kulloma" in url_host:
+                return "kullomadata"
+        except Exception:
+            pass
 
         # 3. Origin / Referer
         for ref_hdr in ("origin", "referer"):
