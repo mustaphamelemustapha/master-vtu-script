@@ -2517,6 +2517,17 @@ def trigger_balance_checks(db: Session = Depends(get_db)):
     return {"status": "ok", "balances": results}
 
 
+@router.post("/system/trigger-daily-report")
+def trigger_daily_report(db: Session = Depends(get_db)):
+    """
+    Cron endpoint to generate and email daily report.
+    """
+    from app.services.reports import generate_daily_report
+    results = generate_daily_report(db)
+    return {"status": "ok", "report": results}
+
+
+
 
 from app.models.agent import AgentStat
 
