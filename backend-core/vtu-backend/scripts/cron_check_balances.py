@@ -1,9 +1,17 @@
 import os
 import sys
+import glob
 import logging
 
+# Ensure site-packages are always discoverable across all container runner environments
+for sp in glob.glob("/usr/local/lib/python3.*/site-packages") + glob.glob("/app/.venv/lib/python3.*/site-packages") + glob.glob("/root/.local/lib/python3.*/site-packages"):
+    if sp not in sys.path:
+        sys.path.insert(0, sp)
+
 # Add the project root to the python path so we can import 'app'
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from app.core.database import SessionLocal
 from app.services.monitoring import check_provider_balances
