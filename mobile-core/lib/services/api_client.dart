@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/brand_config.dart';
 
 class ApiClient {
   ApiClient({required this.baseUrl, this.token});
@@ -58,6 +59,7 @@ class ApiClient {
     if (json) {
       headers['Content-Type'] = 'application/json';
     }
+    headers['X-App-Brand'] = BrandConfig.current.prefixName;
     if (token != null && token!.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }

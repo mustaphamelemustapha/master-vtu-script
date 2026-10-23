@@ -23,6 +23,7 @@ from app.api.v1.endpoints.wallet import _maybe_reward_first_deposit, _safe_ref, 
 from app.models.virtual_account import VirtualAccount, VirtualAccountProvider, VirtualAccountStatus
 from app.services.paystack import verify_paystack_signature
 from app.services.push_notification import PushNotificationService
+from app.core.tenant import is_meledata_tenant
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -942,6 +943,11 @@ async def aspfiy_webhook(request: Request, raw_body: bytes = Depends(get_raw_bod
     headers_dict = dict(request.headers)
     logger.info("Aspfiy webhook incoming headers: %s", headers_dict)
 
+    # 1. Early Tenant Guard: Reject if request is scoped to MELE DATA
+    if is_meledata_tenant(request):
+        logger.info("Aspfiy webhook: Decommissioned for MELE DATA tenant (host=%s)", request.headers.get("host"))
+        return {"status": "decommissioned", "message": "Aspfiy integration is decommissioned for MELE DATA"}
+
     # Legacy proxy: If request hits onrender.com or legacy vercel domain, forward directly to production Coolify (api.meledata.ng)
     host_header = (request.headers.get("host") or "").lower()
     is_legacy_host = any(h in host_header for h in ("onrender.com", "vercel.app", "axisvtu"))
@@ -1071,6 +1077,12 @@ async def aspfiy_webhook(request: Request, raw_body: bytes = Depends(get_raw_bod
     ]
     ref_candidates = [r.strip() for r in ref_candidates if r and r.strip()]
 
+    # 2. Reference Prefix Guard: Reject if incoming payload targets a MELE DATA reference
+    for ref in ref_candidates:
+        if re.search(r'(?:MELEDATA|AXISVTU)[_-]', ref, re.IGNORECASE):
+            logger.info("Aspfiy webhook: Dropping MELE DATA payload reference '%s'", ref)
+            return {"status": "decommissioned", "message": "Aspfiy integration is decommissioned for MELE DATA"}
+
     email_candidates = [
         str(customer_data.get("email") or ""),
         str(data.get("email") or ""),
@@ -1115,6 +1127,14 @@ async def aspfiy_webhook(request: Request, raw_body: bytes = Depends(get_raw_bod
                 user = db.query(User).filter(User.id == account.user_id).first()
                 if user:
                     break
+
+    # 3. Account Reference Guard: If matched account belongs to MELE DATA, drop
+    if account and (
+        (account.customer_reference and re.search(r'(?:MELEDATA|AXISVTU)[_-]', account.customer_reference, re.IGNORECASE))
+        or (account.reservation_reference and re.search(r'(?:MELEDATA|AXISVTU)[_-]', account.reservation_reference, re.IGNORECASE))
+    ):
+        logger.info("Aspfiy webhook: Matched account %s belongs to MELE DATA; dropping payment", account.account_number)
+        return {"status": "decommissioned", "message": "Aspfiy integration is decommissioned for MELE DATA"}
 
     # 3. Match from user ID inside reference patterns (e.g. AXISVTU_123_..., MELEDATA_123_..., 123_aspfiy_...)
     if not user:

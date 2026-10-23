@@ -88,7 +88,13 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
       final List raw = res['accounts'] ?? [];
 
       if (raw.isNotEmpty) {
-        final accounts = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        var accounts = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        if (BrandConfig.current.brand == AppBrand.meleData) {
+          accounts = accounts.where((acc) {
+            final name = (acc['bank_name'] ?? '').toString().toLowerCase();
+            return !name.contains('paga') && !name.contains('aspfiy');
+          }).toList();
+        }
 
         // Priority sort: 9PSB -> Safehaven -> Moniepoint -> PalmPay -> Paga
         accounts.sort((a, b) {
@@ -718,9 +724,10 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
   // STEP 1: ACCOUNT NUMBER PICKER (Screenshot 2)
   // ==========================================
   Widget _buildAccountPickerStep(bool isDark, Color cardColor, Color textColor) {
+    final isMeleData = BrandConfig.current.brand == AppBrand.meleData;
     final has9psb = _hasBank('9psb') || _hasBank('9 payment');
     final hasSafehaven = _hasBank('safehaven');
-    final hasPaga = _hasBank('paga') || _hasBank('aspfiy');
+    final hasPaga = !isMeleData && (_hasBank('paga') || _hasBank('aspfiy'));
     final hasNoBvnGroup = has9psb || hasSafehaven || hasPaga;
 
     final hasMoniepoint = _hasBank('moniepoint');
@@ -849,21 +856,23 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
                       }
                     },
                   ),
-                  _buildDivider(textColor),
-                  _buildPickerOptionRow(
-                    textColor: textColor,
-                    bankName: 'Paga',
-                    subName: 'Paga (Instant)',
-                    isOwned: hasPaga,
-                    isSelected: false,
-                    onTap: () {
-                      if (hasPaga) {
-                        _goToPage(0);
-                      } else {
-                        _handleCreateWithoutId('paga');
-                      }
-                    },
-                  ),
+                  if (!isMeleData) ...[
+                    _buildDivider(textColor),
+                    _buildPickerOptionRow(
+                      textColor: textColor,
+                      bankName: 'Paga',
+                      subName: 'Paga (Instant)',
+                      isOwned: hasPaga,
+                      isSelected: false,
+                      onTap: () {
+                        if (hasPaga) {
+                          _goToPage(0);
+                        } else {
+                          _handleCreateWithoutId('paga');
+                        }
+                      },
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 16),

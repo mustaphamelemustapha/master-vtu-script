@@ -1780,7 +1780,74 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                             }
                             
-                            final accounts = List<Map<String, dynamic>>.from(rawAccounts.map((i) => Map<String, dynamic>.from(i as Map)));
+                            final isMeleData = BrandConfig.current.brand == AppBrand.meleData;
+                            final accounts = List<Map<String, dynamic>>.from(
+                              rawAccounts.map((i) => Map<String, dynamic>.from(i as Map))
+                            ).where((acc) {
+                              if (isMeleData) {
+                                final name = (acc['bank_name'] ?? '').toString().toLowerCase();
+                                return !name.contains('paga') && !name.contains('aspfiy');
+                              }
+                              return true;
+                            }).toList();
+
+                            if (accounts.isEmpty) {
+                              return GestureDetector(
+                                onTap: _showAccountActivationDialog,
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.55) : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF334155).withValues(alpha: 0.75) : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: const Icon(Icons.account_balance_rounded, size: 18, color: Color(0xFFD97706)),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Activate Virtual Account',
+                                              style: TextStyle(
+                                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Tap to link BVN/NIN for automated funding',
+                                              style: TextStyle(
+                                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.chevron_right_rounded, color: isDark ? Colors.white54 : const Color(0xFF64748B), size: 20),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+
                             accounts.sort((a, b) {
                               final aName = (a['bank_name'] ?? '').toString().toLowerCase();
                               final bName = (b['bank_name'] ?? '').toString().toLowerCase();

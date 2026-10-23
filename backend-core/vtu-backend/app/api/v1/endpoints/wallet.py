@@ -2,6 +2,7 @@ import secrets
 import re
 import logging
 from decimal import Decimal
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +40,8 @@ from app.models import WalletLedger
 from app.models.virtual_account import VirtualAccount, VirtualAccountProvider, VirtualAccountStatus
 from app.models.integration import PaymentGateway
 
+from app.core.tenant import is_meledata_tenant, get_tenant_brand
+
 def is_gateway_active(db: Session, identifier: str, fallback_setting: bool) -> bool:
     aliases = [identifier]
     if identifier in ("asfiy", "aspfiy", "aspify"):
@@ -52,8 +55,13 @@ router = APIRouter()
 settings = get_settings()
 logger = logging.getLogger(__name__)
 
-def _transfer_account_reference(user: User) -> str:
+def _transfer_account_reference(user: User, request: Optional[Request] = None) -> str:
     # Stable per-user reference so we can fetch accounts later without DB storage.
+    brand = get_tenant_brand(request)
+    if brand == "meledata":
+        return f"MELEDATA_{user.id}"
+    elif brand != "default":
+        return f"{brand.upper()}_{user.id}"
     return f"AXISVTU_{user.id}"
 
 
@@ -236,12 +244,12 @@ def get_ledger(user: User = Depends(get_current_user), db: Session = Depends(get
 
 
 @router.get("/bank-transfer-accounts", response_model=BankTransferAccountsResponse)
-def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_bank_transfer_accounts(request: Request = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     all_accounts = []
     requires_kyc = False
     requires_phone = False
     messages = []
-    account_reference = _transfer_account_reference(user)
+    account_reference = _transfer_account_reference(user, request)
 
     # 1. Fetch/Create Paystack Dedicated Account if Enabled
     if is_gateway_active(db, "paystack", settings.paystack_dedicated_enabled):
@@ -420,8 +428,9 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                         "account_name": db_acc.account_name,
                     })
 
-    # 4. Fetch/Create Aspfiy Reserved Account
-    if is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
+    # 4. Fetch/Create Aspfiy Reserved Account (Completely skipped for MELE DATA)
+    is_mele = is_meledata_tenant(request)
+    if not is_mele and is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
         db_aspfiy = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
@@ -445,7 +454,7 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
             logger.info("Aspfiy account already recorded for user %s (status=%s); skipping auto-generation on GET.", user.id, db_aspfiy[0].status)
         else:
             try:
-                first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+                first = (user.full_name or "").strip().split(" ")[0] or "User"
                 last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
                 reference = f"{account_reference}_aspfiy_paga"
             
@@ -510,24 +519,32 @@ def get_bank_transfer_accounts(user: User = Depends(get_current_user), db: Sessi
                 except Exception:
                     db.rollback()
 
-        # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
-        def sort_key(acc):
-            bank_name = str(acc.get("bank_name", "")).lower()
-            if "palmpay" in bank_name or "paga" in bank_name:
-                return 0
-            if "moniepoint" in bank_name or "monnify" in bank_name:
-                return 1
-            return 2
-        all_accounts.sort(key=sort_key)
+    # For MELE DATA, purge/hide any historical or active Aspfiy/Paga accounts from returned accounts
+    if is_mele:
+        all_accounts = [
+            acc for acc in all_accounts
+            if "paga" not in str(acc.get("bank_name", "")).lower()
+            and "aspfiy" not in str(acc.get("bank_name", "")).lower()
+        ]
 
-        return {
-            "provider": "combined",
-            "account_reference": account_reference,
-            "accounts": all_accounts,
-            "requires_kyc": requires_kyc,
-            "requires_phone": requires_phone if not all_accounts else False,
-            "message": " | ".join(messages) if messages else None,
-        }
+    # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
+    def sort_key(acc):
+        bank_name = str(acc.get("bank_name", "")).lower()
+        if "palmpay" in bank_name or "paga" in bank_name:
+            return 0
+        if "moniepoint" in bank_name or "monnify" in bank_name:
+            return 1
+        return 2
+    all_accounts.sort(key=sort_key)
+
+    return {
+        "provider": "combined",
+        "account_reference": account_reference,
+        "accounts": all_accounts,
+        "requires_kyc": requires_kyc,
+        "requires_phone": requires_phone if not all_accounts else False,
+        "message": " | ".join(messages) if messages else None,
+    }
 
 
 @router.post("/bank-transfer-accounts", response_model=BankTransferAccountsResponse)
@@ -537,7 +554,7 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
     requires_kyc = False
     requires_phone = False
     messages = []
-    account_reference = _transfer_account_reference(user)
+    account_reference = _transfer_account_reference(user, request)
 
     # 1. Create/Update Paystack Dedicated Account if Enabled
     if is_gateway_active(db, "paystack", settings.paystack_dedicated_enabled):
@@ -821,8 +838,9 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
     if not all_accounts and messages:
         raise HTTPException(status_code=502, detail=" | ".join(messages))
 
-    # 4. Fetch/Create Aspfiy Reserved Account
-    if is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
+    # 4. Fetch/Create Aspfiy Reserved Account (Completely skipped for MELE DATA)
+    is_mele = is_meledata_tenant(request)
+    if not is_mele and is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
         db_aspfiy = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
@@ -848,7 +866,7 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
             db.commit()
 
             try:
-                first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+                first = (user.full_name or "").strip().split(" ")[0] or "User"
                 last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
                 reference = f"{account_reference}_aspfiy_paga"
 
@@ -910,6 +928,14 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
                     db.commit()
                 except Exception:
                     db.rollback()
+
+    # For MELE DATA, purge/hide any historical or active Aspfiy/Paga accounts from returned accounts
+    if is_mele:
+        all_accounts = [
+            acc for acc in all_accounts
+            if "paga" not in str(acc.get("bank_name", "")).lower()
+            and "aspfiy" not in str(acc.get("bank_name", "")).lower()
+        ]
 
     # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
     def sort_key(acc):
