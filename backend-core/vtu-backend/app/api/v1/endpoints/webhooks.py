@@ -942,10 +942,11 @@ async def aspfiy_webhook(request: Request, raw_body: bytes = Depends(get_raw_bod
     headers_dict = dict(request.headers)
     logger.info("Aspfiy webhook incoming headers: %s", headers_dict)
 
-    # Legacy Render proxy: If request hits an onrender.com host, forward directly to production Coolify (api.meledata.ng)
+    # Legacy proxy: If request hits onrender.com or legacy vercel domain, forward directly to production Coolify (api.meledata.ng)
     host_header = (request.headers.get("host") or "").lower()
+    is_legacy_host = any(h in host_header for h in ("onrender.com", "vercel.app", "axisvtu"))
     forward_target = os.environ.get("FORWARD_ASPIFY_WEBHOOK_TO") or (
-        "https://api.meledata.ng/api/v1/webhooks/aspfiy" if "onrender.com" in host_header else None
+        "https://api.meledata.ng/api/v1/webhooks/aspfiy" if is_legacy_host else None
     )
     if forward_target and not host_header.startswith("api.meledata.ng"):
         logger.info("Forwarding Aspfiy webhook from legacy host %s to %s", host_header, forward_target)
