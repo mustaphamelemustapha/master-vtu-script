@@ -96,16 +96,16 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
           }).toList();
         }
 
-        // Priority sort: 9PSB -> Safehaven -> Moniepoint -> PalmPay -> Paga
+        // Priority order: 1. PalmPay, 2. Moniepoint, 3. Safehaven, 4. Paystack, 5. 9PSB
         accounts.sort((a, b) {
           final aName = (a['bank_name'] ?? '').toString().toLowerCase();
           final bName = (b['bank_name'] ?? '').toString().toLowerCase();
           int score(String n) {
-            if (n.contains('9psb') || n.contains('9 payment')) return 1;
-            if (n.contains('safehaven') || n.contains('safe haven')) return 2;
-            if (n.contains('moniepoint')) return 3;
-            if (n.contains('palmpay')) return 4;
-            if (n.contains('paga') || n.contains('aspfiy')) return 5;
+            if (n.contains('palmpay')) return 1;
+            if (n.contains('moniepoint') || n.contains('monnify')) return 2;
+            if (n.contains('safehaven') || n.contains('safe haven')) return 3;
+            if (n.contains('paystack') || n.contains('titan')) return 4;
+            if (n.contains('9psb') || n.contains('9 payment')) return 5;
             return 6;
           }
           return score(aName).compareTo(score(bName));

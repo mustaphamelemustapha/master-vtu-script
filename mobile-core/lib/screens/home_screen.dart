@@ -1848,12 +1848,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                             }
 
+                            // Priority order: 1. PalmPay, 2. Moniepoint, 3. Safehaven, 4. Paystack, 5. 9PSB
                             accounts.sort((a, b) {
                               final aName = (a['bank_name'] ?? '').toString().toLowerCase();
                               final bName = (b['bank_name'] ?? '').toString().toLowerCase();
-                              if (aName.contains('moniepoint') && !bName.contains('moniepoint')) return -1;
-                              if (!aName.contains('moniepoint') && bName.contains('moniepoint')) return 1;
-                              return 0;
+                              int bankScore(String n) {
+                                if (n.contains('palmpay')) return 1;
+                                if (n.contains('moniepoint') || n.contains('monnify')) return 2;
+                                if (n.contains('safehaven') || n.contains('safe haven')) return 3;
+                                if (n.contains('paystack') || n.contains('titan')) return 4;
+                                if (n.contains('9psb') || n.contains('9 payment')) return 5;
+                                return 6;
+                              }
+                              return bankScore(aName).compareTo(bankScore(bName));
                             });
 
                             final activeAccount = accounts.first;

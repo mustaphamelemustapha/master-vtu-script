@@ -527,14 +527,20 @@ def get_bank_transfer_accounts(request: Request = None, user: User = Depends(get
             and "aspfiy" not in str(acc.get("bank_name", "")).lower()
         ]
 
-    # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
+    # Sort accounts: 1. PalmPay, 2. Moniepoint, 3. Safehaven, 4. Paystack, 5. 9PSB
     def sort_key(acc):
         bank_name = str(acc.get("bank_name", "")).lower()
-        if "palmpay" in bank_name or "paga" in bank_name:
-            return 0
-        if "moniepoint" in bank_name or "monnify" in bank_name:
+        if "palmpay" in bank_name:
             return 1
-        return 2
+        if "moniepoint" in bank_name or "monnify" in bank_name:
+            return 2
+        if "safehaven" in bank_name or "safe haven" in bank_name:
+            return 3
+        if "paystack" in bank_name or "titan" in bank_name:
+            return 4
+        if "9psb" in bank_name or "9 payment" in bank_name:
+            return 5
+        return 6
     all_accounts.sort(key=sort_key)
 
     return {
@@ -937,14 +943,20 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
             and "aspfiy" not in str(acc.get("bank_name", "")).lower()
         ]
 
-    # Sort accounts: Palmpay/Paga first, then Moniepoint/Monnify, then others
+    # Sort accounts: 1. PalmPay, 2. Moniepoint, 3. Safehaven, 4. Paystack, 5. 9PSB
     def sort_key(acc):
         bank_name = str(acc.get("bank_name", "")).lower()
-        if "palmpay" in bank_name or "paga" in bank_name:
-            return 0
-        if "moniepoint" in bank_name or "monnify" in bank_name:
+        if "palmpay" in bank_name:
             return 1
-        return 2
+        if "moniepoint" in bank_name or "monnify" in bank_name:
+            return 2
+        if "safehaven" in bank_name or "safe haven" in bank_name:
+            return 3
+        if "paystack" in bank_name or "titan" in bank_name:
+            return 4
+        if "9psb" in bank_name or "9 payment" in bank_name:
+            return 5
+        return 6
     all_accounts.sort(key=sort_key)
 
     # If user explicitly requested KYC account generation with BVN or NIN and no account could be created:
