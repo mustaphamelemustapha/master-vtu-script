@@ -581,16 +581,14 @@ def _buy_data_impl(request: Request, payload: BuyDataRequest, user: User, db: Se
 
             elif p_name == "meledata":
                 from app.providers.meledata_provider import MeleDataProvider
-                from app.services.bills import resolve_network_id
                 mele = MeleDataProvider()
-                net_id = resolve_network_id(network_key)
                 clean_plan_id = str(p_plan_id or plan_plan_code or "").strip()
                 if ":" in clean_plan_id:
                     clean_plan_id = clean_plan_id.split(":")[-1]
                 elif clean_plan_id.startswith("meledata.") and clean_plan_id.count(".") >= 2:
                     clean_plan_id = clean_plan_id.split(".")[-1]
                 p_res = mele.purchase_network_data(
-                    network_id=net_id,
+                    network_id=network_key,
                     phone=phone,
                     plan_id=clean_plan_id,
                     client_request_id=target_ref

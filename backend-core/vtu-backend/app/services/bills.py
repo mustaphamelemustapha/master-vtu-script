@@ -21,6 +21,7 @@ from app.providers.autosync_provider import AutosyncProvider
 from app.providers.boltnet_provider import BoltnetProvider
 from app.providers.telecom_abode_provider import TelecomAbodeProvider
 from app.providers.meledata_provider import MeleDataProvider
+from app.services.amigo import resolve_network_id
 
 @dataclass
 class ProviderResult:

@@ -86,7 +86,7 @@ class MeleDataProvider:
             logger.error("MeleData purchase_airtime error: %s", e)
             return {"status": False, "message": str(e)}
 
-    def purchase_data(self, network_id: int, plan_id: str, phone: str, reference: str) -> Dict[str, Any]:
+    def purchase_data(self, network_id: Any, plan_id: str, phone: str, reference: str) -> Dict[str, Any]:
         """
         Connects to Mele Data Data API per Developer Docs:
         POST /api/v1/developer/data/purchase
@@ -99,7 +99,10 @@ class MeleDataProvider:
             3: "glo",
             4: "9mobile"
         }
-        network_str = network_map.get(int(network_id), str(network_id).lower())
+        if str(network_id).isdigit():
+            network_str = network_map.get(int(network_id), str(network_id).lower())
+        else:
+            network_str = str(network_id).strip().lower()
 
         clean_plan_id = str(plan_id).strip()
         if ":" in clean_plan_id:
