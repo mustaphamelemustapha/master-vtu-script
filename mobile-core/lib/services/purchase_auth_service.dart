@@ -34,11 +34,27 @@ class PurchaseAuthService {
 
       final service = TransactionPinService(token: token);
 
+      // Check if user has set up a transaction PIN first; if not, route directly to setup
+      final pinStatus = await service.statusOrNull();
+      if (!context.mounted) return false;
+      if (pinStatus != null && !pinStatus.isSet) {
+        final setupSuccess = await _setupFlow(
+          context: context,
+          service: service,
+          reason: reason,
+          pinLength: pinStatus.pinLength,
+        );
+        if (!setupSuccess) {
+          PurchaseLoadingOverlay.hide();
+        }
+        return setupSuccess;
+      }
+
       final success = await _verifyFlow(
         context: context,
         service: service,
         reason: reason,
-        pinLength: 4, 
+        pinLength: pinStatus?.pinLength ?? 4, 
         preferredMethod: preferredMethod,
       );
       if (!success) {

@@ -18,6 +18,7 @@ import '../widgets/pin_entry_sheet.dart';
 
 import 'change_password_screen.dart';
 import 'change_pin_screen.dart';
+import 'set_pin_screen.dart';
 
 class SecurityScreen extends StatefulWidget {
   const SecurityScreen({super.key});
@@ -27,9 +28,23 @@ class SecurityScreen extends StatefulWidget {
 }
 
 class _SecurityScreenState extends State<SecurityScreen> {
+  bool? _isPinSet;
+
   @override
   void initState() {
     super.initState();
+    _fetchPinStatus();
+  }
+
+  Future<void> _fetchPinStatus() async {
+    final session = context.read<SessionController>();
+    final token = session.token ?? '';
+    if (token.isNotEmpty) {
+      final status = await TransactionPinService(token: token).statusOrNull();
+      if (mounted) {
+        setState(() => _isPinSet = status?.isSet);
+      }
+    }
   }
 
   @override
@@ -105,12 +120,26 @@ class _SecurityScreenState extends State<SecurityScreen> {
                           const Divider(height: 1, indent: 64, endIndent: 16),
                           _SecurityTile(
                             icon: Icons.dialpad_rounded,
-                            title: 'Change ${AppConfig.appName} PIN',
-                            subtitle: 'Update your 4-digit transaction PIN',
-                            onTap: () => Navigator.push(
-                              context,
-                              FastRoute(page: const ChangePinScreen()),
-                            ),
+                            title: _isPinSet == false
+                                ? 'Set ${AppConfig.appName} PIN'
+                                : 'Change ${AppConfig.appName} PIN',
+                            subtitle: _isPinSet == false
+                                ? 'Create your 4-digit transaction PIN'
+                                : 'Update your 4-digit transaction PIN',
+                            onTap: () async {
+                              if (_isPinSet == false) {
+                                await Navigator.push(
+                                  context,
+                                  FastRoute(page: const SetPinScreen()),
+                                );
+                              } else {
+                                await Navigator.push(
+                                  context,
+                                  FastRoute(page: const ChangePinScreen()),
+                                );
+                              }
+                              _fetchPinStatus();
+                            },
                           ),
                         ],
                       ),
