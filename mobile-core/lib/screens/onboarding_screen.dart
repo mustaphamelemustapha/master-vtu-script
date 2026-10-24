@@ -284,7 +284,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'DEDICATED ACCOUNT NUMBER',
                     style: TextStyle(
                       fontSize: 8.5,
@@ -293,9 +293,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       color: Colors.white54,
                     ),
                   ),
-                  SizedBox(height: 3),
-                  Text(
-                    '8141  1146  47',
+                  const SizedBox(height: 3),
+                  const Text(
+                    '9012  3456  78',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -312,10 +312,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'ACCOUNT HOLDER',
                     style: TextStyle(
                       fontSize: 8,
@@ -324,10 +324,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       color: Colors.white54,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
-                    'MELE DATA ENTERPRISE',
-                    style: TextStyle(
+                    '${AppConfig.appName} ENTERPRISE',
+                    style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,

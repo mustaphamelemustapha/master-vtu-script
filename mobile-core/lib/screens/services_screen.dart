@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../config.dart';
 import 'data_screen.dart';
 import 'airtime_screen.dart';
 import 'electricity_screen.dart';
@@ -259,8 +260,9 @@ class _SupportCard extends StatelessWidget {
   final bool isDark;
 
   Future<void> _launchSupport(BuildContext context) async {
-    final phone = '+2348141114647';
-    final url = Uri.parse('https://wa.me/${phone.replaceAll('+', '')}');
+    final phone = AppConfig.supportWhatsApp;
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final url = Uri.parse('https://wa.me/$cleanPhone');
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

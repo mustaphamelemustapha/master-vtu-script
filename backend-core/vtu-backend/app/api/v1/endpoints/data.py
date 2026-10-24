@@ -334,7 +334,7 @@ def list_data_plans(user: Optional[User] = Depends(get_optional_user), db: Sessi
     except Exception as sort_err:
         logger.warning("Failed to sort data plans: %s", sort_err)
         
-    logger.info("Returning %d active data plans for user %s", len(priced), user.email)
+    logger.info("Returning %d active data plans for user %s", len(priced), getattr(user, "email", "guest"))
     return priced
 
 

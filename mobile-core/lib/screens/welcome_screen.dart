@@ -394,15 +394,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                                 color: badgeText,
                                               ),
                                             ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              '• ₦439',
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                                color: const Color(0xFF10B981),
-                                              ),
-                                            ),
+
                                           ],
                                         ),
                                       ),
@@ -565,7 +557,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
-                                            'Airtel 1GB · ₦500',
+                                            'Airtel 1GB',
                                             style: GoogleFonts.plusJakartaSans(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
@@ -592,7 +584,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
-                                            'Glo 3GB · ₦1,200',
+                                            'Glo 3GB',
                                             style: GoogleFonts.plusJakartaSans(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,

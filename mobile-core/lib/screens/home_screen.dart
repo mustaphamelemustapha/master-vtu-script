@@ -451,8 +451,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _launchSupport() async {
-    final phone = '+2348141114647';
-    final url = Uri.parse('https://wa.me/${phone.replaceAll('+', '')}');
+    final phone = AppConfig.supportWhatsApp;
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final url = Uri.parse('https://wa.me/$cleanPhone');
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2367,7 +2368,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 40),
             Center(
               child: Text(
-                '${AppConfig.appName} v1.2.0 • SECURE & TRUSTED',
+                '${AppConfig.appName} v${AppConfig.appVersion} • SECURE & TRUSTED',
                 style: TextStyle(
                   color: muted.withValues(alpha: 0.4),
                   fontSize: 10,

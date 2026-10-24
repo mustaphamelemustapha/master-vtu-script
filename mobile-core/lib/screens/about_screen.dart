@@ -16,8 +16,8 @@ class AboutScreen extends StatefulWidget {
 }
 
 class _AboutScreenState extends State<AboutScreen> {
-  String _version = '1.2.0';
-  String _buildNumber = '1';
+  late String _version = BrandConfig.current.appVersion;
+  late String _buildNumber = BrandConfig.current.buildNumber;
 
   @override
   void initState() {
@@ -26,13 +26,21 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   Future<void> _loadPackageInfo() async {
-    final info = await PackageInfo.fromPlatform();
-    if (mounted) {
-      setState(() {
-        _version = info.version;
-        _buildNumber = info.buildNumber;
-      });
-    }
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) {
+        setState(() {
+          // Use brand config authoritative versioning so flavors remain decoupled
+          _version = BrandConfig.current.appVersion.isNotEmpty
+              ? BrandConfig.current.appVersion
+              : (info.version.isNotEmpty ? info.version : '1.0.0');
+
+          _buildNumber = BrandConfig.current.buildNumber.isNotEmpty
+              ? BrandConfig.current.buildNumber
+              : (info.buildNumber.isNotEmpty ? info.buildNumber : '1');
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -90,7 +98,7 @@ class _AboutScreenState extends State<AboutScreen> {
           // Version Info Cards
           _InfoCard(
             label: 'App Version',
-            value: 'V$_version',
+            value: 'v$_version (Build $_buildNumber)',
             cardBg: cardBg,
             textMain: textMain,
             textDim: textDim,

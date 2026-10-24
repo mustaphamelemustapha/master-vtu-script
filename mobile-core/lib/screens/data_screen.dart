@@ -165,8 +165,14 @@ class _DataScreenState extends State<DataScreen> {
     final netPlans = _networkPlans;
     final cats = netPlans.map((p) => _extractCategory(p)).toSet().toList();
     if (cats.isNotEmpty) {
-      if (_selectedCategory != null && !cats.contains(_selectedCategory)) {
-        _selectedCategory = null;
+      if (_selectedCategory == null || !cats.contains(_selectedCategory)) {
+        if (cats.contains('SME')) {
+          _selectedCategory = 'SME';
+        } else if (cats.contains('CORPORATE GIFTING')) {
+          _selectedCategory = 'CORPORATE GIFTING';
+        } else {
+          _selectedCategory = cats.first;
+        }
       }
     } else {
       _selectedCategory = null;
@@ -467,9 +473,10 @@ class _DataScreenState extends State<DataScreen> {
     
     final activeCat = _selectedCategory;
     if (activeCat != null) {
-      return plans.where((p) => _extractCategory(p) == activeCat).toList();
+      final filtered = plans.where((p) => _extractCategory(p) == activeCat).toList();
+      if (filtered.isNotEmpty) return filtered;
     }
-    return [];
+    return plans;
   }
 
   dynamic get _selectedPlan {
@@ -1387,7 +1394,7 @@ class _DataScreenState extends State<DataScreen> {
                     
                     const SizedBox(height: 24),
                     
-                    if (_selectedCategory == null)
+                    if (_selectedCategory == null && _networkPlans.isEmpty)
                       _buildSelectCategoryEmptyState(isDark)
                     else if (_loadingPlans && _plans.isEmpty)
                       Padding(

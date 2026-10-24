@@ -35,6 +35,11 @@ class BrandConfig {
   final String iconAssetPath;
   final String supportDomain;
   final String supportEmail;
+  final String supportPhone;
+  final String supportWhatsApp;
+  final String whatsappChannelUrl;
+  final String appVersion;
+  final String buildNumber;
   final String topicName;
   final String prefixName;
 
@@ -54,6 +59,11 @@ class BrandConfig {
     required this.iconAssetPath,
     required this.supportDomain,
     required this.supportEmail,
+    required this.supportPhone,
+    required this.supportWhatsApp,
+    required this.whatsappChannelUrl,
+    required this.appVersion,
+    required this.buildNumber,
     required this.topicName,
     required this.prefixName,
   });
@@ -81,6 +91,11 @@ class BrandConfig {
     iconAssetPath: 'assets/brand/meledata-icon.png',
     supportDomain: 'meledata.ng',
     supportEmail: 'mmtechglobe@gmail.com',
+    supportPhone: '+2348141114647',
+    supportWhatsApp: '+2348141114647',
+    whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbCanujEawdvqLAYu83T',
+    appVersion: '1.2.6',
+    buildNumber: '43',
     topicName: 'meledata_users',
     prefixName: 'meledata',
   );
@@ -102,6 +117,11 @@ class BrandConfig {
     iconAssetPath: 'assets/brand/mzdata-icon.png',
     supportDomain: 'mzdata.org',
     supportEmail: 'mmtechglobe@gmail.com',
+    supportPhone: '+2348141114647',
+    supportWhatsApp: '+2348141114647',
+    whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbCanujEawdvqLAYu83T',
+    appVersion: '1.0.0',
+    buildNumber: '1',
     topicName: 'mzdata_users',
     prefixName: 'mzdata',
   );
@@ -123,6 +143,11 @@ class BrandConfig {
     iconAssetPath: 'assets/brand/KullomaData.jpeg',
     supportDomain: 'kullomadata.com',
     supportEmail: 'kullomadata@gmail.com',
+    supportPhone: '+2348034283352',
+    supportWhatsApp: '+2348034283352',
+    whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbEIpZ0D8SE5t4kOUh2T',
+    appVersion: '1.0.0',
+    buildNumber: '1',
     topicName: 'kullomadata_users',
     prefixName: 'kullomadata',
   );

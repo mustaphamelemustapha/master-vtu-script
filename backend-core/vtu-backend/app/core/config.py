@@ -151,6 +151,10 @@ class Settings(BaseSettings):
     mzdata_base_url: str = "https://mzdata-1.onrender.com/api/v1"
     mzdata_api_key: str = ""
 
+    # MELE DATA API (Airtime & Data provider)
+    meledata_base_url: str = "https://api.meledata.ng/api/v1"
+    meledata_api_key: str = ""
+
     # Telecom Abode API
     telecom_abode_base_url: str = "https://telecomabode.com.ng/api"
     telecom_abode_api_key: str = ""

@@ -13,11 +13,27 @@ class SupportScreen extends StatelessWidget {
 
   Future<void> _launchWhatsApp(BuildContext context) async {
     final brand = BrandConfig.current;
-    final Uri url = Uri.parse("whatsapp://send?phone=2348141114647&text=Hello%20${Uri.encodeComponent(brand.appName)}%20Support");
+    final cleanPhone = brand.supportWhatsApp.replaceAll(RegExp(r'[^0-9]'), '');
+    final Uri url = Uri.parse("whatsapp://send?phone=$cleanPhone&text=Hello%20${Uri.encodeComponent(brand.appName)}%20Support");
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      final fallbackUrl = Uri.parse("https://wa.me/$cleanPhone?text=Hello%20${Uri.encodeComponent(brand.appName)}%20Support");
+      if (!await launchUrl(fallbackUrl, mode: LaunchMode.externalApplication)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not open WhatsApp. Make sure it is installed.')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _launchCall(BuildContext context) async {
+    final brand = BrandConfig.current;
+    final Uri url = Uri.parse("tel:${brand.supportPhone}");
     if (!await launchUrl(url)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open WhatsApp. Make sure it is installed.')),
+          const SnackBar(content: Text('Could not initiate phone call.')),
         );
       }
     }
@@ -26,7 +42,7 @@ class SupportScreen extends StatelessWidget {
   Future<void> _launchEmail(BuildContext context) async {
     final brand = BrandConfig.current;
     final Uri url = Uri.parse("mailto:${brand.supportEmail}?subject=${Uri.encodeComponent(brand.appName)}%20Support%20Request");
-    if (!await launchUrl(url)) {
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not open Mail app.')),
@@ -161,6 +177,20 @@ class SupportScreen extends StatelessWidget {
                             title: 'WhatsApp',
                             buttonText: 'Message',
                             onTap: () => _launchWhatsApp(context),
+                          ),
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                            indent: 20,
+                            endIndent: 20,
+                          ),
+                          _SupportTile(
+                            icon: Icons.phone_in_talk_rounded,
+                            iconColor: const Color(0xFF3B82F6),
+                            title: 'Phone Call',
+                            buttonText: 'Call',
+                            onTap: () => _launchCall(context),
                           ),
                           Divider(
                             height: 1,

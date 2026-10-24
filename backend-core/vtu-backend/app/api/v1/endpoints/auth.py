@@ -365,20 +365,33 @@ def delete_me(
 
 
 @router.get("/app-config")
-def app_config(db: Session = Depends(get_db)):
-    cfg = db.query(SystemSettings).first()
+def app_config(request: Request, db: Session = Depends(get_db)):
+    try:
+        cfg = db.query(SystemSettings).first()
+    except Exception as exc:
+        db.rollback()
+        logging.getLogger(__name__).warning("SystemSettings query failed: %s", exc)
+        cfg = None
+
+    from app.core.tenant import get_tenant_brand
+    brand = get_tenant_brand(request)
+    default_name = "KULLOMA DATA" if brand == "kullomadata" else ("MZ DATA" if brand == "mzdata" else settings.app_name)
+    default_msg = f"{default_name} is currently undergoing scheduled server upgrades. Services will resume shortly."
+    default_phone = "+2348034283352" if brand == "kullomadata" else "+2348141114647"
+    default_whatsapp = "+2348034283352" if brand == "kullomadata" else "+2348141114647"
+
     return {
-        "app_name": getattr(cfg, "app_name", None) or settings.app_name,
+        "app_name": getattr(cfg, "app_name", None) or default_name,
         "min_app_version": getattr(cfg, "min_app_version", None) or settings.min_app_version,
         "latest_app_version": getattr(cfg, "latest_app_version", None) or settings.latest_app_version,
-        "play_store_url": getattr(cfg, "play_store_url", None) or settings.play_store_url,
+        "play_store_url": getattr(cfg, "play_store_url", None) or ("https://play.google.com/store/apps/details?id=com.mmtech.kullomadata" if brand == "kullomadata" else settings.play_store_url),
         "app_store_url": getattr(cfg, "app_store_url", None) or settings.app_store_url,
         "maintenance_mode": bool(getattr(cfg, "maintenance_mode", False)),
-        "maintenance_message": getattr(cfg, "maintenance_message", None) or "Mele Data is currently undergoing scheduled server upgrades. Services will resume shortly.",
+        "maintenance_message": getattr(cfg, "maintenance_message", None) or default_msg,
         "release_notes": getattr(cfg, "release_notes", None) or "",
         "announcement_banner": getattr(cfg, "announcement_banner", None),
-        "support_phone": getattr(cfg, "support_phone", None),
-        "support_whatsapp": getattr(cfg, "support_whatsapp", None),
+        "support_phone": getattr(cfg, "support_phone", None) or default_phone,
+        "support_whatsapp": getattr(cfg, "support_whatsapp", None) or default_whatsapp,
     }
 
 

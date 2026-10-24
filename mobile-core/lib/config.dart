@@ -45,4 +45,10 @@ class AppConfig {
 
   static String get privacyUrl => brand.privacyUrl;
   static String get termsUrl => brand.termsUrl;
+  static String get supportPhone => brand.supportPhone;
+  static String get supportWhatsApp => brand.supportWhatsApp;
+  static String get supportEmail => brand.supportEmail;
+  static String get whatsappChannelUrl => brand.whatsappChannelUrl;
+  static String get appVersion => brand.appVersion;
+  static String get buildNumber => brand.buildNumber;
 }
