@@ -38,7 +38,10 @@ def _tx_age_seconds(tx: Transaction) -> float:
     now = datetime.now(timezone.utc)
     return max(0.0, (now - created).total_seconds())
 
+@router.post("/vtpass")
+@router.post("/vtpass/")
 @router.post("/vtpass/webhook")
+@router.post("/vtpass/webhook/")
 async def vtpass_webhook(request: Request, db: Session = Depends(get_db)):
     """
     VTPass Callback/Webhook endpoint.
@@ -84,7 +87,10 @@ async def vtpass_webhook(request: Request, db: Session = Depends(get_db)):
 async def get_raw_body(request: Request) -> bytes:
     return await request.body()
 
+@router.post("/paystack")
+@router.post("/paystack/")
 @router.post("/paystack/webhook")
+@router.post("/paystack/webhook/")
 def paystack_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), db: Session = Depends(get_db)):
     signature = request.headers.get("x-paystack-signature")
     if not signature:
@@ -186,6 +192,9 @@ def paystack_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), 
 
 
 @router.post("/smeplug")
+@router.post("/smeplug/")
+@router.post("/smeplug/webhook")
+@router.post("/smeplug/webhook/")
 def smeplug_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), db: Session = Depends(get_db)):
     """
     SMEPlug Webhook Handler
@@ -313,6 +322,9 @@ def smeplug_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), d
     return {"status": "ok"}
 
 @router.post("/monnify")
+@router.post("/monnify/")
+@router.post("/monnify/webhook")
+@router.post("/monnify/webhook/")
 def monnify_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), db: Session = Depends(get_db)):
     signature = request.headers.get("monnify-signature")
     if not signature:
@@ -478,6 +490,9 @@ def monnify_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), d
 
 
 @router.post("/billstack")
+@router.post("/billstack/")
+@router.post("/billstack/webhook")
+@router.post("/billstack/webhook/")
 def billstack_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), db: Session = Depends(get_db)):
     signature = request.headers.get("x-billstack-signature") or request.headers.get("billstack-signature")
     body = raw_body
@@ -699,6 +714,9 @@ def billstack_webhook(request: Request, raw_body: bytes = Depends(get_raw_body),
 
 
 @router.post("/autosync")
+@router.post("/autosync/")
+@router.post("/autosync/webhook")
+@router.post("/autosync/webhook/")
 def autosync_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), db: Session = Depends(get_db)):
     """
     Autosync Webhook Handler
@@ -818,6 +836,9 @@ def autosync_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), 
     return "ok"
 
 @router.post("/boltnet")
+@router.post("/boltnet/")
+@router.post("/boltnet/webhook")
+@router.post("/boltnet/webhook/")
 def boltnet_webhook(request: Request, raw_body: bytes = Depends(get_raw_body), db: Session = Depends(get_db)):
     """
     Boltnet Webhook Handler

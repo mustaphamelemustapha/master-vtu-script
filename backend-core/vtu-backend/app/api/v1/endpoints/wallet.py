@@ -195,12 +195,33 @@ def _extract_paystack_email(data: dict) -> str:
 
 
 def _resolve_paystack_transfer_user(db: Session, data: dict) -> User | None:
+    # 1. Check VirtualAccount table by receiver account number (most precise for dedicated virtual accounts)
+    account_num = None
+    if isinstance(data.get("dedicated_account"), dict):
+        account_num = data.get("dedicated_account", {}).get("account_number")
+    if not account_num and isinstance(data.get("authorization"), dict):
+        account_num = data.get("authorization", {}).get("receiver_bank_account_number")
+    if not account_num:
+        account_num = data.get("receiver_account_number") or data.get("account_number")
+    if account_num:
+        clean_acc = str(account_num).strip()
+        v_acc = db.query(VirtualAccount).filter(
+            VirtualAccount.account_number == clean_acc,
+            VirtualAccount.provider == VirtualAccountProvider.PAYSTACK,
+        ).first()
+        if v_acc and v_acc.user_id:
+            user = db.query(User).filter(User.id == v_acc.user_id).first()
+            if user:
+                return user
+
+    # 2. Check by customer email
     email = _extract_paystack_email(data)
     if email:
         user = db.query(User).filter(User.email == email).first()
         if user:
             return user
 
+    # 3. Check by customer phone number
     customer = data.get("customer") or {}
     metadata = data.get("metadata") or {}
     authorization = data.get("authorization") or {}
