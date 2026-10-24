@@ -310,3 +310,27 @@ class PayCommissionRequest(BaseModel):
     ambassador_id: int
     vendor_id: int
     commission_type: str # '10_PERCENT' or '50GB_MILESTONE'
+
+
+class UpgradeApiUserResponse(BaseModel):
+    user_id: int
+    is_developer: bool
+    developer_status: str
+    role: str
+    api_public_key: Optional[str] = None
+    api_secret_key: Optional[str] = None
+
+
+class UserPricingOverrideCreate(BaseModel):
+    data_plan_id: int
+    custom_price: Decimal
+
+
+class UserPricingOverrideOut(BaseModel):
+    id: int
+    user_id: int
+    data_plan_id: int
+    custom_price: Decimal
+
+    class Config:
+        orm_mode = True

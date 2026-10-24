@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Any
 from sqlalchemy.orm import Session
 from app.models import PricingRule, PricingRole, DataPlan, UserRole
 
@@ -62,6 +63,22 @@ def apply_margin(base_price: Decimal, margin: Decimal, margin_type: str) -> Deci
 
 
 def get_price_for_user(db: Session, plan: DataPlan, role: Any, is_developer: bool = False) -> Decimal:
+    # 0. Check custom per-user pricing override first (takes highest precedence)
+    user_id = getattr(role, "id", None)
+    if user_id is None and isinstance(role, int):
+        user_id = role
+    if user_id:
+        try:
+            from app.models.user_pricing_override import UserPricingOverride
+            override = db.query(UserPricingOverride).filter(
+                UserPricingOverride.user_id == user_id,
+                UserPricingOverride.data_plan_id == plan.id
+            ).first()
+            if override:
+                return Decimal(str(override.custom_price))
+        except Exception:
+            pass
+
     # 1. Check if user is accessing as an API developer, or has developer flag
     if is_developer or getattr(role, "is_developer", False) or str(getattr(role, "role", role)).lower() in ("developer", "api"):
         api_price = getattr(plan, "api_price", None)

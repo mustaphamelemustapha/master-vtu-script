@@ -264,31 +264,43 @@ def list_data_plans(user: Optional[User] = Depends(get_optional_user), db: Sessi
         except Exception:
             rule_map = {}
     
+    user_overrides = {}
+    if user and getattr(user, "id", None):
+        try:
+            from app.models.user_pricing_override import UserPricingOverride
+            overrides = db.query(UserPricingOverride).filter(UserPricingOverride.user_id == user.id).all()
+            user_overrides = {o.data_plan_id: Decimal(str(o.custom_price)) for o in overrides}
+        except Exception as ov_exc:
+            logger.warning("Failed to fetch user pricing overrides: %s", ov_exc)
+
     priced = []
     for plan in plans:
         try:
-            # 1. Calculate price safely
-            display = getattr(plan, "display_price", None)
-            agent_price = getattr(plan, "agent_price", None)
-            base = Decimal(str(plan.base_price if plan.base_price is not None else "0"))
-            
-            if pricing_role is not None and str(pricing_role).lower() in ("reseller", "agent") and agent_price is not None:
-                price = Decimal(str(agent_price))
-            elif display is not None:
-                price = Decimal(str(display))
+            if plan.id in user_overrides:
+                price = user_overrides[plan.id]
             else:
-                rule = rule_map.get(str(plan.network or "").strip().lower())
-                margin = Decimal("0")
-                if rule and getattr(rule, "margin", None) is not None:
-                    try:
-                        margin = Decimal(str(rule.margin))
-                    except Exception:
-                        margin = Decimal("0")
-                margin_type = str(getattr(rule, "margin_type", None) or "fixed").strip().lower()
-                if margin_type == "percentage":
-                    price = base + (base * margin / Decimal("100"))
+                # 1. Calculate price safely
+                display = getattr(plan, "display_price", None)
+                agent_price = getattr(plan, "agent_price", None)
+                base = Decimal(str(plan.base_price if plan.base_price is not None else "0"))
+                
+                if pricing_role is not None and str(pricing_role).lower() in ("reseller", "agent") and agent_price is not None:
+                    price = Decimal(str(agent_price))
+                elif display is not None:
+                    price = Decimal(str(display))
                 else:
-                    price = base + margin
+                    rule = rule_map.get(str(plan.network or "").strip().lower())
+                    margin = Decimal("0")
+                    if rule and getattr(rule, "margin", None) is not None:
+                        try:
+                            margin = Decimal(str(rule.margin))
+                        except Exception:
+                            margin = Decimal("0")
+                    margin_type = str(getattr(rule, "margin_type", None) or "fixed").strip().lower()
+                    if margin_type == "percentage":
+                        price = base + (base * margin / Decimal("100"))
+                    else:
+                        price = base + margin
         except Exception as price_err:
             logger.warning("Pricing calculation error for plan %s: %s", plan.id, price_err)
             price = Decimal(str(getattr(plan, "display_price", None) or getattr(plan, "base_price", None) or "0"))
@@ -387,7 +399,7 @@ def _buy_data_impl(request: Request, payload: BuyDataRequest, user: User, db: Se
 
     enforce_purchase_limits(db, user_id=user.id, amount=Decimal(str(plan.base_price)), tx_type="data")
     
-    price = get_price_for_user(db, plan, user.role)
+    price = get_price_for_user(db, plan, user)
     
     # Apply promo discount if provided
     user_promo = None
