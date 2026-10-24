@@ -11,6 +11,7 @@ class UserRole(str, enum.Enum):
     AMBASSADOR = "ambassador"
     ADMIN = "admin"
     USER = "customer"
+    RESELLER = "agent"
 
 
 class User(Base, TimestampMixin):
