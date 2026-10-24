@@ -309,9 +309,28 @@ def test_provider_connection(payload: TestProviderRequest, db: Session = Depends
         if not base_url:
             return {"status": False, "message": "API Base URL is required to test custom provider connection."}
         headers = {"Authorization": f"Bearer {api_key}", "X-API-Key": api_key} if api_key else {}
-        for endpoint in ["/developer/wallet/balance", "/developer/user", "/wallet/balance", "/account/balance", "/balance", "/user", ""]:
+        
+        clean_base = base_url.rstrip("/")
+        endpoints_to_try = []
+        if not clean_base.endswith("/api/v1"):
+            api_base = f"{clean_base}/api/v1"
+            endpoints_to_try.extend([
+                f"{api_base}/developer/wallet/balance",
+                f"{api_base}/developer/user",
+                f"{api_base}/wallet/balance"
+            ])
+        endpoints_to_try.extend([
+            f"{clean_base}/developer/wallet/balance",
+            f"{clean_base}/developer/user",
+            f"{clean_base}/wallet/balance",
+            f"{clean_base}/account/balance",
+            f"{clean_base}/balance",
+            f"{clean_base}/user",
+            clean_base
+        ])
+
+        for test_url in endpoints_to_try:
             try:
-                test_url = f"{base_url}{endpoint}"
                 resp = requests.get(test_url, headers=headers, timeout=10)
                 if resp.status_code in (200, 201):
                     data = resp.json() if "application/json" in resp.headers.get("content-type", "") else {"text": resp.text}

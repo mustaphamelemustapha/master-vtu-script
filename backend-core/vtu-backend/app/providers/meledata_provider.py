@@ -25,12 +25,13 @@ class MeleDataProvider:
         _db = db or SessionLocal()
         try:
             db_prov = _db.query(IntegrationProvider).filter(IntegrationProvider.identifier == "meledata").first()
-            if db_prov and db_prov.is_active:
-                self.base_url = str(base_url or db_prov.base_url or settings.meledata_base_url).rstrip("/")
-                self.api_key = api_key or db_prov.api_key or settings.meledata_api_key
-            else:
-                self.base_url = str(base_url or settings.meledata_base_url).rstrip("/")
-                self.api_key = api_key or settings.meledata_api_key
+            raw_url = str(base_url or (db_prov.base_url if db_prov else None) or settings.meledata_base_url or "https://api.meledata.ng/api/v1").strip().rstrip("/")
+            if raw_url.endswith("/developer"):
+                raw_url = raw_url[:-10].rstrip("/")
+            if not raw_url.endswith("/api/v1"):
+                raw_url = f"{raw_url}/api/v1"
+            self.base_url = raw_url
+            self.api_key = api_key or (db_prov.api_key if db_prov else None) or settings.meledata_api_key
         finally:
             if db is None:
                 _db.close()
@@ -43,12 +44,13 @@ class MeleDataProvider:
         }
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+            headers["X-API-Key"] = self.api_key
         return headers
 
     def purchase_airtime(self, network: str, phone: str, amount: float, reference: str) -> Dict[str, Any]:
         """
         Connects to Mele Data Airtime API per Developer Docs:
-        POST /developer/airtime/purchase
+        POST /api/v1/developer/airtime/purchase
         Payload: { "network": "mtn", "phone_number": "...", "amount": 500, "reference": "..." }
         """
         url = f"{self.base_url}/developer/airtime/purchase"
@@ -61,6 +63,12 @@ class MeleDataProvider:
 
         try:
             response = _MELEDATA_CLIENT.post(url, json=payload, headers=self._get_headers())
+            if response.status_code == 404:
+                alt_url = url.replace("/api/v1/developer", "/developer") if "/api/v1/developer" in url else url.replace("/developer", "/api/v1/developer")
+                if alt_url != url:
+                    logger.warning("MeleData airtime 404 on %s, trying %s", url, alt_url)
+                    response = _MELEDATA_CLIENT.post(alt_url, json=payload, headers=self._get_headers())
+
             logger.info(
                 "MeleData POST /developer/airtime/purchase network=%s phone=%s amount=%s status=%d",
                 network, phone, amount, response.status_code
@@ -81,7 +89,7 @@ class MeleDataProvider:
     def purchase_data(self, network_id: int, plan_id: str, phone: str, reference: str) -> Dict[str, Any]:
         """
         Connects to Mele Data Data API per Developer Docs:
-        POST /developer/data/purchase
+        POST /api/v1/developer/data/purchase
         """
         url = f"{self.base_url}/developer/data/purchase"
 
@@ -93,21 +101,30 @@ class MeleDataProvider:
         }
         network_str = network_map.get(int(network_id), str(network_id).lower())
 
-        if ":" in str(plan_id):
-            plan_id = str(plan_id).split(":")[-1]
+        clean_plan_id = str(plan_id).strip()
+        if ":" in clean_plan_id:
+            clean_plan_id = clean_plan_id.split(":")[-1]
+        elif clean_plan_id.startswith("meledata.") and clean_plan_id.count(".") >= 2:
+            clean_plan_id = clean_plan_id.split(".")[-1]
 
         payload = {
             "network": network_str,
             "phone_number": str(phone),
-            "plan_id": int(plan_id) if str(plan_id).isdigit() else plan_id,
+            "plan_id": int(clean_plan_id) if clean_plan_id.isdigit() else clean_plan_id,
             "reference": str(reference)
         }
 
         try:
             response = _MELEDATA_CLIENT.post(url, json=payload, headers=self._get_headers())
+            if response.status_code == 404:
+                alt_url = url.replace("/api/v1/developer", "/developer") if "/api/v1/developer" in url else url.replace("/developer", "/api/v1/developer")
+                if alt_url != url:
+                    logger.warning("MeleData data 404 on %s, trying %s", url, alt_url)
+                    response = _MELEDATA_CLIENT.post(alt_url, json=payload, headers=self._get_headers())
+
             logger.info(
                 "MeleData POST /developer/data/purchase network=%s plan=%s phone=%s status=%d",
-                network_str, plan_id, phone, response.status_code
+                network_str, clean_plan_id, phone, response.status_code
             )
 
             try:

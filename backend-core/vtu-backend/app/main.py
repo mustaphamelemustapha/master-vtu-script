@@ -868,6 +868,14 @@ def _ensure_default_integrations() -> None:
                 "is_active": bool(getattr(settings, "telecom_abode_api_key", "") or getattr(settings, "telecom_abode_enabled", False)),
                 "supported_services": ["airtime", "data", "cable"],
             },
+            {
+                "name": "Mele Data",
+                "identifier": "meledata",
+                "base_url": getattr(settings, "meledata_base_url", "https://api.meledata.ng/api/v1"),
+                "api_key": getattr(settings, "meledata_api_key", "") or "",
+                "is_active": bool(getattr(settings, "meledata_api_key", "")),
+                "supported_services": ["airtime", "data"],
+            },
         ]
 
         for spec in providers_spec:
@@ -879,9 +887,19 @@ def _ensure_default_integrations() -> None:
                 if spec["api_key"]:
                     existing.api_key = spec["api_key"]
                     existing.is_active = True
-                if spec["base_url"]:
+                if spec["base_url"] and not existing.base_url:
                     existing.base_url = spec["base_url"]
                 existing.supported_services = spec["supported_services"]
+
+        # Ensure meledata base_url has /api/v1 in database
+        mele_prov = db.query(IntegrationProvider).filter(IntegrationProvider.identifier == "meledata").first()
+        if mele_prov and mele_prov.base_url:
+            clean_mele_url = mele_prov.base_url.rstrip("/")
+            if clean_mele_url.endswith("/developer"):
+                clean_mele_url = clean_mele_url[:-10].rstrip("/")
+            if not clean_mele_url.endswith("/api/v1"):
+                mele_prov.base_url = f"{clean_mele_url}/api/v1"
+                db.commit()
 
         gateways_spec = [
             {
