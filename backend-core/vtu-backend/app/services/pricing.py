@@ -28,10 +28,22 @@ def parse_pricing_key(network: str) -> dict:
 
 def get_margin_for_key(db: Session, key: str, role: PricingRole) -> tuple[Decimal, str]:
     """Return (margin_amount, margin_type) for a pricing key and role."""
-    rule = db.query(PricingRule).filter(
-        PricingRule.network == str(key or "").strip().lower(),
-        PricingRule.role == role,
-    ).first()
+    rule = None
+    try:
+        rule = db.query(PricingRule).filter(
+            PricingRule.network == str(key or "").strip().lower(),
+            PricingRule.role == role,
+        ).first()
+    except Exception:
+        try:
+            from sqlalchemy import cast, String
+            role_val = getattr(role, "value", str(role)).lower()
+            rule = db.query(PricingRule).filter(
+                PricingRule.network == str(key or "").strip().lower(),
+                cast(PricingRule.role, String) == role_val,
+            ).first()
+        except Exception:
+            rule = None
     if not rule:
         return Decimal("0"), "fixed"
     margin_type = str(getattr(rule, "margin_type", None) or "fixed").strip().lower()

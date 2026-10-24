@@ -256,6 +256,13 @@ def list_data_plans(user: Optional[User] = Depends(get_optional_user), db: Sessi
         rule_map = {str(r.network or "").strip().lower(): r for r in all_rules}
     except Exception as rule_exc:
         logger.warning("Failed to load pricing rules: %s", rule_exc)
+        try:
+            from sqlalchemy import cast, String
+            role_val = getattr(pricing_role, "value", str(pricing_role)).lower()
+            all_rules = db.query(PricingRule).filter(cast(PricingRule.role, String) == role_val).all()
+            rule_map = {str(r.network or "").strip().lower(): r for r in all_rules}
+        except Exception:
+            rule_map = {}
     
     priced = []
     for plan in plans:
