@@ -1366,63 +1366,71 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            image: profileImageUrl != null && profileImageUrl.isNotEmpty
-                                ? DecorationImage(
-                                    image: NetworkImage(profileImageUrl),
-                                    fit: BoxFit.cover,
-                                  )
-                                : null,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          child: profileImageUrl != null && profileImageUrl.isNotEmpty ? null : Center(
-                            child: Text(
-                              initials,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              image: profileImageUrl != null && profileImageUrl.isNotEmpty
+                                  ? DecorationImage(
+                                      image: NetworkImage(profileImageUrl),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : null,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            child: profileImageUrl != null && profileImageUrl.isNotEmpty ? null : Center(
+                              child: Text(
+                                initials,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Hi, ${name.split(" ").first}',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              ),
-                            ),
-                            Row(
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isDeveloper
-                                      ? '${AppConfig.appName} Developer'
-                                      : isAgent
-                                          ? '${AppConfig.appName} Agent'
-                                          : isAdmin
-                                              ? '${AppConfig.appName} Admin'
-                                              : AppConfig.appName,
+                                  'Hi, ${name.split(" ").first}',
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
                                   ),
                                 ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.verified_rounded,
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        isDeveloper
+                                            ? '${AppConfig.appName} Developer'
+                                            : isAgent
+                                                ? '${AppConfig.appName} Agent'
+                                                : isAdmin
+                                                    ? '${AppConfig.appName} Admin'
+                                                    : AppConfig.appName,
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.verified_rounded,
                                   size: 13,
                                   color: isAgent
                                       ? const Color(0xFFF59E0B)
@@ -1513,8 +1521,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
+                ),
+                    const SizedBox(width: 8),
                     Row(
                       children: [
                         Container(
