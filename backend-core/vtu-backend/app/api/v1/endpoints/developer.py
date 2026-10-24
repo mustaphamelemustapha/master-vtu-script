@@ -346,7 +346,7 @@ def list_data_plans(user: User = Depends(get_developer_user), db: Session = Depe
     plans = db.query(DataPlan).filter(DataPlan.is_active == True).all()
     result = []
     for plan in plans:
-        price = get_price_for_user(db, plan, user)
+        price = get_price_for_user(db, plan, user, is_developer=True)
         result.append({
             "plan_id": plan.id,
             "plan_code": plan.plan_code,
@@ -413,7 +413,7 @@ def developer_buy_data(request: Request, payload: DeveloperDataPurchaseRequest, 
     if not plan:
         raise DeveloperAPIException("Active data plan not found. Please provide a valid plan ID or system code.", 404)
 
-    price = get_price_for_user(db, plan, user.role)
+    price = get_price_for_user(db, plan, user, is_developer=True)
     is_test = getattr(user, "is_test_mode", False)
 
     if is_test:

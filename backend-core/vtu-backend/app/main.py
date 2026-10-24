@@ -763,6 +763,8 @@ def _ensure_data_plan_dispatch_columns() -> None:
             statements.append("ALTER TABLE data_plans ADD COLUMN dispatch_count INTEGER NOT NULL DEFAULT 1")
         if "dispatch_plan_id" not in cols:
             statements.append("ALTER TABLE data_plans ADD COLUMN dispatch_plan_id VARCHAR(64)")
+        if "api_price" not in cols:
+            statements.append("ALTER TABLE data_plans ADD COLUMN api_price NUMERIC(12, 2) DEFAULT NULL")
 
         if not statements:
             return

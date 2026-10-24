@@ -158,6 +158,8 @@ class DataPlanUpdate(BaseModel):
     clear_display_price: bool = False
     agent_price: Optional[Decimal] = None
     clear_agent_price: bool = False
+    api_price: Optional[Decimal] = None
+    clear_api_price: bool = False
     provider: Optional[str] = None
     provider_plan_id: Optional[str] = None
     data_type: Optional[str] = None

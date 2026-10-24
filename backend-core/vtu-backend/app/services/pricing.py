@@ -61,8 +61,18 @@ def apply_margin(base_price: Decimal, margin: Decimal, margin_type: str) -> Deci
     return base + m
 
 
-def get_price_for_user(db: Session, plan: DataPlan, role: UserRole) -> Decimal:
-    pricing_role = pricing_role_for_user(role)
+def get_price_for_user(db: Session, plan: DataPlan, role: Any, is_developer: bool = False) -> Decimal:
+    # 1. Check if user is accessing as an API developer, or has developer flag
+    if is_developer or getattr(role, "is_developer", False) or str(getattr(role, "role", role)).lower() in ("developer", "api"):
+        api_price = getattr(plan, "api_price", None)
+        if api_price is not None:
+            try:
+                return Decimal(api_price)
+            except Exception:
+                pass
+
+    user_role = getattr(role, "role", role)
+    pricing_role = pricing_role_for_user(user_role)
     
     if pricing_role == PricingRole.RESELLER:
         agent_price = getattr(plan, "agent_price", None)
