@@ -60,8 +60,8 @@ android {
             dimension = "brand"
             applicationId = "com.kullomadata.app"
             resValue("string", "app_name", "KULLOMA DATA")
-            versionCode = 2
-            versionName = "1.0.1"
+            versionCode = 50
+            versionName = "1.0.2"
         }
     }
 
