@@ -146,8 +146,8 @@ class BrandConfig {
     supportPhone: '+2348034283352',
     supportWhatsApp: '+2348034283352',
     whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbEIpZ0D8SE5t4kOUh2T',
-    appVersion: '1.0.0',
-    buildNumber: '1',
+    appVersion: '1.0.1',
+    buildNumber: '2',
     topicName: 'kullomadata_users',
     prefixName: 'kullomadata',
   );
