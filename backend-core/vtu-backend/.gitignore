@@ -10,4 +10,5 @@ venv/
 .env.*
 .DS_Store
 
-firebase-adminsdk.json
+firebase-adminsdk*.json
+*.base64.txt
