@@ -450,6 +450,8 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     required List<ReceiptField> fields,
   }) {
     if (status != 'failed') {
+      ApiClient.invalidate('/transactions/me');
+      ApiClient.invalidate('/wallet/me');
       context.read<SessionController>().refreshBalance();
     }
     final ok = status == 'success';

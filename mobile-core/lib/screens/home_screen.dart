@@ -525,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final txService = TransactionsService(token: token);
     _walletFuture = service.getWallet(forceRefresh: true);
     _accountsFuture = service.getBankAccounts(forceRefresh: forceRefresh);
-    _transactionsFuture = txService.getTransactions(forceRefresh: forceRefresh);
+    _transactionsFuture = txService.getTransactions(forceRefresh: true);
     _notificationsFuture = _loadNotifications(token);
     _walletFuture!.then((data) {
       if (!mounted || dashboardKey != _activeDashboardKey) return;

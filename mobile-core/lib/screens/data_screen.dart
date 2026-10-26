@@ -197,9 +197,9 @@ class _DataScreenState extends State<DataScreen> {
       _loadingPlans = false;
       _autoSelectAvailableNetwork();
       _syncCategoryForNetwork(_network);
-      _loadPlans(silent: true);
+      _loadPlans(silent: true, forceRefresh: true);
     } else {
-      _loadPlans(silent: false);
+      _loadPlans(silent: false, forceRefresh: true);
     }
   }
 
@@ -879,6 +879,8 @@ class _DataScreenState extends State<DataScreen> {
     final status = ok ? 'success' : (pending ? 'pending' : 'failed');
 
     if (status != 'failed') {
+      ApiClient.invalidate('/transactions/me');
+      ApiClient.invalidate('/wallet/me');
       context.read<SessionController>().refreshBalance();
     }
 

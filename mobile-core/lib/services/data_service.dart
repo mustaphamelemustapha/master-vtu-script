@@ -34,33 +34,38 @@ class DataService {
   static void clearCache() {
     _memoryCache = [];
     _lastFetchTime = null;
+    ApiClient.invalidate('/data/plans');
     SharedPreferences.getInstance().then((p) => p.remove(_prefsKey)).catchError((_) => false);
   }
 
   Future<List<dynamic>> getPlans({bool forceRefresh = false}) async {
-    // 1. Return in-memory cache immediately if available and fresh
-    if (!forceRefresh && _memoryCache.isNotEmpty) {
+    if (forceRefresh) {
+      ApiClient.invalidate('/data/plans');
+      return await _fetchAndCache(silent: false, forceRefresh: true);
+    }
+
+    // 1. Return in-memory cache immediately if available
+    if (_memoryCache.isNotEmpty) {
       final age = _lastFetchTime != null
           ? DateTime.now().difference(_lastFetchTime!).inSeconds
           : 999;
-      // If older than 90s, silently sync in background without blocking UI
-      if (age > 90) {
-        _fetchAndCache(silent: true).ignore();
+      if (age > 15) {
+        _fetchAndCache(silent: true, forceRefresh: true).ignore();
       }
       return _memoryCache;
     }
 
     // 2. Check disk cache if in-memory is empty
-    if (!forceRefresh && _memoryCache.isEmpty) {
+    if (_memoryCache.isEmpty) {
       await initCache();
       if (_memoryCache.isNotEmpty) {
-        _fetchAndCache(silent: true).ignore();
+        _fetchAndCache(silent: true, forceRefresh: true).ignore();
         return _memoryCache;
       }
     }
 
     // 3. Fast network fetch with 6s timeout
-    return await _fetchAndCache(silent: false, forceRefresh: forceRefresh);
+    return await _fetchAndCache(silent: false, forceRefresh: true);
   }
 
   Future<List<dynamic>> _fetchAndCache({

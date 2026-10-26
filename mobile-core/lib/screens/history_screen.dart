@@ -60,7 +60,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     if (token.isNotEmpty && (token != _activeToken || tickChanged)) {
       _activeToken = token;
-      _reload(forceRefresh: tickChanged);
+      _reload(forceRefresh: true);
     }
   }
 
