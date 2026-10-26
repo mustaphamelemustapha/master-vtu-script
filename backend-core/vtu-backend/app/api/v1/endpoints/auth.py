@@ -384,7 +384,7 @@ def app_config(request: Request, db: Session = Depends(get_db)):
         "app_name": getattr(cfg, "app_name", None) or default_name,
         "min_app_version": getattr(cfg, "min_app_version", None) or settings.min_app_version,
         "latest_app_version": getattr(cfg, "latest_app_version", None) or settings.latest_app_version,
-        "play_store_url": getattr(cfg, "play_store_url", None) or ("https://play.google.com/store/apps/details?id=com.mmtech.kullomadata" if brand == "kullomadata" else settings.play_store_url),
+        "play_store_url": getattr(cfg, "play_store_url", None) or ("https://play.google.com/store/apps/details?id=com.kullomadata.app" if brand == "kullomadata" else settings.play_store_url),
         "app_store_url": getattr(cfg, "app_store_url", None) or settings.app_store_url,
         "maintenance_mode": bool(getattr(cfg, "maintenance_mode", False)),
         "maintenance_message": getattr(cfg, "maintenance_message", None) or default_msg,

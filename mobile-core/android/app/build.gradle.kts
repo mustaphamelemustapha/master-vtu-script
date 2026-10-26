@@ -58,7 +58,7 @@ android {
         }
         create("kullomadata") {
             dimension = "brand"
-            applicationId = "com.mmtech.kullomadata"
+            applicationId = "com.kullomadata.app"
             resValue("string", "app_name", "KULLOMA DATA")
             versionCode = 2
             versionName = "1.0.1"
