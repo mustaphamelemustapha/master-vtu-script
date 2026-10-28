@@ -274,88 +274,81 @@ def get_bank_transfer_accounts(request: Request = None, user: User = Depends(get
 
     # 1. Fetch/Create Paystack Dedicated Account if Enabled
     if is_gateway_active(db, "paystack", settings.paystack_dedicated_enabled):
-        db_paystack = db.query(VirtualAccount).filter(
-            VirtualAccount.user_id == user.id,
-            VirtualAccount.provider == VirtualAccountProvider.PAYSTACK
-        ).all()
-        if db_paystack:
-            for db_acc in db_paystack:
-                if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
-                    all_accounts.append({
-                        "bank_name": db_acc.bank_name,
-                        "account_number": db_acc.account_number,
-                        "account_name": db_acc.account_name,
-                    })
-        else:
-            phone = _to_paystack_phone(user.phone_number)
-            try:
-                first = (user.full_name or "").strip().split(" ")[0] or "Mele"
-                last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
-                dedicated = get_or_create_dedicated_account(
-                    email=user.email,
-                    first_name=first,
-                    last_name=last,
-                    phone=phone,
-                )
-                paystack_accs = _parse_paystack_dedicated_account(dedicated)
-                if paystack_accs:
-                    for acc in paystack_accs:
-                        bank_slug = acc["bank_name"].lower().replace(" ", "_")
-                        db_acc = VirtualAccount(
+        try:
+            db_paystack = db.query(VirtualAccount).filter(
+                VirtualAccount.user_id == user.id,
+                VirtualAccount.provider == VirtualAccountProvider.PAYSTACK
+            ).all()
+            if db_paystack:
+                for db_acc in db_paystack:
+                    if db_acc.status == VirtualAccountStatus.ACTIVE and db_acc.account_number:
+                        all_accounts.append({
+                            "bank_name": db_acc.bank_name,
+                            "account_number": db_acc.account_number,
+                            "account_name": db_acc.account_name,
+                        })
+            else:
+                phone = _to_paystack_phone(user.phone_number)
+                try:
+                    first = (user.full_name or "").strip().split(" ")[0] or "Mele"
+                    last = " ".join((user.full_name or "").strip().split(" ")[1:]) or first
+                    dedicated = get_or_create_dedicated_account(
+                        email=user.email,
+                        first_name=first,
+                        last_name=last,
+                        phone=phone,
+                    )
+                    paystack_accs = _parse_paystack_dedicated_account(dedicated)
+                    if paystack_accs:
+                        for acc in paystack_accs:
+                            bank_slug = acc["bank_name"].lower().replace(" ", "_")
+                            db_acc = VirtualAccount(
+                                user_id=user.id,
+                                provider=VirtualAccountProvider.PAYSTACK,
+                                account_number=acc["account_number"],
+                                account_name=acc["account_name"],
+                                bank_name=acc["bank_name"],
+                                bank_code="000",
+                                customer_reference=f"{account_reference}_paystack_{bank_slug}",
+                                reservation_reference=f"paystack_{user.id}_{bank_slug}_{secrets.token_hex(4)}",
+                                status=VirtualAccountStatus.ACTIVE,
+                            )
+                            db.add(db_acc)
+                        db.commit()
+                        all_accounts.extend(paystack_accs)
+                except PaystackError as exc:
+                    detail = str(exc)
+                    lower_detail = detail.lower()
+                    if (not phone) and ("phone" in lower_detail or "mobile" in lower_detail):
+                        requires_phone = True
+                    else:
+                        requires_kyc = True
+                    messages.append(f"Paystack: {detail}")
+                    
+                    # Cache failure to prevent retry loop
+                    try:
+                        db.add(VirtualAccount(
                             user_id=user.id,
                             provider=VirtualAccountProvider.PAYSTACK,
-                            account_number=acc["account_number"],
-                            account_name=acc["account_name"],
-                            bank_name=acc["bank_name"],
+                            account_number="",
+                            account_name="Failed",
+                            bank_name="Paystack",
                             bank_code="000",
-                            customer_reference=f"{account_reference}_paystack_{bank_slug}",
-                            reservation_reference=f"paystack_{user.id}_{bank_slug}_{secrets.token_hex(4)}",
-                            status=VirtualAccountStatus.ACTIVE,
-                        )
-                        db.add(db_acc)
-                    db.commit()
-                    all_accounts.extend(paystack_accs)
-            except PaystackError as exc:
-                detail = str(exc)
-                lower_detail = detail.lower()
-                if (not phone) and ("phone" in lower_detail or "mobile" in lower_detail):
-                    requires_phone = True
-                else:
+                            customer_reference=f"failed_{secrets.token_hex(4)}",
+                            reservation_reference=f"failed_{secrets.token_hex(4)}",
+                            status=VirtualAccountStatus.INACTIVE,
+                        ))
+                        db.commit()
+                    except Exception:
+                        db.rollback()
+                except Exception as exc:
+                    db.rollback()
+                    logger.warning("Auto-generate Paystack account failed: %s", exc)
                     requires_kyc = True
-                messages.append(f"Paystack: {detail}")
-                
-                # Cache failure to prevent retry loop
-                db.add(VirtualAccount(
-                    user_id=user.id,
-                    provider=VirtualAccountProvider.PAYSTACK,
-                    account_number="",
-                    account_name="Failed",
-                    bank_name="Paystack",
-                    bank_code="000",
-                    customer_reference=f"failed_{secrets.token_hex(4)}",
-                    reservation_reference=f"failed_{secrets.token_hex(4)}",
-                    status=VirtualAccountStatus.INACTIVE,
-                ))
-                db.commit()
-            except Exception as exc:
-                db.rollback()
-                logger.warning("Auto-generate Paystack account failed: %s", exc)
-                requires_kyc = True
-                messages.append(f"Paystack: {exc}")
-                
-                # Cache failure to prevent retry loop
-                db.add(VirtualAccount(
-                    user_id=user.id,
-                    provider=VirtualAccountProvider.PAYSTACK,
-                    account_number="",
-                    account_name="Failed",
-                    bank_name="Paystack",
-                    bank_code="000",
-                    customer_reference=f"failed_{secrets.token_hex(4)}",
-                    reservation_reference=f"failed_{secrets.token_hex(4)}",
-                    status=VirtualAccountStatus.INACTIVE,
-                ))
-                db.commit()
+                    messages.append(f"Paystack: {exc}")
+        except Exception as paystack_err:
+            db.rollback()
+            logger.warning("Paystack virtual account check error: %s", paystack_err)
 
     # 2. Fetch/Create Monnify Reserved Account
     if is_gateway_active(db, "monnify", True):
