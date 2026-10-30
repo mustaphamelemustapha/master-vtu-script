@@ -43,10 +43,10 @@ export function ProviderBalancesWidget() {
           </div>
           <h3 className="font-semibold text-foreground tracking-tight">API Balances</h3>
         </div>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={fetchBalances} 
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={fetchBalances}
           disabled={loading}
           className="h-8 w-8 rounded-full"
         >
@@ -66,7 +66,7 @@ export function ProviderBalancesWidget() {
             const isError = typeof rawVal === 'string' && (rawVal.startsWith('CK Error') || rawVal.startsWith('Error') || isNaN(Number(rawVal)));
             const bal = isError ? 0 : Number(rawVal ?? 0);
             const isLow = !isError && bal < THRESHOLD;
-            
+
             return (
               <div key={provider} className="flex items-center justify-between p-3 rounded-xl bg-background/50 border border-border/30">
                 <div className="flex items-center gap-3">
@@ -80,8 +80,8 @@ export function ProviderBalancesWidget() {
                   <div className="h-4 w-16 bg-muted animate-pulse rounded" />
                 ) : isError ? (
                   <div className="text-right">
-                    <span 
-                      className="text-[11px] font-medium text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md inline-block max-w-[170px] truncate" 
+                    <span
+                      className="text-[11px] font-medium text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md inline-block max-w-[170px] truncate"
                       title={rawVal}
                     >
                       {rawVal.replace('CK Error: ', '').replace('Error: ', '')}

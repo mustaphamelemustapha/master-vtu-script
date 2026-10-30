@@ -1,3 +1,5 @@
+import { getActiveBrand } from './brand';
+
 const DEFAULT_API_BASE = 'https://api.meledata.ng/api/v1';
 const TOKEN_KEY = 'axisvtu_access_token';
 const REFRESH_KEY = 'axisvtu_refresh_token';
@@ -190,6 +192,14 @@ export async function apiFetch(path, options = {}) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const headers = { ...(options.headers || {}) };
+  if (!headers['X-App-Brand']) {
+    try {
+      const activeBrand = getActiveBrand();
+      if (activeBrand?.key) {
+        headers['X-App-Brand'] = activeBrand.key;
+      }
+    } catch {}
+  }
   const token = getToken();
   if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
   let body = options.body;

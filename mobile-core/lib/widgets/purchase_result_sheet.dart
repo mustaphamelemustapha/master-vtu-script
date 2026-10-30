@@ -82,7 +82,7 @@ class _PurchaseResultSheetState extends State<PurchaseResultSheet> {
     } else {
       await Future.delayed(const Duration(milliseconds: 100));
     }
-    
+
     final renderObject = _receiptCaptureKey.currentContext?.findRenderObject();
     if (renderObject is! RenderRepaintBoundary) {
       if (hideAmount && mounted) setState(() => _hideAmountForCapture = false);
