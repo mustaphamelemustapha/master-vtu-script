@@ -935,15 +935,22 @@ def _ensure_default_integrations() -> None:
                     existing.base_url = spec["base_url"]
                 existing.supported_services = spec["supported_services"]
 
-        # Ensure meledata base_url has /api/v1 in database
+        # Ensure meledata base_url has /api/v1 and api_key uses live prefix in database
         mele_prov = db.query(IntegrationProvider).filter(IntegrationProvider.identifier == "meledata").first()
-        if mele_prov and mele_prov.base_url:
-            clean_mele_url = mele_prov.base_url.rstrip("/")
-            if clean_mele_url.endswith("/developer"):
-                clean_mele_url = clean_mele_url[:-10].rstrip("/")
-            if not clean_mele_url.endswith("/api/v1"):
-                mele_prov.base_url = f"{clean_mele_url}/api/v1"
-                db.commit()
+        if mele_prov:
+            if mele_prov.base_url:
+                clean_mele_url = mele_prov.base_url.rstrip("/")
+                if clean_mele_url.endswith("/developer"):
+                    clean_mele_url = clean_mele_url[:-10].rstrip("/")
+                if not clean_mele_url.endswith("/api/v1"):
+                    mele_prov.base_url = f"{clean_mele_url}/api/v1"
+            if mele_prov.api_key:
+                k = mele_prov.api_key.strip()
+                if k.startswith("mele_test_pub_"):
+                    mele_prov.api_key = "mele_pub_" + k[len("mele_test_pub_"):]
+                elif k.startswith("mele_test_"):
+                    mele_prov.api_key = "mele_live_" + k[len("mele_test_"):]
+            db.commit()
 
         gateways_spec = [
             {

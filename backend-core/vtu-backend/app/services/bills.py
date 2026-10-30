@@ -1897,6 +1897,9 @@ class MeleDataBillsProvider:
         msg = str(res_data.get("message") or "")
         inner_status = str(data_block.get("status") or "").lower()
 
+        if "sandbox" in msg.lower() or data_block.get("livemode") is False or str(data_block.get("mode") or "").lower() == "test":
+            return ProviderResult(False, external_reference=prov_ref, message="MeleData returned Sandbox/Test response instead of Live delivery")
+
         if is_success or inner_status in ("success", "delivered"):
             return ProviderResult(True, external_reference=prov_ref, message=msg or "Airtime purchase successful")
         if inner_status in ("pending", "processing"):

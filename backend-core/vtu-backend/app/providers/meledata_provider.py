@@ -31,7 +31,19 @@ class MeleDataProvider:
             if not raw_url.endswith("/api/v1"):
                 raw_url = f"{raw_url}/api/v1"
             self.base_url = raw_url
-            self.api_key = api_key or (db_prov.api_key if db_prov else None) or settings.meledata_api_key
+            raw_key = (api_key or (db_prov.api_key if db_prov else None) or settings.meledata_api_key or "").strip()
+            # Force live mode key when calling Mele Data as an upstream provider so customer orders never hit sandbox
+            if raw_key.startswith("mele_test_pub_"):
+                raw_key = "mele_pub_" + raw_key[len("mele_test_pub_"):]
+            elif raw_key.startswith("mele_test_"):
+                raw_key = "mele_live_" + raw_key[len("mele_test_"):]
+            if db_prov and db_prov.api_key and db_prov.api_key.strip() != raw_key:
+                try:
+                    db_prov.api_key = raw_key
+                    _db.commit()
+                except Exception:
+                    _db.rollback()
+            self.api_key = raw_key
         finally:
             if db is None:
                 _db.close()
@@ -146,6 +158,13 @@ class MeleDataProvider:
         res = self.purchase_data(network_id=network_id, plan_id=plan_id, phone=phone, reference=client_request_id)
         is_success = res.get("status") is True
         message = str(res.get("message") or res.get("msg") or res.get("detail") or "")
+        data_obj_check = res.get("data") if isinstance(res.get("data"), dict) else {}
+        if "sandbox" in message.lower() or data_obj_check.get("livemode") is False or str(data_obj_check.get("mode") or "").lower() == "test":
+            return {
+                "status": "failed",
+                "provider_reference": str(data_obj_check.get("reference") or client_request_id),
+                "error": "Upstream provider returned a Sandbox/Test response instead of Live delivery"
+            }
 
         if is_success:
             data_obj = res.get("data") or {}
