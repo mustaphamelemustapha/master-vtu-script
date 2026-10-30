@@ -936,14 +936,14 @@ def _ensure_default_integrations() -> None:
             {
                 "name": "Billstack",
                 "identifier": "billstack",
-                "secret_key": settings.billstack_api_key or "",
-                "is_active": bool(settings.billstack_enabled),
+                "secret_key": getattr(settings, "billstack_api_key", "") or "",
+                "is_active": bool(getattr(settings, "billstack_enabled", False)),
             },
             {
                 "name": "Aspfiy",
                 "identifier": "aspfiy",
-                "secret_key": settings.aspfiy_secret_key or "",
-                "is_active": bool(settings.aspfiy_enabled),
+                "secret_key": getattr(settings, "aspfiy_secret_key", "") or "",
+                "is_active": bool(getattr(settings, "aspfiy_enabled", False)),
             },
         ]
 

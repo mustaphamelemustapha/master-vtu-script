@@ -385,7 +385,7 @@ def get_bank_transfer_accounts(request: Request = None, user: User = Depends(get
                 })
 
     # 3. Fetch/Create Billstack Reserved Accounts (9PSB & SAFEHAVEN)
-    if is_gateway_active(db, "billstack", settings.billstack_enabled):
+    if is_gateway_active(db, "billstack", getattr(settings, "billstack_enabled", False)):
         db_billstack = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,
@@ -487,7 +487,7 @@ def get_bank_transfer_accounts(request: Request = None, user: User = Depends(get
 
     # 4. Fetch/Create Aspfiy Reserved Account (Completely skipped for MELE DATA)
     is_mele = is_meledata_tenant(request)
-    if not is_mele and is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
+    if not is_mele and is_gateway_active(db, "asfiy", getattr(settings, "aspfiy_enabled", False)):
         db_aspfiy = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
@@ -795,7 +795,7 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
         messages.append(f"Monnify: {exc}")
 
     # 3. Recreate / Update Billstack Reserved Accounts (9PSB & SAFEHAVEN)
-    if is_gateway_active(db, "billstack", settings.billstack_enabled):
+    if is_gateway_active(db, "billstack", getattr(settings, "billstack_enabled", False)):
         db_billstack = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,
@@ -934,7 +934,7 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
 
     # 4. Fetch/Create Aspfiy Reserved Account (Completely skipped for MELE DATA)
     is_mele = is_meledata_tenant(request)
-    if not is_mele and is_gateway_active(db, "asfiy", settings.aspfiy_enabled):
+    if not is_mele and is_gateway_active(db, "asfiy", getattr(settings, "aspfiy_enabled", False)):
         db_aspfiy = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.ASPFIY,
