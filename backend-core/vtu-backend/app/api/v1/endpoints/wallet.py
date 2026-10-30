@@ -55,13 +55,13 @@ except ImportError:
         return "default"
 
 def is_gateway_active(db: Session, identifier: str, fallback_setting: bool) -> bool:
-    aliases = [identifier]
-    if identifier in ("asfiy", "aspfiy", "aspify"):
-        aliases = ["aspfiy", "asfiy", "aspify"]
+    aliases = [identifier, identifier.lower(), identifier.upper(), identifier.capitalize()]
+    if identifier.lower() in ("asfiy", "aspfiy", "aspify"):
+        aliases = ["aspfiy", "asfiy", "aspify", "ASPFIY", "ASFIY", "ASPIFY", "Aspfiy", "Asfiy", "Aspify"]
     gw = db.query(PaymentGateway).filter(PaymentGateway.identifier.in_(aliases)).first()
     if gw:
-        return gw.is_active
-    return fallback_setting
+        return bool(gw.is_active or fallback_setting)
+    return bool(fallback_setting)
 
 router = APIRouter()
 settings = get_settings()
@@ -385,7 +385,7 @@ def get_bank_transfer_accounts(request: Request = None, user: User = Depends(get
                 })
 
     # 3. Fetch/Create Billstack Reserved Accounts (9PSB & SAFEHAVEN)
-    if is_gateway_active(db, "billstack", getattr(settings, "billstack_enabled", False)):
+    if is_gateway_active(db, "billstack", bool(getattr(settings, "billstack_enabled", False) or getattr(settings, "billstack_api_key", ""))):
         db_billstack = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,
@@ -795,7 +795,7 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
         messages.append(f"Monnify: {exc}")
 
     # 3. Recreate / Update Billstack Reserved Accounts (9PSB & SAFEHAVEN)
-    if is_gateway_active(db, "billstack", getattr(settings, "billstack_enabled", False)):
+    if is_gateway_active(db, "billstack", bool(getattr(settings, "billstack_enabled", False) or getattr(settings, "billstack_api_key", ""))):
         db_billstack = db.query(VirtualAccount).filter(
             VirtualAccount.user_id == user.id,
             VirtualAccount.provider == VirtualAccountProvider.BILLSTACK,

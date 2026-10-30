@@ -12,10 +12,14 @@ logger = logging.getLogger(__name__)
 def _get_api_key():
     db = SessionLocal()
     try:
-        db_settings = db.query(PaymentGateway).filter(PaymentGateway.identifier == "billstack").first()
-        if db_settings and db_settings.is_active:
-            return db_settings.secret_key or settings.billstack_api_key
-        return settings.billstack_api_key
+        db_settings = db.query(PaymentGateway).filter(
+            PaymentGateway.identifier.in_(["billstack", "BILLSTACK", "Billstack"])
+        ).first()
+        if db_settings:
+            key = (db_settings.secret_key or db_settings.public_key or "").strip()
+            if key:
+                return key
+        return (getattr(settings, "billstack_api_key", "") or "").strip()
     finally:
         db.close()
 
