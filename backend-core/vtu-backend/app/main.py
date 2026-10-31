@@ -793,6 +793,9 @@ def _ensure_virtual_account_provider_enum() -> None:
         logging.getLogger(__name__).warning("Could not ensure virtualaccountprovider ENUM: %s", exc)
 
 
+_ensure_aspfiy_enum = _ensure_virtual_account_provider_enum
+
+
 def _ensure_data_plan_dispatch_columns() -> None:
     try:
         inspector = inspect(engine)
