@@ -939,11 +939,16 @@ def _ensure_default_integrations() -> None:
         mele_prov = db.query(IntegrationProvider).filter(IntegrationProvider.identifier == "meledata").first()
         if mele_prov:
             if mele_prov.base_url:
-                clean_mele_url = mele_prov.base_url.rstrip("/")
+                clean_mele_url = mele_prov.base_url.strip().rstrip("/")
+                for bad_host in ("https://www.meledata.ng", "https://meledata.ng", "http://www.meledata.ng", "http://meledata.ng"):
+                    if clean_mele_url.lower().startswith(bad_host):
+                        clean_mele_url = "https://api.meledata.ng" + clean_mele_url[len(bad_host):]
+                        break
                 if clean_mele_url.endswith("/developer"):
                     clean_mele_url = clean_mele_url[:-10].rstrip("/")
                 if not clean_mele_url.endswith("/api/v1"):
-                    mele_prov.base_url = f"{clean_mele_url}/api/v1"
+                    clean_mele_url = f"{clean_mele_url}/api/v1"
+                mele_prov.base_url = clean_mele_url
             if mele_prov.api_key:
                 k = mele_prov.api_key.strip()
                 if k.startswith("mele_test_pub_"):

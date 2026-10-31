@@ -674,7 +674,9 @@ def _buy_data_impl(request: Request, payload: BuyDataRequest, user: User, db: Se
                     network_id=network_key,
                     phone=phone,
                     plan_id=clean_plan_id,
-                    client_request_id=target_ref
+                    client_request_id=target_ref,
+                    data_size=plan_data_size,
+                    plan_name=plan_plan_name,
                 )
                 tx_provider = "meledata"
 
