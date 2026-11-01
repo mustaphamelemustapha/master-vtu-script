@@ -905,20 +905,27 @@ class _WalletScreenState extends State<WalletScreen> {
                 final activeIndex = _activeAccountIndex.clamp(0, accounts.length - 1);
                 final account = accounts[activeIndex];
                 final isPlaceholder = account['isPlaceholder'] == true;
-                final rawBank = (account['bank_name'] ?? 'Paystack-Titan')
+                final rawBank = (account['bank_name'] ?? 'Bank')
                     .toString()
                     .trim();
-                final bankName = rawBank.toLowerCase().contains('titan') || rawBank.toLowerCase().contains('paystack')
-                    ? 'Paystack Titan'
-                    : rawBank.toLowerCase().contains('moniepoint')
-                        ? 'Moniepoint MFB'
-                        : rawBank.toLowerCase().contains('wema')
-                            ? 'Wema Bank'
-                            : rawBank.toLowerCase().contains('sterling')
-                                ? 'Sterling Bank'
-                                : rawBank.toLowerCase().contains('palmpay')
-                                    ? 'PalmPay'
-                                    : rawBank;
+                final rawLower = rawBank.toLowerCase();
+                final bankName = (rawLower.contains('9psb') || rawLower.contains('9 payment'))
+                    ? '9 Payment Service Bank (9PSB)'
+                    : (rawLower.contains('safehaven') || rawLower.contains('safe haven'))
+                        ? 'Safehaven Microfinance Bank'
+                        : (rawLower.contains('moniepoint') || rawLower.contains('monnify'))
+                            ? 'Moniepoint Microfinance Bank'
+                            : rawLower.contains('palmpay')
+                                ? 'PalmPay'
+                                : (rawLower.contains('titan') || rawLower.contains('paystack'))
+                                    ? 'Titan Trust Bank'
+                                    : (rawLower.contains('paga') || rawLower.contains('aspfiy') || rawLower.contains('aspify'))
+                                        ? 'Paga'
+                                        : rawLower.contains('wema')
+                                            ? 'Wema Bank'
+                                            : rawLower.contains('sterling')
+                                                ? 'Sterling Bank'
+                                                : rawBank;
                 final accountNumber = (account['account_number'] ?? '')
                     .toString()
                     .trim();
@@ -1569,13 +1576,15 @@ class _BankCard extends StatelessWidget {
     final compact = MediaQuery.sizeOf(context).height < 760;
     final displayNumber = _formatAccountNumber(accountNumber);
 
-    final isMoniepoint = bankName.toLowerCase().contains('moniepoint');
-    final isWema = bankName.toLowerCase().contains('wema');
-    final isSterling = bankName.toLowerCase().contains('sterling');
-    final isPaystack = bankName.toLowerCase().contains('paystack') || bankName.toLowerCase().contains('titan');
-    final isPalmpay = bankName.toLowerCase().contains('palmpay');
-    final is9PSB = bankName.toLowerCase().contains('9psb');
-    final isBranded = isMoniepoint || isWema || isSterling || isPaystack || isPalmpay || is9PSB;
+    final lowerBank = bankName.toLowerCase();
+    final isMoniepoint = lowerBank.contains('moniepoint') || lowerBank.contains('monnify');
+    final isWema = lowerBank.contains('wema');
+    final isSterling = lowerBank.contains('sterling');
+    final isPaystack = lowerBank.contains('paystack') || lowerBank.contains('titan');
+    final isPalmpay = lowerBank.contains('palmpay');
+    final is9PSB = lowerBank.contains('9psb') || lowerBank.contains('9 payment');
+    final isSafehaven = lowerBank.contains('safehaven') || lowerBank.contains('safe haven');
+    final isBranded = isMoniepoint || isWema || isSterling || isPaystack || isPalmpay || is9PSB || isSafehaven;
     final useWhiteText = isBranded || isDark;
 
     final cardGradient = isMoniepoint
@@ -1608,6 +1617,18 @@ class _BankCard extends StatelessWidget {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           )
+                        : isSafehaven
+                            ? const LinearGradient(
+                                colors: [Color(0xFF04201B), Color(0xFF0A3D34), Color(0xFF115C4E)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                        : is9PSB
+                            ? const LinearGradient(
+                                colors: [Color(0xFF1E1F07), Color(0xFF35380E), Color(0xFF4E5416)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
                         : isDark
                             ? const LinearGradient(
                                 colors: [Color(0xFF101A2A), Color(0xFF162338)],
@@ -1630,7 +1651,11 @@ class _BankCard extends StatelessWidget {
                     ? Colors.teal.withValues(alpha: 0.3)
                     : isPalmpay
                         ? Colors.deepPurple.withValues(alpha: 0.3)
-                        : Theme.of(context).colorScheme.outline.withValues(alpha: isDark ? 0.10 : 0.08);
+                        : isSafehaven
+                            ? Colors.teal.withValues(alpha: 0.3)
+                            : is9PSB
+                                ? Colors.amber.withValues(alpha: 0.3)
+                                : Theme.of(context).colorScheme.outline.withValues(alpha: isDark ? 0.10 : 0.08);
 
     final shadowColor = isMoniepoint
         ? Colors.blue
@@ -1642,7 +1667,11 @@ class _BankCard extends StatelessWidget {
                     ? Colors.teal
                     : isPalmpay
                         ? Colors.deepPurple
-                        : Theme.of(context).colorScheme.primary;
+                        : isSafehaven
+                            ? Colors.teal
+                            : is9PSB
+                                ? Colors.amber
+                                : Theme.of(context).colorScheme.primary;
 
     final accentColor = isMoniepoint
         ? Colors.blue.shade300
@@ -1654,7 +1683,11 @@ class _BankCard extends StatelessWidget {
                     ? Colors.teal.shade300
                     : isPalmpay
                         ? Colors.purple.shade300
-                        : Theme.of(context).colorScheme.primary;
+                        : isSafehaven
+                            ? Colors.teal.shade300
+                            : is9PSB
+                                ? Colors.amber.shade300
+                                : Theme.of(context).colorScheme.primary;
 
     return Container(
       padding: EdgeInsets.all(compact ? 12 : 16),
@@ -1714,17 +1747,16 @@ class _BankCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        bankName.toUpperCase(),
-                        style: TextStyle(
-                          color: useWhiteText ? Colors.white : Colors.black,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.2,
-                          fontSize: 25,
-                        ),
+                    Text(
+                      bankName,
+                      maxLines: 2,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                        color: useWhiteText ? Colors.white : Colors.black,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.2,
+                        fontSize: compact ? 16 : 18,
+                        height: 1.15,
                       ),
                     ),
                   ],
@@ -1801,6 +1833,20 @@ class _BankCard extends StatelessWidget {
               ),
             ),
           ] else ...[
+            Center(
+              child: Text(
+                'ACCOUNT NUMBER',
+                style: TextStyle(
+                  color: useWhiteText
+                      ? Colors.white.withValues(alpha: 0.6)
+                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onCopyAccount,
@@ -1816,7 +1862,7 @@ class _BankCard extends StatelessWidget {
                           maxLines: 1,
                           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                 color: useWhiteText ? Colors.white : Colors.black87,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
                                 letterSpacing: compact ? 2.8 : 4.4,
                                 fontFeatures: const [FontFeature.tabularFigures()],
                                 height: 1.1,
@@ -1829,10 +1875,10 @@ class _BankCard extends StatelessWidget {
                   SizedBox(width: compact ? 6 : 8),
                   Container(
                     decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: useWhiteText ? 0.14 : 0.10),
+                      color: accentColor.withValues(alpha: useWhiteText ? 0.18 : 0.12),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: accentColor.withValues(alpha: useWhiteText ? 0.12 : 0.08),
+                        color: accentColor.withValues(alpha: useWhiteText ? 0.20 : 0.12),
                       ),
                     ),
                     child: IconButton(
@@ -1851,18 +1897,49 @@ class _BankCard extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(height: compact ? 6 : 12),
+            SizedBox(height: compact ? 8 : 12),
+            Center(
+              child: Text(
+                'ACCOUNT NAME',
+                style: TextStyle(
+                  color: useWhiteText
+                      ? Colors.white.withValues(alpha: 0.55)
+                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            const SizedBox(height: 1),
             Text(
               accountName,
               textAlign: TextAlign.center,
               maxLines: compact ? 1 : 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: useWhiteText ? Colors.white.withValues(alpha: 0.85) : Colors.black87,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    color: useWhiteText ? Colors.white.withValues(alpha: 0.9) : Colors.black87,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
                     letterSpacing: 0.1,
                   ),
+            ),
+            Container(
+              margin: EdgeInsets.only(top: compact ? 8 : 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: useWhiteText ? 0.12 : 0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Select "$bankName" in your banking app and transfer to this account number.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: useWhiteText ? Colors.white70 : Colors.black87,
+                ),
+              ),
             ),
             if (onShareAccount != null) ...[
               SizedBox(height: compact ? 6 : 8),
