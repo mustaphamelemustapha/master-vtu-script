@@ -824,6 +824,8 @@ def _ensure_data_plan_dispatch_columns() -> None:
 
 def _ensure_system_settings_columns() -> None:
     try:
+        from app.models.system_settings import SystemSettings
+        SystemSettings.__table__.create(bind=engine, checkfirst=True)
         inspector = inspect(engine)
         if not inspector.has_table("system_settings_config"):
             return
