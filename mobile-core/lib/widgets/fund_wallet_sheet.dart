@@ -295,11 +295,12 @@ class _FundWalletSheetState extends State<FundWalletSheet> {
         final raw = e.toString().replaceAll("Exception:", "").trim();
         final lower = raw.toLowerCase();
         String friendly;
-        if (lower.contains('already') ||
-            lower.contains('exist') ||
-            lower.contains('duplicate') ||
-            lower.contains('linked') ||
-            lower.contains('registered')) {
+        if (!lower.contains('verification failed') &&
+            (lower.contains('already') ||
+                lower.contains('exist') ||
+                lower.contains('duplicate') ||
+                lower.contains('linked') ||
+                lower.contains('registered'))) {
           friendly = 'This $idTypeLabel is already registered or linked to an existing account. Please enter a different $idTypeLabel.';
         } else {
           friendly = raw.isNotEmpty ? raw : 'Failed to create $targetBankName account. Please verify your $idTypeLabel.';
