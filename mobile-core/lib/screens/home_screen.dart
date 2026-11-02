@@ -2373,33 +2373,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
-                            if (BrandConfig.current.brand == AppBrand.meleData) ...[
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () => Navigator.push(context, FastRoute(page: const TransferScreen())),
-                                  child: Container(
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1E64F8).withValues(alpha: 0.15) : const Color(0xFFEEF4FF),
-                                      borderRadius: BorderRadius.circular(21),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: const Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.send_rounded, size: 16, color: Color(0xFF1E64F8)),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          'Transfer',
-                                          style: TextStyle(color: Color(0xFF1E64F8), fontWeight: FontWeight.w700, fontSize: 13),
-                                        ),
-                                      ],
-                                    ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => Navigator.push(context, FastRoute(page: const TransferScreen())),
+                                child: Container(
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? const Color(0xFF1E64F8).withValues(alpha: 0.15) : const Color(0xFFEEF4FF),
+                                    borderRadius: BorderRadius.circular(21),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.send_rounded, size: 16, color: Color(0xFF1E64F8)),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'Transfer',
+                                        style: TextStyle(color: Color(0xFF1E64F8), fontWeight: FontWeight.w700, fontSize: 13),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ],
                         ),
                       ],

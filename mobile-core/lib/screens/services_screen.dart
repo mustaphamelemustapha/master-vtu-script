@@ -60,14 +60,12 @@ class ServicesScreen extends StatelessWidget {
                       accent: const Color(0xFFF59E0B),
                       onTap: () => _openScreen(context, const ElectricityScreen()),
                     ),
-                    if (BrandConfig.current.brand == AppBrand.meleData) ...[
-                      _ServiceItem(
-                        label: 'Transfer',
-                        icon: Icons.send_rounded,
-                        accent: const Color(0xFF14B8A6),
-                        onTap: () => _openScreen(context, const TransferScreen()),
-                      ),
-                    ],
+                    _ServiceItem(
+                      label: 'Transfer',
+                      icon: Icons.send_rounded,
+                      accent: const Color(0xFF14B8A6),
+                      onTap: () => _openScreen(context, const TransferScreen()),
+                    ),
                     _ServiceItem(
                       label: 'Cable TV',
                       icon: Icons.live_tv_rounded,
