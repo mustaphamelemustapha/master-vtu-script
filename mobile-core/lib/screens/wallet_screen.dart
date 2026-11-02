@@ -20,7 +20,7 @@ import '../theme/axis_tokens.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/animated_balance_text.dart';
-import '../widgets/dynamic_brand_loader.dart';
+import 'transfer_screen.dart';
 
 
 const double _walletInsightAspectRatio = 1.46;
@@ -1052,7 +1052,47 @@ class _WalletScreenState extends State<WalletScreen> {
                 );
               },
             ),
-            const SizedBox(height: 12),
+            if (BrandConfig.current.brand == AppBrand.meleData) ...[
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openScreen(const TransferScreen()),
+                      icon: const Icon(Icons.account_balance_rounded, size: 18),
+                      label: const Text(
+                        'Withdraw to Bank',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openScreen(const TransferScreen()),
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: const Text(
+                        'Send to User',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(

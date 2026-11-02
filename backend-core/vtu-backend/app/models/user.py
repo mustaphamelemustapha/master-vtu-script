@@ -75,6 +75,18 @@ class User(Base, TimestampMixin):
     promos = relationship("UserPromo", back_populates="user")
 
     @property
+    def has_bvn(self) -> bool:
+        return bool(self.bvn_hash)
+
+    @property
+    def has_nin(self) -> bool:
+        return bool(self.nin_hash)
+
+    @property
+    def kyc_verified(self) -> bool:
+        return bool(self.bvn_hash or self.nin_hash)
+
+    @property
     def has_api_keys(self) -> bool:
         return bool(self.api_public_key and self.api_secret_key_hash)
 
