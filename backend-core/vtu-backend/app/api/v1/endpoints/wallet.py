@@ -30,6 +30,8 @@ from app.schemas.wallet import (
     BankResolveResponse,
     BankWithdrawalRequest,
     BankWithdrawalResponse,
+    LinkKycRequest,
+    LinkKycResponse,
 )
 from app.services.wallet import get_or_create_wallet, credit_wallet, verify_transfer_recipient, execute_wallet_transfer
 from app.services.referrals import record_referral_first_deposit_reward
@@ -771,6 +773,19 @@ def create_bank_transfer_accounts(request: Request, payload: CreateBankTransferA
                 detail="This NIN is already linked to another account on our platform. Please use a unique NIN."
             )
 
+    # Immediately persist the validated BVN / NIN hash to the user record
+    if bvn_hash_val or nin_hash_val:
+        db_user = db.query(User).filter(User.id == user.id).first()
+        if db_user:
+            if bvn_hash_val:
+                db_user.bvn_hash = bvn_hash_val
+                user.bvn_hash = bvn_hash_val
+            if nin_hash_val:
+                db_user.nin_hash = nin_hash_val
+                user.nin_hash = nin_hash_val
+            db.commit()
+            db.refresh(db_user)
+
     # 2. Clear Database Monnify Cache & Re-generate (Hard Refresh) only if Monnify is active
     if is_gateway_active(db, "monnify", bool(settings.monnify_secret_key)):
         db.query(VirtualAccount).filter(
@@ -1419,8 +1434,8 @@ def withdraw_to_bank(
             detail="Bank withdrawal is currently only available on MELE DATA."
         )
 
-    # 2. KYC Check: Must have linked BVN or NIN
-    if not (user.bvn_hash or user.nin_hash):
+    # 2. KYC Check: Must have verified KYC (BVN/NIN or active verified virtual account)
+    if not (user.kyc_verified or user.bvn_hash or user.nin_hash):
         raise HTTPException(
             status_code=403,
             detail="Account verification required before making a withdrawal. Please link your NIN or BVN to proceed."
@@ -1535,4 +1550,63 @@ def withdraw_to_bank(
         account_number=payload.account_number,
         account_name=payload.account_name,
     )
+
+
+@router.post("/link-kyc", response_model=LinkKycResponse)
+@limiter.limit("5/minute")
+def link_kyc(
+    request: Request,
+    payload: LinkKycRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    import hashlib
+    import re
+    bvn = re.sub(r"\D", "", (payload.bvn or "").strip())
+    nin = re.sub(r"\D", "", (payload.nin or "").strip())
+
+    if not bvn and not nin:
+        raise HTTPException(status_code=400, detail="Please provide an 11-digit BVN or NIN.")
+
+    db_user = db.query(User).filter(User.id == user.id).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    if bvn:
+        if len(bvn) != 11:
+            raise HTTPException(status_code=400, detail="BVN must be exactly 11 digits.")
+        bvn_hash_val = hashlib.sha256(bvn.encode()).hexdigest()
+        dup_bvn = db.query(User).filter(User.bvn_hash == bvn_hash_val, User.id != user.id).first()
+        if dup_bvn:
+            raise HTTPException(
+                status_code=400,
+                detail="This BVN is already linked to another account on our platform."
+            )
+        db_user.bvn_hash = bvn_hash_val
+        user.bvn_hash = bvn_hash_val
+
+    if nin:
+        if len(nin) != 11:
+            raise HTTPException(status_code=400, detail="NIN must be exactly 11 digits.")
+        nin_hash_val = hashlib.sha256(nin.encode()).hexdigest()
+        dup_nin = db.query(User).filter(User.nin_hash == nin_hash_val, User.id != user.id).first()
+        if dup_nin:
+            raise HTTPException(
+                status_code=400,
+                detail="This NIN is already linked to another account on our platform."
+            )
+        db_user.nin_hash = nin_hash_val
+        user.nin_hash = nin_hash_val
+
+    db.commit()
+    db.refresh(db_user)
+
+    return LinkKycResponse(
+        status=True,
+        message="Identity verified and linked successfully.",
+        kyc_verified=True,
+        has_bvn=bool(db_user.bvn_hash),
+        has_nin=bool(db_user.nin_hash),
+    )
+
 

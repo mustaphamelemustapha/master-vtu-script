@@ -84,7 +84,22 @@ class User(Base, TimestampMixin):
 
     @property
     def kyc_verified(self) -> bool:
-        return bool(self.bvn_hash or self.nin_hash)
+        if bool(self.bvn_hash or self.nin_hash):
+            return True
+        # If user has an active virtual account from CBN-regulated rails requiring KYC
+        # (Moniepoint, PalmPay, Monnify, Safehaven), they are verified
+        try:
+            if self.virtual_accounts:
+                for va in self.virtual_accounts:
+                    status_str = str(getattr(va, "status", "")).lower()
+                    if "active" in status_str:
+                        bank = str(getattr(va, "bank_name", "") or "").lower()
+                        provider = str(getattr(va, "provider", "") or "").lower()
+                        if any(b in bank for b in ("moniepoint", "palmpay", "monnify", "safehaven")) or "monnify" in provider:
+                            return True
+        except Exception:
+            pass
+        return False
 
     @property
     def has_api_keys(self) -> bool:

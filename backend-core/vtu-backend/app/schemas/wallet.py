@@ -96,3 +96,16 @@ class BankWithdrawalResponse(BaseModel):
     account_number: str
     account_name: str
 
+
+class LinkKycRequest(BaseModel):
+    bvn: str | None = None
+    nin: str | None = None
+
+
+class LinkKycResponse(BaseModel):
+    status: bool = True
+    message: str
+    kyc_verified: bool = True
+    has_bvn: bool = False
+    has_nin: bool = False
+

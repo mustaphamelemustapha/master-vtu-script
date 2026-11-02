@@ -26,6 +26,34 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { formatMoney } from '@/lib/format';
 
+const DEFAULT_BANKS = [
+  { name: 'Access Bank', code: '044', slug: 'access-bank' },
+  { name: 'Guaranty Trust Bank (GTBank)', code: '058', slug: 'guaranty-trust-bank' },
+  { name: 'Zenith Bank', code: '057', slug: 'zenith-bank' },
+  { name: 'United Bank for Africa (UBA)', code: '033', slug: 'united-bank-for-africa' },
+  { name: 'First Bank of Nigeria', code: '011', slug: 'first-bank-of-nigeria' },
+  { name: 'OPay (Paycom)', code: '999992', slug: 'paycom' },
+  { name: 'PalmPay', code: '999991', slug: 'palmpay' },
+  { name: 'Moniepoint MFB', code: '50515', slug: 'moniepoint-mfb-ng' },
+  { name: 'Kuda Bank', code: '50211', slug: 'kuda-bank' },
+  { name: 'Fidelity Bank', code: '070', slug: 'fidelity-bank' },
+  { name: 'Stanbic IBTC Bank', code: '221', slug: 'stanbic-ibtc-bank' },
+  { name: 'Sterling Bank', code: '232', slug: 'sterling-bank' },
+  { name: 'Union Bank of Nigeria', code: '032', slug: 'union-bank-of-nigeria' },
+  { name: 'Wema Bank (ALAT)', code: '035', slug: 'wema-bank' },
+  { name: 'First City Monument Bank (FCMB)', code: '214', slug: 'first-city-monument-bank' },
+  { name: 'Polaris Bank', code: '076', slug: 'polaris-bank' },
+  { name: 'Keystone Bank', code: '082', slug: 'keystone-bank' },
+  { name: 'Jaiz Bank', code: '301', slug: 'jaiz-bank' },
+  { name: 'TAJ Bank', code: '302', slug: 'taj-bank' },
+  { name: 'VFD Microfinance Bank', code: '566', slug: 'vfd' },
+  { name: 'FairMoney Microfinance Bank', code: '51318', slug: 'fairmoney-mfb' },
+  { name: 'Rubies MFB', code: '125', slug: 'rubies-mfb' },
+  { name: 'Carbon', code: '565', slug: 'carbon' },
+  { name: 'Titan Trust Bank', code: '102', slug: 'titan-bank' },
+  { name: 'Providus Bank', code: '101', slug: 'providus-bank' },
+];
+
 export function WithdrawModal({
   open,
   onClose,
@@ -34,7 +62,7 @@ export function WithdrawModal({
   walletBalance = 0,
   userProfile = null,
 }) {
-  const [banks, setBanks] = useState([]);
+  const [banks, setBanks] = useState(DEFAULT_BANKS);
   const [loadingBanks, setLoadingBanks] = useState(false);
   const [bankSearch, setBankSearch] = useState('');
   const [selectedBank, setSelectedBank] = useState(null);
