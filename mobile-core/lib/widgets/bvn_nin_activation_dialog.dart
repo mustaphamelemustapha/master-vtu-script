@@ -338,3 +338,4 @@ class _BvnNinActivationDialogState extends State<BvnNinActivationDialog> {
     );
   }
 }
+

@@ -66,11 +66,20 @@ class _TransferScreenState extends State<TransferScreen> {
     _accountNumberController.addListener(_onAccountNumberChanged);
 
     final isMeleData = BrandConfig.current.brand == AppBrand.meleData;
-    _selectedTab = isMeleData ? 0 : 1;
-
-    if (isMeleData) {
-      _loadBanks();
+    if (!isMeleData) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Transfers are currently only available on Mele Data.')),
+          );
+        }
+      });
+      return;
     }
+
+    _selectedTab = 0;
+    _loadBanks();
   }
 
   @override
