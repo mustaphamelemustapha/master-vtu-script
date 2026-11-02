@@ -51,4 +51,6 @@ class AppConfig {
   static String get whatsappChannelUrl => brand.whatsappChannelUrl;
   static String get appVersion => brand.appVersion;
   static String get buildNumber => brand.buildNumber;
+  static String get playStoreLink => brand.playStoreLink;
+  static String get appStoreLink => brand.appStoreLink;
 }

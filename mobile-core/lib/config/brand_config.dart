@@ -43,6 +43,9 @@ class BrandConfig {
   final String topicName;
   final String prefixName;
 
+  final String playStoreLink;
+  final String appStoreLink;
+
   const BrandConfig({
     required this.brand,
     required this.appName,
@@ -66,6 +69,8 @@ class BrandConfig {
     required this.buildNumber,
     required this.topicName,
     required this.prefixName,
+    this.playStoreLink = '',
+    this.appStoreLink = '',
   });
 
   String get primaryHex =>
@@ -98,6 +103,8 @@ class BrandConfig {
     buildNumber: '43',
     topicName: 'meledata_users',
     prefixName: 'meledata',
+    playStoreLink: 'https://play.google.com/store/apps/details?id=com.mmtech.axisvtu',
+    appStoreLink: 'https://apps.apple.com/ng/app/mele-data/id6779367547',
   );
 
   // 2. MZ DATA (Bespoke Corporate FinTech identity for Apple & Google compliance)
@@ -150,6 +157,8 @@ class BrandConfig {
     buildNumber: '50',
     topicName: 'kullomadata_users',
     prefixName: 'kullomadata',
+    playStoreLink: 'https://play.google.com/store/apps/details?id=com.kullomadata.app',
+    appStoreLink: '',
   );
 
   /// Resolves the active brand dynamically from build environment flags.
