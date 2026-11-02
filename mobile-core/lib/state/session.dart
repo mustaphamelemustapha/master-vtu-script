@@ -253,7 +253,7 @@ class SessionController extends ChangeNotifier {
         } catch (_) {}
       }
 
-      // 2. Load security preference locally (default to 'smart' so users aren't locked on every brief pause)
+      // 2. Load security preference locally (default to 'max' for maximum client security)
       final userIdent = identifier ??
           _lastUser?['email']?.toString() ??
           _lastUser?['phone_number']?.toString() ??
@@ -262,7 +262,7 @@ class SessionController extends ChangeNotifier {
           ? (prefs.getString(_getUserPrefKey(userIdent.trim())) ?? prefs.getString(_securityPrefKey))
           : prefs.getString(_securityPrefKey);
 
-      _securityPreference ??= 'smart';
+      _securityPreference ??= 'max';
 
       // 3. Read stored secure token locally
       try {
