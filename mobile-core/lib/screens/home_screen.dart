@@ -1895,6 +1895,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                                         : (bankNameLower.contains('sterling')
                                                             ? 'Sterling Bank'
                                                             : rawBankName)));
+                            final bankSearchHint = (bankNameLower.contains('safehaven') || bankNameLower.contains('safe haven'))
+                                ? 'In your bank app, select "Safe Haven MFB"'
+                                : (bankNameLower.contains('9psb') || bankNameLower.contains('9 payment'))
+                                    ? 'In your bank app, select "9PSB" or "9 Payment Service Bank"'
+                                    : (bankNameLower.contains('moniepoint') || bankNameLower.contains('monnify'))
+                                        ? 'In your bank app, select "Moniepoint MFB"'
+                                        : (bankNameLower.contains('palmpay'))
+                                            ? 'In your bank app, select "PalmPay"'
+                                            : 'In your bank app, select "$displayBankName"';
                             final accountNumber = (activeAccount['account_number'] ?? '').toString().trim();
                             final formattedNumber = _formatAccountNumber(accountNumber);
                             final accountHolderName = (activeAccount['account_name'] ?? '').toString().trim();
@@ -1989,14 +1998,28 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                         ),
                                         Expanded(
-                                          child: Text(
-                                            displayBankName,
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                              height: 1.2,
-                                            ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                displayBankName,
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                  height: 1.2,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                bankSearchHint,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
