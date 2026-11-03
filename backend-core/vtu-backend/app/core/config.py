@@ -3,7 +3,11 @@ import json
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import AnyHttpUrl, BaseSettings, PostgresDsn
+from pydantic import AnyHttpUrl, PostgresDsn
+try:
+    from pydantic_settings import BaseSettings
+except ImportError:
+    from pydantic import BaseSettings
 
 
 def parse_cors_origins(value: str) -> list[str]:

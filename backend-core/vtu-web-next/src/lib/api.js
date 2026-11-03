@@ -387,6 +387,17 @@ export async function adminUpdatePricingRule(payload) {
 export const adminGetServiceMargins = adminGetPricingRules;
 export const adminSetServiceMargin = adminUpdatePricingRule;
 
+export async function adminGetCommissionSettings() {
+  return apiFetch('/admin/settings/commissions');
+}
+
+export async function adminUpdateCommissionSettings(payload) {
+  return apiFetch('/admin/settings/commissions', {
+    method: 'PUT',
+    body: JSON.stringify(payload || {}),
+  });
+}
+
 export async function adminFundWallet(payload) {
   return apiFetch('/admin/fund-wallet', {
     method: 'POST',
