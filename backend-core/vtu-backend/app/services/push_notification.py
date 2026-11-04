@@ -126,9 +126,12 @@ class PushNotificationService:
                     priority="high",
                     notification=messaging.AndroidNotification(
                         sound="default",
+                        channel_id="high_importance_channel",
                         click_action="FLUTTER_NOTIFICATION_CLICK",
                         default_sound=True,
                         default_vibrate_timings=True,
+                        visibility=messaging.AndroidNotificationVisibility.PUBLIC,
+                        notification_priority=messaging.AndroidNotificationPriority.PRIORITY_HIGH,
                     )
                 )
                 apns_config = messaging.APNSConfig(
@@ -170,7 +173,15 @@ class PushNotificationService:
         }
 
     @classmethod
-    def send_broadcast(cls, title: str, body: str, data: dict = None, image_url: str = None, tokens: list = None) -> bool:
+    def send_broadcast(
+        cls,
+        title: str,
+        body: str,
+        data: dict = None,
+        image_url: str = None,
+        tokens: list = None,
+        target_brand: str = "all",
+    ) -> bool:
         cls._initialize()
         if not cls._initialized:
             return False
@@ -180,9 +191,12 @@ class PushNotificationService:
                 priority="high",
                 notification=messaging.AndroidNotification(
                     sound="default",
+                    channel_id="high_importance_channel",
                     click_action="FLUTTER_NOTIFICATION_CLICK",
                     default_sound=True,
                     default_vibrate_timings=True,
+                    visibility=messaging.AndroidNotificationVisibility.PUBLIC,
+                    notification_priority=messaging.AndroidNotificationPriority.PRIORITY_HIGH,
                 )
             )
             
@@ -200,8 +214,17 @@ class PushNotificationService:
                 fcm_options=messaging.APNSFCMOptions(image=image_url) if image_url else None
             )
 
-            # 1. Send to standard broadcast topics (both current and legacy)
-            topics = ["kullomadata_users", "meledata_users", "all_users"]
+            # 1. Send to brand-isolated broadcast topic
+            norm_brand = (target_brand or "all").strip().lower()
+            if "kulloma" in norm_brand:
+                topics = ["kullomadata_users"]
+            elif "mele" in norm_brand:
+                topics = ["meledata_users"]
+            elif "mz" in norm_brand:
+                topics = ["mzdata_users"]
+            else:
+                topics = ["all_users", "kullomadata_users", "meledata_users"]
+
             for t in topics:
                 try:
                     message = messaging.Message(
@@ -216,7 +239,7 @@ class PushNotificationService:
                 except Exception as top_err:
                     logger.warning(f"FCM broadcast to topic '{t}' skipped/failed: {top_err}")
 
-            # 2. Also send directly to device tokens via multicast (bypasses topic subscription delays)
+            # 2. Also send directly to filtered device tokens via multicast
             if tokens:
                 unique_tokens = list({str(tok).strip() for tok in tokens if tok and str(tok).strip()})
                 for i in range(0, len(unique_tokens), 500):
@@ -230,7 +253,17 @@ class PushNotificationService:
                             apns=apns_config,
                         )
                         batch_res = messaging.send_each_for_multicast(multicast_msg)
-                        logger.info(f"FCM multicast batch sent: {batch_res.success_count} success, {batch_res.failure_count} failures.")
+                        logger.info(
+                            f"FCM multicast batch sent for brand '{norm_brand}': "
+                            f"{batch_res.success_count} success, {batch_res.failure_count} failures."
+                        )
+                        if batch_res.failure_count > 0:
+                            for idx, r in enumerate(batch_res.responses):
+                                if not r.success:
+                                    logger.warning(
+                                        f"Multicast failure sample for token ...{batch[idx][-10:]}: {r.exception}"
+                                    )
+                                    break
                     except Exception as multi_err:
                         logger.warning(f"FCM multicast batch failed: {multi_err}")
 

@@ -36,6 +36,7 @@ class BroadcastAnnouncement(Base, TimestampMixin):
     button_link = Column(String(255), nullable=True)
     image_url = Column(String(500), nullable=True)
     is_popup = Column(Boolean, nullable=False, default=False)
+    brand = Column(String(32), nullable=True, default="all", index=True)
 
 
 Index(

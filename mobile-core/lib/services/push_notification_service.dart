@@ -129,6 +129,7 @@ class PushNotificationService {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $authToken',
+          'X-App-Brand': AppConfig.prefixName,
         },
         body: jsonEncode({'fcm_token': fcmToken}),
       );
