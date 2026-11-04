@@ -1043,11 +1043,11 @@ def _ensure_financial_ledger_table() -> None:
             cols = {c["name"] for c in inspector.get_columns("financial_ledger")}
             with engine.begin() as conn:
                 if "created_by_id" not in cols:
-                    conn.execute(text("ALTER TABLE financial_ledger ADD COLUMN created_by_id INTEGER REFERENCES users(id)"))
+                    conn.execute(text("ALTER TABLE financial_ledger ADD COLUMN IF NOT EXISTS created_by_id INTEGER REFERENCES users(id)"))
                 if "source_id" not in cols:
-                    conn.execute(text("ALTER TABLE financial_ledger ADD COLUMN source_id VARCHAR(64)"))
+                    conn.execute(text("ALTER TABLE financial_ledger ADD COLUMN IF NOT EXISTS source_id VARCHAR(64)"))
                 if "brand" not in cols:
-                    conn.execute(text("ALTER TABLE financial_ledger ADD COLUMN brand VARCHAR(32) DEFAULT 'meledata'"))
+                    conn.execute(text("ALTER TABLE financial_ledger ADD COLUMN IF NOT EXISTS brand VARCHAR(32) DEFAULT 'meledata'"))
                 logging.getLogger(__name__).info("Ensured financial_ledger columns.")
     except Exception as exc:
         logging.getLogger(__name__).warning("Could not ensure financial_ledger table: %s", exc)
@@ -1062,7 +1062,7 @@ def _ensure_user_brand_column() -> None:
         if "brand" not in cols:
             try:
                 with engine.begin() as conn:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN brand VARCHAR(32) DEFAULT 'meledata'"))
+                    conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS brand VARCHAR(32) DEFAULT 'meledata'"))
                     logging.getLogger(__name__).info("Added users.brand column.")
             except Exception as e:
                 logging.getLogger(__name__).warning("Error adding users.brand column: %s", e)
@@ -1093,7 +1093,7 @@ def _ensure_broadcast_announcement_brand_column() -> None:
         if "brand" not in cols:
             try:
                 with engine.begin() as conn:
-                    conn.execute(text("ALTER TABLE broadcast_announcements ADD COLUMN brand VARCHAR(32) DEFAULT 'all'"))
+                    conn.execute(text("ALTER TABLE broadcast_announcements ADD COLUMN IF NOT EXISTS brand VARCHAR(32) DEFAULT 'all'"))
                     logging.getLogger(__name__).info("Added broadcast_announcements.brand column.")
             except Exception as e:
                 logging.getLogger(__name__).warning("Error adding broadcast_announcements.brand: %s", e)
