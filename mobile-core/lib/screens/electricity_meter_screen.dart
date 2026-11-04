@@ -4,7 +4,6 @@ import '../services/services_service.dart';
 import '../state/session.dart';
 import 'electricity_screen.dart';
 import 'electricity_amount_screen.dart';
-import '../widgets/purchase_loading_overlay.dart';
 import '../services/api_client.dart';
 
 class ElectricityMeterScreen extends StatefulWidget {
@@ -21,6 +20,7 @@ class ElectricityMeterScreen extends StatefulWidget {
 
 class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
   final TextEditingController _meterCtrl = TextEditingController();
+  String _meterType = 'prepaid';
   bool _verifying = false;
   String? _error;
 
@@ -48,7 +48,7 @@ class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
     try {
       final res = await ServicesService(token: token).verifyElectricity(
         disco: widget.provider.discoId,
-        meterType: widget.provider.type,
+        meterType: _meterType,
         meterNumber: meterNumber,
       );
       final ok = res['ok'] == true;
@@ -61,7 +61,7 @@ class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
           context,
           MaterialPageRoute(
             builder: (context) => ElectricityAmountScreen(
-              provider: widget.provider,
+              provider: widget.provider.copyWith(type: _meterType),
               meterNumber: meterNumber,
               customerName: customerName,
             ),
@@ -142,11 +142,11 @@ class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
               
               const SizedBox(height: 40),
               
-              // Biller Product Field (Static)
+              // Meter Type Selector (Prepaid / Postpaid)
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Biller product',
+                  'Meter Type',
                   style: TextStyle(
                     fontSize: 13,
                     color: isDark ? Colors.white54 : Colors.grey,
@@ -157,18 +157,74 @@ class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E2638) : const Color(0xFFF3F4F6),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  'Token Purchase',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: isDark ? Colors.white : Colors.black,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _meterType = 'prepaid'),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          decoration: BoxDecoration(
+                            color: _meterType == 'prepaid'
+                                ? (isDark ? const Color(0xFF0F141E) : Colors.white)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: _meterType == 'prepaid'
+                                ? [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 4, offset: const Offset(0, 2))]
+                                : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Prepaid (Token)',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: _meterType == 'prepaid' ? FontWeight.w700 : FontWeight.w500,
+                                color: _meterType == 'prepaid'
+                                    ? (isDark ? Colors.white : Colors.black)
+                                    : (isDark ? Colors.white54 : Colors.grey),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _meterType = 'postpaid'),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          decoration: BoxDecoration(
+                            color: _meterType == 'postpaid'
+                                ? (isDark ? const Color(0xFF0F141E) : Colors.white)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: _meterType == 'postpaid'
+                                ? [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 4, offset: const Offset(0, 2))]
+                                : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Postpaid (Bill)',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: _meterType == 'postpaid' ? FontWeight.w700 : FontWeight.w500,
+                                color: _meterType == 'postpaid'
+                                    ? (isDark ? Colors.white : Colors.black)
+                                    : (isDark ? Colors.white54 : Colors.grey),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               

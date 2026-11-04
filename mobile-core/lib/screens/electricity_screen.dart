@@ -15,9 +15,23 @@ class ElectricityProvider {
   ElectricityProvider({
     required this.discoId,
     required this.name,
-    required this.type,
+    this.type = 'prepaid',
     required this.imagePath,
   });
+
+  ElectricityProvider copyWith({
+    String? discoId,
+    String? name,
+    String? type,
+    String? imagePath,
+  }) {
+    return ElectricityProvider(
+      discoId: discoId ?? this.discoId,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      imagePath: imagePath ?? this.imagePath,
+    );
+  }
 }
 
 class ElectricityScreen extends StatefulWidget {
@@ -65,19 +79,25 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
 
   String _formatDiscoName(String disco) {
     final mapping = {
-      'ikeja': 'Ikeja Electricity Distribution',
-      'eko': 'Eko Electricity Distribution',
-      'abuja': 'Abuja Electricity Distribution',
-      'kano': 'Kano Electricity Distribution',
-      'ibadan': 'Ibadan Electricity Distribution',
-      'enugu': 'Enugu Electricity Distribution',
-      'portharcourt': 'Port-Harcourt Electricity Distribution',
-      'kaduna': 'Kaduna Electricity Distribution',
-      'jos': 'Jos Electricity Distribution',
-      'aba': 'Aba Electricity Distribution',
-      'benin': 'Benin Electricity Distribution Company (BEDC)',
+      'ikeja': 'Ikeja Electric',
+      'eko': 'Eko Electric',
+      'abuja': 'Abuja Electric',
+      'kano': 'Kano Electric',
+      'ibadan': 'Ibadan Electric',
+      'enugu': 'Enugu Electric',
+      'portharcourt': 'Port Harcourt Electric',
+      'kaduna': 'Kaduna Electric',
+      'jos': 'Jos Electric',
+      'aba': 'Aba Electric',
+      'benin': 'Benin Electric',
+      'yola': 'Yola Electric',
     };
-    return mapping[disco.toLowerCase()] ?? disco.toUpperCase();
+    final key = disco.toLowerCase();
+    if (mapping.containsKey(key)) return mapping[key]!;
+    if (disco.isNotEmpty) {
+      return '${disco[0].toUpperCase()}${disco.substring(1)} Electric';
+    }
+    return 'Electricity';
   }
 
   Future<void> _loadCatalog() async {
@@ -98,13 +118,7 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
           if (disco.isNotEmpty) {
             providers.add(ElectricityProvider(
               discoId: disco,
-              name: '${_formatDiscoName(disco)} Postpaid',
-              type: 'postpaid',
-              imagePath: _getDiscoImage(disco),
-            ));
-            providers.add(ElectricityProvider(
-              discoId: disco,
-              name: '${_formatDiscoName(disco)} Prepaid',
+              name: _formatDiscoName(disco),
               type: 'prepaid',
               imagePath: _getDiscoImage(disco),
             ));
@@ -114,20 +128,14 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
       
       // If backend failed to return discos, provide fallbacks
       if (providers.isEmpty) {
-        final fallbacks = ['aba', 'abuja', 'benin', 'eko', 'enugu', 'ibadan', 'ikeja', 'jos', 'kaduna', 'kano', 'portharcourt'];
+        final fallbacks = ['aba', 'abuja', 'benin', 'eko', 'enugu', 'ibadan', 'ikeja', 'jos', 'kaduna', 'kano', 'portharcourt', 'yola'];
         for (var disco in fallbacks) {
-            providers.add(ElectricityProvider(
-              discoId: disco,
-              name: '${_formatDiscoName(disco)} Postpaid',
-              type: 'postpaid',
-              imagePath: _getDiscoImage(disco),
-            ));
-            providers.add(ElectricityProvider(
-              discoId: disco,
-              name: '${_formatDiscoName(disco)} Prepaid',
-              type: 'prepaid',
-              imagePath: _getDiscoImage(disco),
-            ));
+          providers.add(ElectricityProvider(
+            discoId: disco,
+            name: _formatDiscoName(disco),
+            type: 'prepaid',
+            imagePath: _getDiscoImage(disco),
+          ));
         }
       }
 
