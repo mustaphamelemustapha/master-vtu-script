@@ -55,11 +55,10 @@ flutter build appbundle --release \
   --dart-define=PRIMARY_COLOR="$PRIMARY_COLOR" \
   --dart-define=AXISVTU_API_BASE="$API_BASE_URL"
 
-# Restore package identifiers
-if [ -n "$PACKAGE_NAME" ]; then
-  echo "Restoring git tree for package identifiers..."
-  git checkout android/app/build.gradle.kts
-  git checkout ios/Runner.xcodeproj/project.pbxproj
-fi
+# Restore package identifiers & google-services
+echo "Restoring git tree for package identifiers..."
+git checkout android/app/build.gradle.kts 2>/dev/null || true
+git checkout android/app/google-services.json 2>/dev/null || true
+git checkout ios/Runner.xcodeproj/project.pbxproj 2>/dev/null || true
 
 echo "Deployment complete for $APP_NAME."
