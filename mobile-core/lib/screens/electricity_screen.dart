@@ -62,18 +62,19 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
 
   String _getDiscoImage(String disco) {
     switch (disco.toLowerCase()) {
-      case 'ikeja': return 'assets/images/discos/ikeja.png';
-      case 'eko': return 'assets/images/discos/eko.png';
+      case 'ikeja': return 'assets/images/discos/ikeja.jpeg';
+      case 'eko': return 'assets/images/discos/eco.png';
       case 'abuja': return 'assets/images/discos/abuja.png';
-      case 'kano': return 'assets/images/discos/kano.png';
-      case 'ibadan': return 'assets/images/discos/ibadan.png';
-      case 'enugu': return 'assets/images/discos/enugu.png';
-      case 'portharcourt': return 'assets/images/discos/ph.png';
-      case 'kaduna': return 'assets/images/discos/kaduna.png';
-      case 'jos': return 'assets/images/discos/jos.png';
-      case 'aba': return 'assets/images/discos/aba.png';
-      case 'benin': return 'assets/images/discos/benin.png';
-      default: return 'assets/images/discos/default.png';
+      case 'kano': return 'assets/images/discos/kano.jpeg';
+      case 'ibadan': return 'assets/images/discos/ibadan.jpeg';
+      case 'enugu': return 'assets/images/discos/enugu.jpeg';
+      case 'portharcourt': return 'assets/images/discos/portharcout.jpeg';
+      case 'kaduna': return 'assets/images/discos/kaduna.jpeg';
+      case 'jos': return 'assets/images/discos/jos.jpg';
+      case 'aba': return 'assets/images/discos/aba.jpeg';
+      case 'benin': return 'assets/images/discos/benin.webp';
+      case 'yola': return 'assets/images/discos/yedc.jpeg';
+      default: return '';
     }
   }
 
@@ -245,51 +246,104 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
             Expanded(
               child: _loading 
                 ? const Center(child: DynamicBrandLoader(size: 80.0))
-                : ListView.builder(
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     itemCount: _filteredProviders.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final p = _filteredProviders[index];
-                      // Simulate the "Temporarily unavailable" for BEDC/Abuja Postpaid from screenshot just for UX, or leave normal.
-                      // The screenshot had Abuja Postpaid and BEDC Postpaid as unavailable. We will just render them normal.
-                      
-                      return InkWell(
-                        onTap: () => _selectProvider(p),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isDark ? const Color(0xFF1E2638) : Colors.white,
-                                  border: Border.all(
-                                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05)
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.04),
+                          ),
+                          boxShadow: isDark
+                              ? []
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.02),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
                                   ),
-                                ),
-                                child: ClipOval(
-                                  // Use standard Icons if image missing, else try load image
-                                  child: Icon(Icons.electrical_services, color: isDark ? Colors.white54 : Colors.grey, size: 24),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Text(
-                                  p.name,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                    color: isDark ? Colors.white : Colors.black87,
+                                ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => _selectProvider(p),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      color: isDark ? const Color(0xFF141923) : const Color(0xFFF3F4F6),
+                                      border: Border.all(
+                                        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.04),
+                                      ),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: p.imagePath.isNotEmpty
+                                          ? Image.asset(
+                                              p.imagePath,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (c, e, s) => Center(
+                                                child: Icon(Icons.bolt_rounded, color: Theme.of(context).primaryColor, size: 26),
+                                              ),
+                                            )
+                                          : Center(
+                                              child: Icon(Icons.bolt_rounded, color: Theme.of(context).primaryColor, size: 26),
+                                            ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          p.name,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark ? Colors.white : Colors.black87,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Prepaid & Postpaid Available',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w400,
+                                            color: isDark ? Colors.white38 : Colors.black38,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF3F4F6),
+                                    ),
+                                    child: Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      color: isDark ? Colors.white54 : Colors.black45,
+                                      size: 13,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Icon(
-                                Icons.chevron_right,
-                                color: isDark ? Colors.white54 : Colors.black45,
-                                size: 20,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       );

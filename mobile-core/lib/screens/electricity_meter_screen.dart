@@ -115,17 +115,35 @@ class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
               const SizedBox(height: 24),
               // Provider Logo
               Container(
-                width: 56,
-                height: 56,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(18),
                   color: isDark ? const Color(0xFF1E2638) : Colors.white,
                   border: Border.all(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05)
+                    color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
-                child: ClipOval(
-                  child: Icon(Icons.electrical_services, color: isDark ? Colors.white54 : Colors.grey, size: 28),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: widget.provider.imagePath.isNotEmpty
+                      ? Image.asset(
+                          widget.provider.imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (c, e, s) => Center(
+                            child: Icon(Icons.bolt_rounded, color: Theme.of(context).primaryColor, size: 32),
+                          ),
+                        )
+                      : Center(
+                          child: Icon(Icons.bolt_rounded, color: Theme.of(context).primaryColor, size: 32),
+                        ),
                 ),
               ),
               const SizedBox(height: 16),

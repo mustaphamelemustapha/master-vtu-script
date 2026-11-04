@@ -90,6 +90,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/images/
+    - assets/images/discos/
     - assets/networks/mtn.svg
     - assets/networks/airtel.svg
     - assets/networks/glo.svg

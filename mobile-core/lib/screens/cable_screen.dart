@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../services/api_client.dart';
 import '../services/services_service.dart';
 import '../state/session.dart';
 import 'cable_details_screen.dart';
