@@ -115,6 +115,7 @@ class PushNotificationService {
               message: body,
               soundType: soundType,
               imageUrl: imageUrl,
+              overlayState: navigatorKey.currentState?.overlay,
             );
           }
         }

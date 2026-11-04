@@ -46,8 +46,8 @@ android {
             dimension = "brand"
             applicationId = "com.mmtech.axisvtu"
             resValue("string", "app_name", "MELE DATA")
-            versionCode = 43
-            versionName = "1.2.6"
+            versionCode = 44
+            versionName = "1.2.7"
         }
         create("mzdata") {
             dimension = "brand"
