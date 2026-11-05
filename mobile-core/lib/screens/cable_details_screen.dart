@@ -474,7 +474,9 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
     final smartcard = _smartcardCtrl.text.trim();
     final packageCode = _selectedPackageCode;
     final amount = _selectedAmount;
-    final phone = context.read<SessionController>().user?['phone']?.toString() ?? '08000000000';
+    final sessionUser = context.read<SessionController>().user;
+    final phoneRaw = (sessionUser?['phone_number'] ?? sessionUser?['phone'] ?? '').toString().trim();
+    final phone = phoneRaw.isNotEmpty ? phoneRaw : '08012345678';
 
     final authorized = await PurchaseAuthService.authorizePin(
       context: context,

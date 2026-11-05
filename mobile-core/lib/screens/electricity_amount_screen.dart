@@ -31,13 +31,28 @@ class ElectricityAmountScreen extends StatefulWidget {
 
 class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
   final TextEditingController _amountCtrl = TextEditingController();
+  final TextEditingController _phoneCtrl = TextEditingController();
   bool _loading = false;
   String? _activeRequestId;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final sessionUser = context.read<SessionController>().user;
+      final phone = (sessionUser?['phone_number'] ?? sessionUser?['phone'] ?? '').toString().trim();
+      if (phone.isNotEmpty && _phoneCtrl.text.isEmpty) {
+        _phoneCtrl.text = phone;
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _amountCtrl.dispose();
+    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -80,8 +95,11 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
     final amountText = _amountCtrl.text.replaceAll(',', '').trim();
     final amount = double.tryParse(amountText) ?? 0;
     
-    // We implicitly pass session phone for the purchase since there's no phone field on screenshot
-    final userPhone = context.read<SessionController>().user?['phone']?.toString() ?? '08000000000';
+    final phone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '').trim();
+    if (phone.length < 10) {
+      setState(() => _error = 'Enter a valid phone number (min 10 digits) to receive your token.');
+      return;
+    }
 
     final authorized = await PurchaseAuthService.authorizePin(
       context: context,
@@ -102,7 +120,7 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
         disco: widget.provider.discoId,
         meterType: widget.provider.type,
         meterNumber: widget.meterNumber,
-        phoneNumber: userPhone,
+        phoneNumber: phone,
         amount: amount,
         clientRequestId: _activeRequestId,
       );
@@ -191,6 +209,12 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
       return;
     }
 
+    final phone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '').trim();
+    if (phone.length < 10) {
+      setState(() => _error = 'Enter a valid phone number (min 10 digits) to receive your token.');
+      return;
+    }
+
     final balance = getUserBalance(context);
     if (balance < amount) {
       InsufficientFundsSheet.show(context, shortfall: amount - balance);
@@ -213,6 +237,7 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
           SummaryItem(label: 'Provider', value: widget.provider.name, icon: Icons.business),
           SummaryItem(label: 'Meter Number', value: widget.meterNumber, icon: Icons.speed),
           SummaryItem(label: 'Customer', value: widget.customerName, icon: Icons.person),
+          SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
           SummaryItem(label: 'Amount', value: '₦${amount.toStringAsFixed(2)}', icon: Icons.attach_money),
         ],
         onProceedPin: () {
@@ -241,6 +266,7 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
     final amountText = _amountCtrl.text.replaceAll(',', '').trim();
     final amount = double.tryParse(amountText) ?? 0;
     final isSuccess = status.toLowerCase() != 'failed';
+    final phone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '').trim();
     
     final Map<String, String> details = {
       'Date & Time': DateTime.now().toString().substring(0, 16),
@@ -249,6 +275,7 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
       'Provider': widget.provider.name,
       'Meter Number': widget.meterNumber,
       'Customer Name': widget.customerName,
+      if (phone.isNotEmpty) 'Phone': phone,
       'Amount': '₦${amount.toStringAsFixed(2)}',
     };
     
@@ -434,7 +461,75 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
                 ),
               ),
               
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
+
+              // Phone Number Input (Receives token SMS)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.08),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.phone_android_rounded, size: 20, color: Theme.of(context).primaryColor),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Recipient Phone (Token SMS)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white54 : Colors.grey.shade600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            TextField(
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : Colors.black87,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: '08012345678',
+                                hintStyle: TextStyle(
+                                  color: isDark ? Colors.white24 : Colors.grey.shade400,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.normal,
+                                ),
+                                border: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
               
               // Wallet Info Box
               Padding(
