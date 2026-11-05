@@ -26,8 +26,7 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
   final TextEditingController _smartcardCtrl = TextEditingController();
   
   List<Map<String, dynamic>> _packages = [];
-  bool _packagesLoading = true;
-  String? _packagesError;
+  bool _packagesLoading = false;
   Map<String, dynamic>? _selectedPackage;
 
   bool _verifying = false;
@@ -39,9 +38,54 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
   String? _activeRequestId;
   bool _loading = false;
 
+  static List<Map<String, dynamic>> _getDefaultPackages(String providerId) {
+    final clean = providerId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (clean.contains('gotv')) {
+      return [
+        {'code': '1', 'name': 'GOtv Max', 'amount': 8500.0, 'provider': 'gotv'},
+        {'code': '2', 'name': 'GOtv Jolli', 'amount': 5800.0, 'provider': 'gotv'},
+        {'code': '3', 'name': 'GOtv Jinja', 'amount': 3900.0, 'provider': 'gotv'},
+        {'code': '4', 'name': 'GOtv Smallie', 'amount': 1900.0, 'provider': 'gotv'},
+        {'code': '5', 'name': 'GOtv Supa', 'amount': 11400.0, 'provider': 'gotv'},
+        {'code': '6', 'name': 'GOtv Supa Plus', 'amount': 15700.0, 'provider': 'gotv'},
+      ];
+    } else if (clean.contains('dstv')) {
+      return [
+        {'code': 'dstv-padi', 'name': 'DStv Padi', 'amount': 4400.0, 'provider': 'dstv'},
+        {'code': 'dstv-yanga', 'name': 'DStv Yanga', 'amount': 6000.0, 'provider': 'dstv'},
+        {'code': 'dstv-confam', 'name': 'DStv Confam', 'amount': 11000.0, 'provider': 'dstv'},
+        {'code': 'dstv-compact', 'name': 'DStv Compact', 'amount': 19000.0, 'provider': 'dstv'},
+        {'code': 'dstv-compact-plus', 'name': 'DStv Compact Plus', 'amount': 30000.0, 'provider': 'dstv'},
+        {'code': 'dstv-premium', 'name': 'DStv Premium', 'amount': 44000.0, 'provider': 'dstv'},
+      ];
+    } else if (clean.contains('star')) {
+      return [
+        {'code': 'nova', 'name': 'Nova Bouquet', 'amount': 1700.0, 'provider': 'startimes'},
+        {'code': 'basic', 'name': 'Basic Bouquet', 'amount': 3300.0, 'provider': 'startimes'},
+        {'code': 'smart', 'name': 'Smart Bouquet', 'amount': 4500.0, 'provider': 'startimes'},
+        {'code': 'classic', 'name': 'Classic Bouquet', 'amount': 5000.0, 'provider': 'startimes'},
+        {'code': 'super', 'name': 'Super Bouquet', 'amount': 9000.0, 'provider': 'startimes'},
+      ];
+    } else if (clean.contains('show')) {
+      return [
+        {'code': 'showmax-mobile', 'name': 'Showmax Mobile', 'amount': 1600.0, 'provider': 'showmax'},
+        {'code': 'showmax-standard', 'name': 'Showmax Standard', 'amount': 3200.0, 'provider': 'showmax'},
+        {'code': 'showmax-pro', 'name': 'Showmax Pro', 'amount': 4500.0, 'provider': 'showmax'},
+      ];
+    }
+    return [
+      {'code': '1', 'name': 'Standard Package', 'amount': 3500.0, 'provider': providerId},
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
+    final initial = _getDefaultPackages(widget.provider.id);
+    _packages = initial;
+    if (initial.isNotEmpty) {
+      _selectedPackage = initial.first;
+    }
     _smartcardCtrl.addListener(_clearVerification);
     _loadPackages();
   }
@@ -66,12 +110,16 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
 
   Future<void> _loadPackages() async {
     final token = (context.read<SessionController>().token ?? '').trim();
-    if (token.isEmpty) return;
+    if (token.isEmpty) {
+      if (mounted) setState(() => _packagesLoading = false);
+      return;
+    }
 
-    setState(() {
-      _packagesLoading = true;
-      _packagesError = null;
-    });
+    if (_packages.isEmpty) {
+      setState(() {
+        _packagesLoading = true;
+      });
+    }
 
     try {
       final data = await ServicesService(token: token).getCablePackages(provider: widget.provider.id);
@@ -85,13 +133,16 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
         }
       }
       if (!mounted) return;
-      setState(() {
-        _packages = list;
-        if (list.isNotEmpty) _selectedPackage = list.first;
-      });
+      if (list.isNotEmpty) {
+        setState(() {
+          _packages = list;
+          if (_selectedPackage == null || !list.any((p) => p['code'] == _selectedPackage!['code'])) {
+            _selectedPackage = list.first;
+          }
+        });
+      }
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _packagesError = 'Could not load packages. Tap to retry.');
+      // Keep existing packages
     } finally {
       if (mounted) setState(() => _packagesLoading = false);
     }
@@ -181,12 +232,21 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
   }
 
   void _openPlanPicker(BuildContext context) {
-    if (_packagesLoading) return;
-    if (_packagesError != null) {
-      _loadPackages();
-      return;
+    if (_packages.isEmpty) {
+      final defaults = _getDefaultPackages(widget.provider.id);
+      if (defaults.isNotEmpty) {
+        setState(() {
+          _packages = defaults;
+          _selectedPackage = defaults.first;
+        });
+      } else {
+        _loadPackages();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Loading plans, please wait...'), duration: Duration(seconds: 1)),
+        );
+        return;
+      }
     }
-    if (_packages.isEmpty) return;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -583,23 +643,27 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    GestureDetector(
-                      onTap: () => _openPlanPicker(context),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E2638) : Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade300,
-                            width: 1.2,
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          _openPlanPicker(context);
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade300,
+                              width: 1.2,
+                            ),
                           ),
-                        ),
-                        child: _packagesLoading
-                          ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
-                          : _packagesError != null
-                            ? Text(_packagesError!, style: const TextStyle(color: Colors.red))
+                          child: _packagesLoading && _packages.isEmpty
+                            ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
@@ -620,6 +684,7 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                                   Icon(Icons.keyboard_arrow_down, color: isDark ? Colors.white54 : Colors.black54),
                                 ],
                               ),
+                        ),
                       ),
                     ),
                     
