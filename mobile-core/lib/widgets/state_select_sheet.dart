@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/auth_service.dart';
 import '../state/session.dart';
@@ -93,11 +94,27 @@ class _StateSelectBottomSheetState extends State<StateSelectBottomSheet> {
 
     try {
       final session = context.read<SessionController>();
+      final prefs = await SharedPreferences.getInstance();
+
+      final userIdent = (session.user?['email']?.toString() ??
+              session.user?['phone_number']?.toString() ??
+              session.user?['phone']?.toString() ??
+              prefs.getString(SessionController.lastIdentifierKey) ??
+              '')
+          .trim()
+          .toLowerCase();
+
+      if (userIdent.isNotEmpty) {
+        await prefs.setString('user_state_$userIdent', _selectedState!);
+      }
+
       if (session.token != null) {
         // Send state to PATCH /auth/me
-        await AuthService(token: session.token).updateProfile(
-          state: _selectedState,
-        );
+        try {
+          await AuthService(token: session.token).updateProfile(
+            state: _selectedState,
+          );
+        } catch (_) {}
         // Persist locally
         await session.updateUserField('state', _selectedState);
       }

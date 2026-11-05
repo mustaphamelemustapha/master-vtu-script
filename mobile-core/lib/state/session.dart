@@ -125,7 +125,7 @@ class SessionController extends ChangeNotifier {
 
   String? _securityPreference;
   String? get securityPreference => _securityPreference;
-  bool get hasSecurityPreference => _securityPreference != null;
+  bool get hasSecurityPreference => BrandConfig.current.brand == AppBrand.mzData || _securityPreference != null;
 
   int _balanceRefreshTick = 0;
   int get balanceRefreshTick => _balanceRefreshTick;
@@ -150,7 +150,7 @@ class SessionController extends ChangeNotifier {
   bool get isLocked => _isLocked;
 
   void lock() {
-    if (_securityPreference == 'max') {
+    if (BrandConfig.current.brand != AppBrand.mzData && _securityPreference == 'max') {
       _isLocked = true;
       notifyListeners();
     }
@@ -250,10 +250,27 @@ class SessionController extends ChangeNotifier {
           if (_user == null && _lastUser != null) {
             _user = _lastUser;
           }
+
+          if (_user != null) {
+            final ident = (_user?['email']?.toString() ??
+                    _user?['phone_number']?.toString() ??
+                    _user?['phone']?.toString() ??
+                    identifier ??
+                    '')
+                .trim()
+                .toLowerCase();
+            if (ident.isNotEmpty && (_user?['state'] == null || (_user?['state']?.toString().trim().isEmpty ?? true))) {
+              final savedState = prefs.getString('user_state_$ident');
+              if (savedState != null && savedState.trim().isNotEmpty) {
+                _user = Map<String, dynamic>.from(_user!);
+                _user!['state'] = savedState.trim();
+              }
+            }
+          }
         } catch (_) {}
       }
 
-      // 2. Load security preference locally (default to 'max' for maximum client security)
+      // 2. Load security preference locally
       final userIdent = identifier ??
           _lastUser?['email']?.toString() ??
           _lastUser?['phone_number']?.toString() ??
@@ -262,7 +279,12 @@ class SessionController extends ChangeNotifier {
           ? (prefs.getString(_getUserPrefKey(userIdent.trim())) ?? prefs.getString(_securityPrefKey))
           : prefs.getString(_securityPrefKey);
 
-      _securityPreference ??= 'max';
+      if (BrandConfig.current.brand == AppBrand.mzData) {
+        _securityPreference = 'smart';
+        _isLocked = false;
+      } else {
+        _securityPreference ??= 'max';
+      }
 
       // 3. Read stored secure token locally
       try {
@@ -272,7 +294,7 @@ class SessionController extends ChangeNotifier {
         _token = null;
       }
       
-      if (_token != null && _token!.isNotEmpty && _securityPreference == 'max') {
+      if (_token != null && _token!.isNotEmpty && BrandConfig.current.brand != AppBrand.mzData && _securityPreference == 'max') {
         _isLocked = true;
       }
     } catch (e) {
@@ -396,9 +418,27 @@ class SessionController extends ChangeNotifier {
       if (trimmedIdentifier.isNotEmpty) {
         await prefs.setString(lastIdentifierKey, trimmedIdentifier);
       }
-      _securityPreference = prefs.getString(_getUserPrefKey(trimmedIdentifier));
-      _isLocked = _token != null && _token!.isNotEmpty && _securityPreference == 'max';
+      if (BrandConfig.current.brand == AppBrand.mzData) {
+        _securityPreference = 'smart';
+        _isLocked = false;
+      } else {
+        _securityPreference = prefs.getString(_getUserPrefKey(trimmedIdentifier));
+        _isLocked = _token != null && _token!.isNotEmpty && _securityPreference == 'max';
+      }
       if (_user != null) {
+        final ident = (_user?['email']?.toString() ??
+                _user?['phone_number']?.toString() ??
+                _user?['phone']?.toString() ??
+                trimmedIdentifier)
+            .trim()
+            .toLowerCase();
+        if (ident.isNotEmpty && (_user?['state'] == null || (_user?['state']?.toString().trim().isEmpty ?? true))) {
+          final savedState = prefs.getString('user_state_$ident');
+          if (savedState != null && savedState.trim().isNotEmpty) {
+            _user = Map<String, dynamic>.from(_user!);
+            _user!['state'] = savedState.trim();
+          }
+        }
         _lastUser = _user;
         await prefs.setString(_lastUserJsonKey, jsonEncode(_user));
       }
@@ -824,6 +864,20 @@ class SessionController extends ChangeNotifier {
     
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_lastUserJsonKey, jsonEncode(updated));
+
+    if (key == 'state' && value != null) {
+      final ident = (_user?['email']?.toString() ??
+              _user?['phone_number']?.toString() ??
+              _user?['phone']?.toString() ??
+              prefs.getString(lastIdentifierKey) ??
+              '')
+          .trim()
+          .toLowerCase();
+      if (ident.isNotEmpty) {
+        await prefs.setString('user_state_$ident', value.toString());
+      }
+    }
+
     notifyListeners();
   }
 

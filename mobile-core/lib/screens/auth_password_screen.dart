@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 import '../services/biometric_service.dart';
@@ -234,10 +235,6 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
   Future<void> _onLoginSuccess() async {
     final session = context.read<SessionController>();
 
-    // Rule 13: Check if state is null
-    final user = session.user;
-    final state = user?['state'];
-
     void navigateToDashboard() {
       Navigator.of(context).pushAndRemoveUntil(
         PageRouteBuilder(
@@ -255,6 +252,26 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
         ),
         (_) => false,
       );
+    }
+
+    // In MZ DATA, state of residence is not used or required by backend
+    if (BrandConfig.current.brand == AppBrand.mzData) {
+      navigateToDashboard();
+      return;
+    }
+
+    // Check if state exists in session or local persistent storage
+    final user = session.user;
+    var state = user?['state'];
+
+    if (state == null || state.toString().trim().isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final userIdent = widget.identifier.trim().toLowerCase();
+      final localState = prefs.getString('user_state_$userIdent');
+      if (localState != null && localState.trim().isNotEmpty) {
+        await session.updateUserField('state', localState.trim());
+        state = localState.trim();
+      }
     }
 
     if (state == null || state.toString().trim().isEmpty) {

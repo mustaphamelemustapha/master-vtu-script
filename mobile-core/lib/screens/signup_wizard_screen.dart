@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/transaction_pin_service.dart';
 import '../state/session.dart';
@@ -196,6 +197,20 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
               pin: cleanPin,
               confirmPin: cleanPin,
             );
+          } catch (_) {}
+        }
+
+        // Persist state locally so it is never re-requested
+        if (_selectedState != null && _selectedState!.trim().isNotEmpty) {
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            if (cleanEmail.isNotEmpty) {
+              await prefs.setString('user_state_$cleanEmail', _selectedState!.trim());
+            }
+            final normPhone = widget.phone.trim().replaceAll(RegExp(r'[^0-9]'), '').toLowerCase();
+            if (normPhone.isNotEmpty) {
+              await prefs.setString('user_state_$normPhone', _selectedState!.trim());
+            }
           } catch (_) {}
         }
 
