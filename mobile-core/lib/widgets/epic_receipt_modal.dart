@@ -31,387 +31,401 @@ class EpicReceiptModal extends StatefulWidget {
 }
 
 class _EpicReceiptModalState extends State<EpicReceiptModal> {
-  bool _showDetails = true;
+  bool? _showDetailsOverride;
   final GlobalKey _receiptKey = GlobalKey();
   bool _isSharing = false;
+
+  bool get _showDetails {
+    if (_showDetailsOverride != null) return _showDetailsOverride!;
+    // Default to collapsed when Token is present to keep modal compact & avoid filling full screen
+    final hasToken = widget.isSuccess && (widget.details.containsKey('Token') || widget.details.containsKey('token'));
+    return !hasToken;
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = widget.isSuccess ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0B1120) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.topCenter,
-        children: [
-          Positioned(
-            left: -9999,
-            child: RepaintBoundary(
-              key: _receiptKey,
-              child: SizedBox(
-                width: 380,
-                child: DetailedReceiptImage(
-                  isSuccess: widget.isSuccess,
-                  isPending: false,
-                  fields: [
-                    ReceiptField(label: 'Amount', value: widget.amount),
-                    ...widget.details.entries.map((e) => ReceiptField(label: e.key, value: e.value)),
-                  ],
-                  hideAmountForCapture: false,
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.88,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0B1120) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          ),
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Positioned(
+                left: -9999,
+                child: RepaintBoundary(
+                  key: _receiptKey,
+                  child: SizedBox(
+                    width: 380,
+                    child: DetailedReceiptImage(
+                      isSuccess: widget.isSuccess,
+                      isPending: false,
+                      fields: [
+                        ReceiptField(label: 'Amount', value: widget.amount),
+                        ...widget.details.entries.map((e) => ReceiptField(label: e.key, value: e.value)),
+                      ],
+                      hideAmountForCapture: false,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            top: -60,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.0, end: 1.0),
-              duration: const Duration(milliseconds: 600),
-              curve: Curves.elasticOut,
-              builder: (context, value, child) {
-                return Transform.scale(
-                  scale: value,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: color.withValues(alpha: 0.3),
-                          blurRadius: 30,
-                          spreadRadius: 10,
-                        )
-                      ],
-                    ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Sleek Top Drag Handle Indicator
+                  Center(
                     child: Container(
-                      padding: const EdgeInsets.all(24),
+                      margin: const EdgeInsets.only(top: 12, bottom: 6),
+                      width: 44,
+                      height: 5,
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        widget.isSuccess ? Icons.check_rounded : Icons.close_rounded,
-                        size: 64,
-                        color: color,
+                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(28, 110, 28, 48),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.isSuccess ? 'Transaction Successful' : 'Transaction Failed',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : Colors.black,
-                    letterSpacing: -0.5,
-                  ),
-                ).animate().fade().slideY(begin: 0.2, duration: const Duration(milliseconds: 400)),
-                const SizedBox(height: 8),
-                Text(
-                  widget.isSuccess 
-                      ? 'Your request has been processed successfully.'
-                      : 'We encountered an issue processing your request.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ).animate().fade(delay: const Duration(milliseconds: 100)).slideY(begin: 0.2),
-                
-                const SizedBox(height: 32),
-                
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: color.withValues(alpha: 0.2),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        widget.title.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2.0,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        widget.amount,
-                        style: TextStyle(
-                          fontSize: 42,
-                          fontWeight: FontWeight.w900,
-                          color: widget.isSuccess ? widget.primaryColor : const Color(0xFFEF4444),
-                          letterSpacing: -1.0,
-                        ),
-                      ),
-                    ],
-                  ),
-                ).animate().fade(delay: const Duration(milliseconds: 200)).scale(begin: const Offset(0.95, 0.95)),
-                
-                // Dedicated Token Hero Box for Electricity Purchases
-                if (widget.isSuccess && (widget.details.containsKey('Token') || widget.details.containsKey('token'))) ...[
-                  Builder(builder: (context) {
-                    final tokenValue = widget.details['Token'] ?? widget.details['token'] ?? '';
-                    if (tokenValue.isEmpty) return const SizedBox.shrink();
-                    return Container(
-                      margin: const EdgeInsets.only(top: 20),
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark 
-                              ? [const Color(0xFF1E3A8A), const Color(0xFF0F172A)]
-                              : [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: const Color(0xFF3B82F6).withValues(alpha: 0.5),
-                          width: 2.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.2 : 0.1),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF2563EB),
-                                  shape: BoxShape.circle,
+                          // Status Circular Badge
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: color.withValues(alpha: 0.25), width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: color.withValues(alpha: 0.15),
+                                  blurRadius: 20,
+                                  spreadRadius: 2,
                                 ),
-                                child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 16),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'PREPAID METER TOKEN',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.5,
-                                  color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          SelectableText(
-                            tokenValue,
+                              ],
+                            ),
+                            child: Icon(
+                              widget.isSuccess ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                              size: 44,
+                              color: color,
+                            ),
+                          ).animate().scale(duration: const Duration(milliseconds: 400), curve: Curves.elasticOut),
+                          const SizedBox(height: 12),
+                          Text(
+                            widget.isSuccess ? 'Transaction Successful' : 'Transaction Failed',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              letterSpacing: -0.4,
+                            ),
+                          ).animate().fade().slideY(begin: 0.2, duration: const Duration(milliseconds: 300)),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.isSuccess 
+                                ? 'Your request has been processed successfully.'
+                                : 'We encountered an issue processing your request.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2.0,
-                              color: isDark ? Colors.white : const Color(0xFF1E3A8A),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Enter this 20-digit token on your meter keypad',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.white54 : const Color(0xFF475569),
+                              fontSize: 13,
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                               fontWeight: FontWeight.w500,
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              HapticFeedback.heavyImpact();
-                              Clipboard.setData(ClipboardData(text: tokenValue.replaceAll(RegExp(r'[^0-9]'), '')));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Meter Token copied to clipboard!'),
-                                  duration: Duration(seconds: 2),
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: Color(0xFF2563EB),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                            label: const Text(
-                              'Copy Token',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                          ).animate().fade(delay: const Duration(milliseconds: 100)).slideY(begin: 0.2),
+                          
+                          const SizedBox(height: 18),
+                          
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: color.withValues(alpha: 0.2),
+                                width: 1.5,
                               ),
                             ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              elevation: 0,
+                            child: Column(
+                              children: [
+                                Text(
+                                  widget.title.toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.8,
+                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  widget.amount,
+                                  style: TextStyle(
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w900,
+                                    color: widget.isSuccess ? widget.primaryColor : const Color(0xFFEF4444),
+                                    letterSpacing: -1.0,
+                                  ),
+                                ),
+                              ],
                             ),
+                          ).animate().fade(delay: const Duration(milliseconds: 200)).scale(begin: const Offset(0.95, 0.95)),
+                          
+                          // Dedicated Token Hero Box for Electricity Purchases
+                          if (widget.isSuccess && (widget.details.containsKey('Token') || widget.details.containsKey('token'))) ...[
+                            Builder(builder: (context) {
+                              final tokenValue = widget.details['Token'] ?? widget.details['token'] ?? '';
+                              if (tokenValue.isEmpty) return const SizedBox.shrink();
+                              return Container(
+                                margin: const EdgeInsets.only(top: 14),
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: isDark 
+                                        ? [const Color(0xFF1E3A8A), const Color(0xFF0F172A)]
+                                        : [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFF3B82F6).withValues(alpha: 0.5),
+                                    width: 1.8,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.2 : 0.1),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(5),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFF2563EB),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 14),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'PREPAID METER TOKEN',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.2,
+                                            color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    SelectableText(
+                                      tokenValue,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.5,
+                                        color: isDark ? Colors.white : const Color(0xFF1E3A8A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Enter this 20-digit token on your meter keypad',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark ? Colors.white60 : const Color(0xFF475569),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        HapticFeedback.heavyImpact();
+                                        Clipboard.setData(ClipboardData(text: tokenValue.replaceAll(RegExp(r'[^0-9]'), '')));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Meter Token copied to clipboard!'),
+                                            duration: Duration(seconds: 2),
+                                            behavior: SnackBarBehavior.floating,
+                                            backgroundColor: Color(0xFF2563EB),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.copy_rounded, size: 16),
+                                      label: const Text(
+                                        'Copy Token',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF2563EB),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        elevation: 0,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ).animate().fade().scale();
+                            }),
+                          ],
+                          
+                          const SizedBox(height: 16),
+                          
+                          _SuccessToggle(
+                            isExpanded: _showDetails,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _showDetailsOverride = !_showDetails);
+                            },
+                          ).animate().fade(delay: const Duration(milliseconds: 300)),
+                          
+                          AnimatedCrossFade(
+                            firstChild: const SizedBox(width: double.infinity),
+                            secondChild: Container(
+                              margin: const EdgeInsets.only(top: 14),
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Column(
+                                children: widget.details.entries
+                                    .where((entry) => !(widget.isSuccess && (entry.key.toLowerCase() == 'token')))
+                                    .map((entry) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 14),
+                                    child: _ReceiptRow(label: entry.key, value: entry.value, isDark: isDark),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                            crossFadeState: _showDetails ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                            duration: const Duration(milliseconds: 300),
+                            sizeCurve: Curves.easeOutCubic,
                           ),
+                          
+                          const SizedBox(height: 24),
+                          
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextButton(
+                                  onPressed: () {
+                                    HapticFeedback.selectionClick();
+                                    Navigator.pop(context);
+                                  },
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                  ),
+                                  child: Text(
+                                    'Close',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? Colors.white : Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (widget.isSuccess) ...[
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: ElevatedButton.icon(
+                                    onPressed: _isSharing ? null : () async {
+                                      setState(() => _isSharing = true);
+                                      try {
+                                        await Future.delayed(const Duration(milliseconds: 100));
+                                        final renderObject = _receiptKey.currentContext?.findRenderObject();
+                                        if (renderObject is RenderRepaintBoundary) {
+                                          final image = await renderObject.toImage(pixelRatio: 3.0);
+                                          final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+                                          final imageBytes = byteData?.buffer.asUint8List();
+                                          if (imageBytes != null && context.mounted) {
+                                            final fields = widget.details.entries
+                                                .map((e) => ReceiptField(label: e.key, value: e.value))
+                                                .toList();
+                                            await ReceiptExportService.shareReceiptImage(
+                                              context: context,
+                                              imageBytes: imageBytes,
+                                              fields: fields,
+                                            );
+                                          }
+                                        }
+                                      } catch (e) {
+                                        debugPrint('Error sharing receipt: $e');
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _isSharing = false);
+                                          widget.onSave();
+                                        }
+                                      }
+                                    },
+                                    icon: _isSharing 
+                                        ? const SizedBox(
+                                            width: 18, height: 18, 
+                                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+                                          )
+                                        : const Icon(Icons.share_rounded, color: Colors.white, size: 18),
+                                    label: Text(
+                                      _isSharing ? 'Preparing...' : 'Share Receipt',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: widget.primaryColor,
+                                      padding: const EdgeInsets.symmetric(vertical: 14),
+                                      elevation: 2,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ).animate().fade(delay: const Duration(milliseconds: 400)).slideY(begin: 0.2),
                         ],
                       ),
-                    ).animate().fade().scale();
-                  }),
-                ],
-                
-                const SizedBox(height: 24),
-                
-                _SuccessToggle(
-                  isExpanded: _showDetails,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _showDetails = !_showDetails);
-                  },
-                ).animate().fade(delay: const Duration(milliseconds: 300)),
-                
-                AnimatedCrossFade(
-                  firstChild: const SizedBox(width: double.infinity),
-                  secondChild: Container(
-                    margin: const EdgeInsets.only(top: 16),
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Column(
-                      children: widget.details.entries.map((entry) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _ReceiptRow(label: entry.key, value: entry.value, isDark: isDark),
-                        );
-                      }).toList(),
                     ),
                   ),
-                  crossFadeState: _showDetails ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                  duration: const Duration(milliseconds: 400),
-                  sizeCurve: Curves.easeOutCubic,
-                ),
-                
-                const SizedBox(height: 48),
-                
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          Navigator.pop(context);
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                        ),
-                        child: Text(
-                          'Close',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (widget.isSuccess) ...[
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _isSharing ? null : () async {
-                            setState(() => _isSharing = true);
-                            try {
-                              // Small delay to ensure rendering
-                              await Future.delayed(const Duration(milliseconds: 100));
-                              final renderObject = _receiptKey.currentContext?.findRenderObject();
-                              if (renderObject is RenderRepaintBoundary) {
-                                final image = await renderObject.toImage(pixelRatio: 3.0);
-                                final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-                                final imageBytes = byteData?.buffer.asUint8List();
-                                if (imageBytes != null && context.mounted) {
-                                  final fields = widget.details.entries
-                                      .map((e) => ReceiptField(label: e.key, value: e.value))
-                                      .toList();
-                                  await ReceiptExportService.shareReceiptImage(
-                                    context: context,
-                                    imageBytes: imageBytes,
-                                    fields: fields,
-                                  );
-                                }
-                              }
-                            } catch (e) {
-                              debugPrint('Error sharing receipt: $e');
-                            } finally {
-                              if (mounted) {
-                                setState(() => _isSharing = false);
-                                widget.onSave(); // Trigger any additional save hook if needed
-                              }
-                            }
-                          },
-                          icon: _isSharing 
-                              ? const SizedBox(
-                                  width: 20, height: 20, 
-                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
-                                )
-                              : const Icon(Icons.share_rounded, color: Colors.white, size: 20),
-                          label: Text(
-                            _isSharing ? 'Preparing...' : 'Share Receipt',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: widget.primaryColor,
-                            padding: const EdgeInsets.symmetric(vertical: 20),
-                            elevation: 4,
-                            shadowColor: widget.primaryColor.withValues(alpha: 0.4),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ).animate().fade(delay: const Duration(milliseconds: 400)).slideY(begin: 0.2),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -473,22 +487,29 @@ class _ReceiptRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+        SizedBox(
+          width: 110,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : Colors.black,
+        const SizedBox(width: 8),
+        Expanded(
+          child: SelectableText(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: isDark ? Colors.white : Colors.black,
+            ),
           ),
         ),
       ],
