@@ -9,14 +9,34 @@ plugins {
     id("com.google.gms.google-services")
 }
 
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+val defaultKeystoreProperties = Properties()
+val defaultKeystorePropertiesFile = rootProject.file("key.properties")
+if (defaultKeystorePropertiesFile.exists()) {
+    FileInputStream(defaultKeystorePropertiesFile).use { defaultKeystoreProperties.load(it) }
 }
-val hasReleaseSigning =
+val hasDefaultReleaseSigning =
     listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
-        .all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+        .all { !defaultKeystoreProperties.getProperty(it).isNullOrBlank() }
+
+val mzdataKeystoreProperties = Properties()
+val mzdataKeystorePropertiesFile = listOf(
+    rootProject.file("mzdata-key.properties"),
+    file("/Users/mustaphamelemustapha/Code/VTU/keys/mzdata-key.properties")
+).firstOrNull { it.exists() }
+if (mzdataKeystorePropertiesFile != null) {
+    FileInputStream(mzdataKeystorePropertiesFile).use { mzdataKeystoreProperties.load(it) }
+}
+val hasMzdataReleaseSigning =
+    listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .all { !mzdataKeystoreProperties.getProperty(it).isNullOrBlank() }
+
+val mzStoreFilePath = mzdataKeystoreProperties.getProperty("storeFile") ?: "upload-keystore.jks"
+val mzStoreFile = listOf(
+    file(mzStoreFilePath),
+    rootProject.file(mzStoreFilePath),
+    file("/Users/mustaphamelemustapha/Code/VTU/keys/mzdata-upload-keystore.jks"),
+    file("/Users/mustaphamelemustapha/Code/VTU/keys/$mzStoreFilePath")
+).firstOrNull { it.exists() }
 
 android {
     namespace = "com.mmtech.kullomadata"
@@ -40,6 +60,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (hasDefaultReleaseSigning) {
+                storeFile = file(defaultKeystoreProperties.getProperty("storeFile"))
+                storePassword = defaultKeystoreProperties.getProperty("storePassword")
+                keyAlias = defaultKeystoreProperties.getProperty("keyAlias")
+                keyPassword = defaultKeystoreProperties.getProperty("keyPassword")
+            }
+        }
+        create("mzdataRelease") {
+            if (hasMzdataReleaseSigning && mzStoreFile != null) {
+                storeFile = mzStoreFile
+                storePassword = mzdataKeystoreProperties.getProperty("storePassword")
+                keyAlias = mzdataKeystoreProperties.getProperty("keyAlias")
+                keyPassword = mzdataKeystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     flavorDimensions += "brand"
     productFlavors {
         create("meledata") {
@@ -48,13 +87,19 @@ android {
             resValue("string", "app_name", "MELE DATA")
             versionCode = 44
             versionName = "1.2.7"
+            if (hasDefaultReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         create("mzdata") {
             dimension = "brand"
             applicationId = "com.mzdata.app"
             resValue("string", "app_name", "MZ DATA")
-            versionCode = 1
-            versionName = "1.0.0"
+            versionCode = 12
+            versionName = "1.0.11"
+            if (hasMzdataReleaseSigning && mzStoreFile != null) {
+                signingConfig = signingConfigs.getByName("mzdataRelease")
+            }
         }
         create("kullomadata") {
             dimension = "brand"
@@ -62,27 +107,15 @@ android {
             resValue("string", "app_name", "KULLOMA DATA")
             versionCode = 51
             versionName = "1.0.3"
-        }
-    }
-
-    signingConfigs {
-        create("release") {
-            if (hasReleaseSigning) {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+            if (hasDefaultReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // signingConfig is set per productFlavor above
         }
     }
 }

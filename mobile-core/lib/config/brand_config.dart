@@ -127,8 +127,8 @@ class BrandConfig {
     supportPhone: '09067054672',
     supportWhatsApp: '2349067054672',
     whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbE2NCI1t90almwOo81x',
-    appVersion: '1.0.0',
-    buildNumber: '1',
+    appVersion: '1.0.11',
+    buildNumber: '12',
     topicName: 'mzdata_users',
     prefixName: 'mzdata',
   );
