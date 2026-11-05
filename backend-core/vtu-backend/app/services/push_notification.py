@@ -82,18 +82,33 @@ class PushNotificationService:
                     cls._apps["kullomadata"] = app_k
 
             # 2. Mele Data App
-            mele_dict = cls._parse_credential(
-                os.getenv("FIREBASE_CREDENTIALS_MELEDATA_JSON") or os.getenv("FIREBASE_CREDENTIALS_MELEDATA_BASE64")
+            mele_raw = (
+                os.getenv("FIREBASE_CREDENTIALS_MELEDATA_JSON")
+                or os.getenv("FIREBASE_CREDENTIALS_MELEDATA_BASE64")
+                or os.getenv("FIREBASE_CREDENTIALS_AXISVTU_JSON")
+                or os.getenv("FIREBASE_CREDENTIALS_AXISVTU_BASE64")
             )
+            mele_dict = cls._parse_credential(mele_raw)
             mele_path = None
             for p in [
                 os.path.join(base_dir, "firebase-adminsdk-meledata.json"),
+                os.path.join(base_dir, "firebase-adminsdk-meledata.base64.txt"),
                 os.path.join(os.getcwd(), "firebase-adminsdk-meledata.json"),
+                os.path.join(os.getcwd(), "firebase-adminsdk-meledata.base64.txt"),
                 "/app/firebase-adminsdk-meledata.json",
+                "/app/firebase-adminsdk-meledata.base64.txt",
             ]:
                 if os.path.exists(p):
-                    mele_path = p
-                    break
+                    if p.endswith(".base64.txt") and not mele_dict:
+                        try:
+                            with open(p, "r", encoding="utf-8") as bf:
+                                mele_dict = cls._parse_credential(bf.read())
+                        except Exception:
+                            pass
+                    elif p.endswith(".json"):
+                        mele_path = p
+                    if mele_dict or mele_path:
+                        break
 
             if mele_dict:
                 app_m = cls._safe_init_app(credentials.Certificate(mele_dict), name="meledata")
@@ -295,34 +310,6 @@ class PushNotificationService:
                 data_payload["image"] = image_url
                 data_payload["image_url"] = image_url
 
-            android_config = messaging.AndroidConfig(
-                priority="high",
-                notification=messaging.AndroidNotification(
-                    sound="default",
-                    channel_id="high_importance_channel",
-                    click_action="FLUTTER_NOTIFICATION_CLICK",
-                    default_sound=True,
-                    default_vibrate_timings=True,
-                    visibility="public",
-                    priority="high",
-                    image=image_url if image_url else None,
-                )
-            )
-            
-            apns_payload = messaging.APNSPayload(
-                aps=messaging.Aps(
-                    sound="default",
-                    badge=1,
-                    content_available=True,
-                    mutable_content=True if image_url else False,
-                )
-            )
-            
-            apns_config = messaging.APNSConfig(
-                payload=apns_payload,
-                fcm_options=messaging.APNSFCMOptions(image=image_url) if image_url else None
-            )
-
             # 1. Strictly route to brand-isolated topic and dedicated Firebase app
             norm_brand = (target_brand or "all").strip().lower()
             if "kulloma" in norm_brand:
@@ -342,25 +329,44 @@ class PushNotificationService:
                 logger.warning(f"No Firebase app configured for brand '{norm_brand}'. Broadcast skipped.")
                 return False
 
-            topic_sent = False
-            for t in topics:
-                try:
-                    message = messaging.Message(
-                        notification=messaging.Notification(title=title, body=body, image=image_url),
-                        data=data_payload,
-                        topic=t,
-                        android=android_config,
-                        apns=apns_config,
-                    )
-                    resp = messaging.send(message, app=app)
-                    logger.info(f"FCM broadcast to topic '{t}' for '{norm_brand}' succeeded: {resp}")
-                    topic_sent = True
-                except Exception as top_err:
-                    logger.warning(f"FCM broadcast to topic '{t}' failed: {top_err}")
+            import uuid
+            broadcast_tag = f"bc_{norm_brand}_{uuid.uuid4().hex[:8]}"
 
-            # 2. Only fallback to direct device token multicast if topic broadcast did not send (prevents duplicate delivery)
-            if not topic_sent and tokens:
+            android_config = messaging.AndroidConfig(
+                priority="high",
+                notification=messaging.AndroidNotification(
+                    sound="default",
+                    channel_id="high_importance_channel",
+                    click_action="FLUTTER_NOTIFICATION_CLICK",
+                    default_sound=True,
+                    default_vibrate_timings=True,
+                    visibility="public",
+                    priority="high",
+                    tag=broadcast_tag,
+                    image=image_url if image_url else None,
+                )
+            )
+            
+            apns_payload = messaging.APNSPayload(
+                aps=messaging.Aps(
+                    sound="default",
+                    badge=1,
+                    content_available=True,
+                    mutable_content=True if image_url else False,
+                )
+            )
+            
+            apns_config = messaging.APNSConfig(
+                headers={"apns-collapse-id": broadcast_tag},
+                payload=apns_payload,
+                fcm_options=messaging.APNSFCMOptions(image=image_url) if image_url else None
+            )
+
+            # 2. ALWAYS deliver directly to registered user device tokens via Multicast
+            # This ensures instantaneous 1-2 second delivery to all active devices exactly like Firebase Console
+            if tokens:
                 unique_tokens = list({str(tok).strip() for tok in tokens if tok and str(tok).strip()})
+                logger.info(f"Delivering broadcast directly to {len(unique_tokens)} device tokens for '{norm_brand}'...")
                 for i in range(0, len(unique_tokens), 500):
                     batch = unique_tokens[i:i+500]
                     try:
@@ -373,11 +379,26 @@ class PushNotificationService:
                         )
                         batch_res = messaging.send_each_for_multicast(multicast_msg, app=app)
                         logger.info(
-                            f"FCM fallback multicast batch sent strictly for '{norm_brand}' ({getattr(app, 'project_id', '')}): "
+                            f"FCM direct multicast batch sent for '{norm_brand}' ({getattr(app, 'project_id', '')}): "
                             f"{batch_res.success_count} success, {batch_res.failure_count} failures."
                         )
                     except Exception as multi_err:
-                        logger.warning(f"FCM multicast batch failed for brand '{norm_brand}': {multi_err}")
+                        logger.warning(f"FCM direct multicast batch failed for brand '{norm_brand}': {multi_err}")
+
+            # 3. ALSO broadcast to topic for standby devices or background topic subscribers
+            for t in topics:
+                try:
+                    message = messaging.Message(
+                        notification=messaging.Notification(title=title, body=body, image=image_url),
+                        data=data_payload,
+                        topic=t,
+                        android=android_config,
+                        apns=apns_config,
+                    )
+                    resp = messaging.send(message, app=app)
+                    logger.info(f"FCM broadcast to topic '{t}' for '{norm_brand}' succeeded: {resp}")
+                except Exception as top_err:
+                    logger.warning(f"FCM broadcast to topic '{t}' failed: {top_err}")
 
             return True
         except Exception as e:

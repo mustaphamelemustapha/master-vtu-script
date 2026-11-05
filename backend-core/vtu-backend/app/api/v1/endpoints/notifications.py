@@ -228,15 +228,35 @@ def admin_create_broadcast(
     if row.is_active:
         try:
             from app.services.push_notification import PushNotificationService
-            tokens = _get_tokens_for_brand(db, target_brand)
-            PushNotificationService.send_broadcast(
-                title=row.title,
-                body=row.message,
-                data={"type": "announcement", "id": str(row.id), "brand": target_brand},
-                image_url=row.image_url,
-                tokens=tokens,
-                target_brand=target_brand,
-            )
+            if target_brand == "all":
+                mele_tokens = _get_tokens_for_brand(db, "meledata")
+                PushNotificationService.send_broadcast(
+                    title=row.title,
+                    body=row.message,
+                    data={"type": "announcement", "id": str(row.id), "brand": "meledata"},
+                    image_url=row.image_url,
+                    tokens=mele_tokens,
+                    target_brand="meledata",
+                )
+                kulloma_tokens = _get_tokens_for_brand(db, "kullomadata")
+                PushNotificationService.send_broadcast(
+                    title=row.title,
+                    body=row.message,
+                    data={"type": "announcement", "id": str(row.id), "brand": "kullomadata"},
+                    image_url=row.image_url,
+                    tokens=kulloma_tokens,
+                    target_brand="kullomadata",
+                )
+            else:
+                tokens = _get_tokens_for_brand(db, target_brand)
+                PushNotificationService.send_broadcast(
+                    title=row.title,
+                    body=row.message,
+                    data={"type": "announcement", "id": str(row.id), "brand": target_brand},
+                    image_url=row.image_url,
+                    tokens=tokens,
+                    target_brand=target_brand,
+                )
         except Exception as push_exc:
             import logging
             logging.getLogger(__name__).warning("Failed to send broadcast push notification: %s", push_exc)
@@ -416,15 +436,38 @@ def admin_send_push_only(
 
     try:
         from app.services.push_notification import PushNotificationService
-        tokens = _get_tokens_for_brand(db, target_brand)
-        success = PushNotificationService.send_broadcast(
-            title=payload.title.strip(),
-            body=payload.message.strip(),
-            data={"type": "announcement_push_only", "brand": target_brand},
-            image_url=payload.image_url.strip() if payload.image_url else None,
-            tokens=tokens,
-            target_brand=target_brand,
-        )
+        if target_brand == "all":
+            mele_tokens = _get_tokens_for_brand(db, "meledata")
+            ok_mele = PushNotificationService.send_broadcast(
+                title=payload.title.strip(),
+                body=payload.message.strip(),
+                data={"type": "announcement_push_only", "brand": "meledata"},
+                image_url=payload.image_url.strip() if payload.image_url else None,
+                tokens=mele_tokens,
+                target_brand="meledata",
+            )
+            kulloma_tokens = _get_tokens_for_brand(db, "kullomadata")
+            ok_kul = PushNotificationService.send_broadcast(
+                title=payload.title.strip(),
+                body=payload.message.strip(),
+                data={"type": "announcement_push_only", "brand": "kullomadata"},
+                image_url=payload.image_url.strip() if payload.image_url else None,
+                tokens=kulloma_tokens,
+                target_brand="kullomadata",
+            )
+            success = ok_mele or ok_kul
+            total_device_count = len(mele_tokens) + len(kulloma_tokens)
+        else:
+            tokens = _get_tokens_for_brand(db, target_brand)
+            total_device_count = len(tokens)
+            success = PushNotificationService.send_broadcast(
+                title=payload.title.strip(),
+                body=payload.message.strip(),
+                data={"type": "announcement_push_only", "brand": target_brand},
+                image_url=payload.image_url.strip() if payload.image_url else None,
+                tokens=tokens,
+                target_brand=target_brand,
+            )
         if not success:
             raise HTTPException(status_code=500, detail="Failed to send push notification")
     except Exception as push_exc:
@@ -436,7 +479,7 @@ def admin_send_push_only(
         "status": "success", 
         "message": f"Push notification dispatched successfully to {target_brand} audience",
         "target_brand": target_brand,
-        "device_recipients_count": len(tokens) if 'tokens' in locals() else 0
+        "device_recipients_count": total_device_count if 'total_device_count' in locals() else 0
     }
 
 
