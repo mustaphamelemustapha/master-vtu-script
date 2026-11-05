@@ -736,6 +736,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final created = _formatDate(tx);
     final typeLabel = _titleFor(tx);
     final summaryLine = _subtitleFor(tx);
+    final meta = _metaOf(tx);
+    final rawToken = (meta['token'] ?? tx['token'] ?? '').toString().trim();
+    final cleanDigits = rawToken.replaceAll(RegExp(r'\D'), '');
+    final token = cleanDigits.length == 20
+        ? '${cleanDigits.substring(0, 4)} - ${cleanDigits.substring(4, 8)} - ${cleanDigits.substring(8, 12)} - ${cleanDigits.substring(12, 16)} - ${cleanDigits.substring(16, 20)}'
+        : rawToken;
+    final units = (meta['units'] ?? tx['units'] ?? '').toString().trim();
+    final rawPins = meta['pins'] is List ? (meta['pins'] as List) : (tx['pins'] is List ? (tx['pins'] as List) : <dynamic>[]);
+    final pins = <String>[];
+    for (final p in rawPins) {
+      if (p is Map && p['pin'] != null) {
+        final pinStr = p['pin'].toString();
+        final serialStr = (p['serial'] ?? '').toString();
+        pins.add(serialStr.isNotEmpty ? 'PIN: $pinStr (Serial: $serialStr)' : pinStr);
+      } else if (p != null && p.toString().trim().isNotEmpty) {
+        pins.add(p.toString().trim());
+      }
+    }
 
     showModalBottomSheet(
       context: context,
@@ -884,6 +902,175 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             label: 'Date / Time',
                             value: created,
                           ),
+                          if (token.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF1E3A8A).withOpacity(0.3)
+                                    : const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFF3B82F6).withOpacity(0.4),
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.bolt_rounded, size: 18, color: Color(0xFF2563EB)),
+                                      const SizedBox(width: 6),
+                                      const Text(
+                                        'METER TOKEN',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.0,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SelectableText(
+                                    token,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                      color: Theme.of(context).brightness == Brightness.dark
+                                          ? Colors.white
+                                          : const Color(0xFF1E3A8A),
+                                    ),
+                                  ),
+                                  if (units.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Units: $units kWh',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context).brightness == Brightness.dark
+                                            ? Colors.white70
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 12),
+                                  ElevatedButton.icon(
+                                    onPressed: () {
+                                      HapticFeedback.mediumImpact();
+                                      Clipboard.setData(ClipboardData(text: cleanDigits.isNotEmpty ? cleanDigits : rawToken));
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Meter Token copied to clipboard!'),
+                                          duration: Duration(seconds: 2),
+                                          behavior: SnackBarBehavior.floating,
+                                          backgroundColor: Color(0xFF2563EB),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.copy_rounded, size: 16),
+                                    label: const Text(
+                                      'Copy Token',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF2563EB),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (pins.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF1E3A8A).withOpacity(0.3)
+                                    : const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFF3B82F6).withOpacity(0.4),
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.school_rounded, size: 18, color: Color(0xFF2563EB)),
+                                      const SizedBox(width: 6),
+                                      const Text(
+                                        'EXAM PIN(S)',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.0,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  for (final p in pins) ...[
+                                    SelectableText(
+                                      p,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        color: Theme.of(context).brightness == Brightness.dark
+                                            ? Colors.white
+                                            : const Color(0xFF1E3A8A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  ElevatedButton.icon(
+                                    onPressed: () {
+                                      HapticFeedback.mediumImpact();
+                                      Clipboard.setData(ClipboardData(text: pins.join('\n')));
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('PIN(s) copied to clipboard!'),
+                                          duration: Duration(seconds: 2),
+                                          behavior: SnackBarBehavior.floating,
+                                          backgroundColor: Color(0xFF2563EB),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.copy_rounded, size: 16),
+                                    label: const Text(
+                                      'Copy PIN(s)',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF2563EB),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

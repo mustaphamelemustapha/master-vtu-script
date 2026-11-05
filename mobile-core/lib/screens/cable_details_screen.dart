@@ -513,13 +513,15 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
       if (!mounted) return;
       final message = e is ApiException ? e.message : e.toString();
       PurchaseLoadingOverlay.hide();
+      final lowerMsg = message.toLowerCase();
+      final isPending = lowerMsg.contains('pending') || lowerMsg.contains('timeout') || lowerMsg.contains('timed out') || lowerMsg.contains('network') || lowerMsg.contains('connection');
       _showResult(
-        status: 'failed',
-        subtitle: message,
-        reference: 'AXIS-CABLE-${DateTime.now().millisecondsSinceEpoch}',
+        status: isPending ? 'pending' : 'failed',
+        subtitle: isPending ? 'Order submitted. Renewal is in progress.' : message,
+        reference: _activeRequestId ?? 'AXIS-CABLE-${DateTime.now().millisecondsSinceEpoch}',
         amount: amount,
       );
-      _activeRequestId = null;
+      if (!isPending) _activeRequestId = null;
     } finally {
       PurchaseLoadingOverlay.hide();
       if (mounted) setState(() => _loading = false);

@@ -38,17 +38,21 @@ class ServicesService {
     String? customerName,
     String? clientRequestId,
   }) {
-    return _client.post('/services/cable/purchase', {
-      'provider': provider,
-      'smartcard_number': smartcardNumber,
-      'phone_number': phoneNumber,
-      'package_code': packageCode,
-      'amount': amount,
-      if (customerName != null && customerName.trim().isNotEmpty)
-        'customer_name': customerName.trim(),
-      if (clientRequestId != null && clientRequestId.trim().isNotEmpty)
-        'client_request_id': clientRequestId.trim(),
-    });
+    return _client.post(
+      '/services/cable/purchase',
+      {
+        'provider': provider,
+        'smartcard_number': smartcardNumber,
+        'phone_number': phoneNumber,
+        'package_code': packageCode,
+        'amount': amount,
+        if (customerName != null && customerName.trim().isNotEmpty)
+          'customer_name': customerName.trim(),
+        if (clientRequestId != null && clientRequestId.trim().isNotEmpty)
+          'client_request_id': clientRequestId.trim(),
+      },
+      timeout: const Duration(seconds: 40),
+    );
   }
 
   Future<Map<String, dynamic>> verifyCable({
@@ -85,15 +89,19 @@ class ServicesService {
     required double amount,
     String? clientRequestId,
   }) {
-    return _client.post('/services/electricity/purchase', {
-      'disco': disco,
-      'meter_type': meterType,
-      'meter_number': meterNumber,
-      'phone_number': phoneNumber,
-      'amount': amount,
-      if (clientRequestId != null && clientRequestId.trim().isNotEmpty)
-        'client_request_id': clientRequestId.trim(),
-    });
+    return _client.post(
+      '/services/electricity/purchase',
+      {
+        'disco': disco,
+        'meter_type': meterType,
+        'meter_number': meterNumber,
+        'phone_number': phoneNumber,
+        'amount': amount,
+        if (clientRequestId != null && clientRequestId.trim().isNotEmpty)
+          'client_request_id': clientRequestId.trim(),
+      },
+      timeout: const Duration(seconds: 40),
+    );
   }
 
   Future<Map<String, dynamic>> purchaseExam({
@@ -103,16 +111,20 @@ class ServicesService {
     String? phoneNumber,
     String? clientRequestId,
   }) {
-    return _client.post('/services/exam/purchase', {
-      'exam': exam,
-      if (examType != null && examType.trim().isNotEmpty) 'exam_type': examType,
-      'quantity': quantity,
-      'phone_number': (phoneNumber == null || phoneNumber.trim().isEmpty)
-          ? null
-          : phoneNumber.trim(),
-      if (clientRequestId != null && clientRequestId.trim().isNotEmpty)
-        'client_request_id': clientRequestId.trim(),
-    });
+    return _client.post(
+      '/services/exam/purchase',
+      {
+        'exam': exam,
+        if (examType != null && examType.trim().isNotEmpty) 'exam_type': examType,
+        'quantity': quantity,
+        'phone_number': (phoneNumber == null || phoneNumber.trim().isEmpty)
+            ? null
+            : phoneNumber.trim(),
+        if (clientRequestId != null && clientRequestId.trim().isNotEmpty)
+          'client_request_id': clientRequestId.trim(),
+      },
+      timeout: const Duration(seconds: 40),
+    );
   }
 
   Future<Map<String, dynamic>> getExamPackages({required String exam}) {

@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../services/purchase_auth_service.dart';
 import '../services/request_id.dart';
 import '../services/services_service.dart';
+import '../services/transactions_service.dart';
 import '../state/session.dart';
 import '../widgets/epic_purchase_summary.dart';
 import '../widgets/epic_receipt_modal.dart';
@@ -124,9 +125,7 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
         amount: amount,
         clientRequestId: _activeRequestId,
       );
-      final status = _resolveResultStatus(res);
-      if (!mounted) return;
-      PurchaseLoadingOverlay.hide();
+      String status = _resolveResultStatus(res);
       
       String tokenStr = '';
       if (res['token'] != null && res['token'].toString().trim().isNotEmpty) {
@@ -143,6 +142,38 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
           tokenStr = match.group(1) ?? '';
         }
       }
+
+      // If status is pending or token is still empty, poll transactions for up to 8s to catch immediate provider confirmation
+      final txRef = (res['reference'] ?? _activeRequestId ?? '').toString().trim();
+      if ((status == 'pending' || tokenStr.isEmpty) && status != 'failed' && txRef.isNotEmpty) {
+        for (int i = 0; i < 4; i++) {
+          await Future.delayed(const Duration(seconds: 2));
+          if (!mounted) break;
+          try {
+            final latest = await TransactionsService(token: token).getTransactions(forceRefresh: true);
+            final match = latest.firstWhere(
+              (t) => (t['reference'] ?? '').toString() == txRef || (t['external_reference'] ?? '').toString() == txRef,
+              orElse: () => null,
+            );
+            if (match != null) {
+              final mStatus = (match['status'] ?? '').toString().toLowerCase();
+              final mMeta = match['meta'] is Map ? match['meta'] : {};
+              final mToken = (mMeta['token'] ?? match['token'] ?? '').toString().trim();
+              if (mStatus == 'success' || mToken.isNotEmpty) {
+                status = 'success';
+                if (mToken.isNotEmpty) {
+                  tokenStr = mToken;
+                }
+                break;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!mounted) return;
+      PurchaseLoadingOverlay.hide();
+      
       final cleanDigits = tokenStr.replaceAll(RegExp(r'\D'), '');
       if (cleanDigits.length == 20) {
         tokenStr = '${cleanDigits.substring(0, 4)} - ${cleanDigits.substring(4, 8)} - ${cleanDigits.substring(8, 12)} - ${cleanDigits.substring(12, 16)} - ${cleanDigits.substring(16, 20)}';
@@ -166,10 +197,11 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
       if (!mounted) return;
       final message = e is ApiException ? e.message : e.toString();
       PurchaseLoadingOverlay.hide();
-      if (_isUncertainPurchaseError(message)) {
+      final lowerMsg = message.toLowerCase();
+      if (_isUncertainPurchaseError(message) || lowerMsg.contains('pending') || lowerMsg.contains('processing')) {
         _showResult(
           status: 'pending',
-          subtitle: 'Order submitted. Provider confirmation is delayed.',
+          subtitle: 'Order submitted. Provider confirmation is in progress and your token will arrive shortly.',
           token: '',
           fields: [
             ReceiptField(label: 'Provider', value: widget.provider.name),

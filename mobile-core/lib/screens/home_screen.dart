@@ -24,6 +24,7 @@ import '../theme/axis_tokens.dart';
 import '../utils/fast_route.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/epic_purchase_summary.dart';
+import '../widgets/epic_receipt_modal.dart';
 import '../widgets/fund_wallet_sheet.dart';
 import '../widgets/purchase_result_sheet.dart';
 import '../widgets/primary_button.dart';
@@ -988,12 +989,70 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
     
     final userName = context.read<SessionController>().user?['full_name'] ?? 'User';
-    
+    final token = (meta['token'] ?? tx['token'] ?? '').toString().trim();
+    final units = (meta['units'] ?? tx['units'] ?? '').toString().trim();
+    final customerName = (meta['customer_name'] ?? meta['customername'] ?? tx['customer_name'] ?? tx['customername'] ?? '').toString().trim();
+    final address = (meta['address'] ?? tx['address'] ?? '').toString().trim();
+    final cleanDigits = token.replaceAll(RegExp(r'\D'), '');
+    final formattedToken = cleanDigits.length == 20
+        ? '${cleanDigits.substring(0, 4)} - ${cleanDigits.substring(4, 8)} - ${cleanDigits.substring(8, 12)} - ${cleanDigits.substring(12, 16)} - ${cleanDigits.substring(16, 20)}'
+        : token;
+
+    final isElectricity = _txTypeOf(tx) == 'electricity' || token.isNotEmpty;
+    if (isElectricity && token.isNotEmpty) {
+      final Map<String, String> details = {
+        'Date & Time': _txDateLabel(tx),
+        'Sender': userName,
+        'Transaction Type': 'Electricity Token',
+        if (network != '—') 'Provider': network.toUpperCase(),
+        if (recipient != '—') 'Meter Number': recipient,
+        if (customerName.isNotEmpty) 'Customer Name': customerName,
+        if (units.isNotEmpty) 'Units': '$units kWh',
+        if (address.isNotEmpty) 'Address': address,
+        'Amount': _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', ''),
+        'Reference': reference,
+        'Token': formattedToken,
+      };
+
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => EpicReceiptModal(
+          isSuccess: status == 'success',
+          title: 'Electricity Token',
+          amount: _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', ''),
+          primaryColor: const Color(0xFF2563EB),
+          details: details,
+          onSave: () {
+            showDialog(
+              context: context,
+              builder: (context) => Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+                child: EpicShareableReceipt(
+                  ok: status == 'success',
+                  title: 'Electricity Token',
+                  amount: _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', ''),
+                  details: details,
+                  primaryColor: const Color(0xFF2563EB),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      return;
+    }
+
     final fields = <ReceiptField>[
       ReceiptField(label: 'Time', value: _txDateLabel(tx)),
       ReceiptField(label: 'Sender Name', value: userName),
       if (recipient != '—') ReceiptField(label: 'Recipient', value: recipient),
       if (network != '—') ReceiptField(label: 'Network', value: network.toUpperCase()),
+      if (customerName.isNotEmpty) ReceiptField(label: 'Customer Name', value: customerName),
+      if (token.isNotEmpty) ReceiptField(label: 'Token', value: formattedToken),
+      if (units.isNotEmpty) ReceiptField(label: 'Units', value: '$units kWh'),
       if (plan != title && plan != '—') ReceiptField(label: 'Plan', value: plan),
       if (_txTypeOf(tx) != 'data')
         ReceiptField(label: 'Amount', value: _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', '')),
