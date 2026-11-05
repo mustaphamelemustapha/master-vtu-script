@@ -49,15 +49,17 @@ class _EpicReceiptModalState extends State<EpicReceiptModal> {
 
     return SafeArea(
       top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.88,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0B1120) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 480,
+            maxHeight: MediaQuery.of(context).size.height * 0.88,
           ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0B1120) : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+            ),
           child: Stack(
             alignment: Alignment.topCenter,
             children: [
@@ -427,7 +429,8 @@ class _EpicReceiptModalState extends State<EpicReceiptModal> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }
 

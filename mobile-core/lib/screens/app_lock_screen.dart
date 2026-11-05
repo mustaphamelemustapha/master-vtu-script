@@ -212,26 +212,45 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final double screenHeight = constraints.maxHeight;
+              final bool isCompact = screenHeight < 720;
+              final bool isVeryCompact = screenHeight < 620;
+
+              // Responsive dimensions calculated smoothly per device size
+              final double topSpacing = isVeryCompact ? 16.0 : (isCompact ? 28.0 : 44.0);
+              final double logoSize = isVeryCompact ? 56.0 : (isCompact ? 64.0 : 72.0);
+              final double logoImageSize = isVeryCompact ? 36.0 : (isCompact ? 40.0 : 46.0);
+              final double logoRadius = isVeryCompact ? 16.0 : 20.0;
+              final double headerGap = isVeryCompact ? 10.0 : (isCompact ? 14.0 : 18.0);
+              final double titleFontSize = isVeryCompact ? 19.0 : (isCompact ? 21.0 : 22.0);
+              final double subtitleFontSize = isVeryCompact ? 13.0 : 14.0;
+              final double dotsGap = isVeryCompact ? 16.0 : (isCompact ? 22.0 : 30.0);
+              final double buttonSize = isVeryCompact ? 58.0 : (isCompact ? 66.0 : 74.0);
+              final double buttonFontSize = isVeryCompact ? 23.0 : (isCompact ? 25.0 : 28.0);
+              final double keypadIconSize = isVeryCompact ? 20.0 : (isCompact ? 22.0 : 24.0);
+              final double keypadRowGap = isVeryCompact ? 10.0 : (isCompact ? 12.0 : 16.0);
+              final double bottomPadding = isVeryCompact ? 12.0 : (isCompact ? 16.0 : 22.0);
+
               return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
+                physics: isCompact ? const BouncingScrollPhysics() : const NeverScrollableScrollPhysics(),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Top Section: MELE DATA Logo & Header
+                      // Top Section: Official MELE DATA Logo & Header
                       Column(
                         children: [
-                          const SizedBox(height: 48),
+                          SizedBox(height: topSpacing),
                           
                           // Official MELE DATA Logo Card
                           Center(
                             child: Container(
-                              width: 72,
-                              height: 72,
+                              width: logoSize,
+                              height: logoSize,
                               decoration: BoxDecoration(
                                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(logoRadius),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
@@ -245,28 +264,28 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                                   tag: 'axis-logo',
                                   child: Image.asset(
                                     AppConfig.logoAssetPath,
-                                    width: 46,
-                                    height: 46,
+                                    width: logoImageSize,
+                                    height: logoImageSize,
                                     fit: BoxFit.contain,
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          SizedBox(height: headerGap),
 
                           // Main Title
                           Text(
                             '${AppConfig.appName} is locked',
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w800,
-                              fontSize: 22,
+                              fontSize: titleFontSize,
                               color: isDark ? Colors.white : const Color(0xFF0F172A),
                               letterSpacing: -0.4,
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           
                           // Subtitle or Error Message
                           if (_errorMessage != null)
@@ -274,7 +293,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                               _errorMessage!,
                               style: GoogleFonts.plusJakartaSans(
                                 color: const Color(0xFFEF4444),
-                                fontSize: 14,
+                                fontSize: subtitleFontSize,
                                 fontWeight: FontWeight.w600,
                               ),
                               textAlign: TextAlign.center,
@@ -284,15 +303,15 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                               'Enter your PIN to unlock.',
                               style: GoogleFonts.plusJakartaSans(
                                 color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                fontSize: 15,
+                                fontSize: subtitleFontSize,
                                 fontWeight: FontWeight.w500,
                               ),
                               textAlign: TextAlign.center,
                             ),
 
-                          const SizedBox(height: 32),
+                          SizedBox(height: dotsGap),
 
-                          // Clean PIN Indicator Dots
+                          // Responsive PIN Indicator Dots
                           AnimatedBuilder(
                             animation: _shakeAnimation,
                             builder: (context, child) {
@@ -309,9 +328,9 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                                 return AnimatedContainer(
                                   duration: const Duration(milliseconds: 150),
                                   curve: Curves.easeOutBack,
-                                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                                  width: active ? 16 : 14,
-                                  height: active ? 16 : 14,
+                                  margin: EdgeInsets.symmetric(horizontal: isVeryCompact ? 8 : 10),
+                                  width: active ? (isVeryCompact ? 14 : 16) : (isVeryCompact ? 12 : 14),
+                                  height: active ? (isVeryCompact ? 14 : 16) : (isVeryCompact ? 12 : 14),
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: hasError
@@ -327,63 +346,122 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                         ],
                       ),
 
-                      // Tactile Keypad Section
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 40),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      // Responsive Tactile Keypad Section (Constrained for tablets/foldables & compact phones)
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Column(
                               children: [
-                                _KeypadButton(number: '1', onTap: () => _handleKeyPress('1')),
-                                _KeypadButton(number: '2', onTap: () => _handleKeyPress('2')),
-                                _KeypadButton(number: '3', onTap: () => _handleKeyPress('3')),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _KeypadButton(number: '4', onTap: () => _handleKeyPress('4')),
-                                _KeypadButton(number: '5', onTap: () => _handleKeyPress('5')),
-                                _KeypadButton(number: '6', onTap: () => _handleKeyPress('6')),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _KeypadButton(number: '7', onTap: () => _handleKeyPress('7')),
-                                _KeypadButton(number: '8', onTap: () => _handleKeyPress('8')),
-                                _KeypadButton(number: '9', onTap: () => _handleKeyPress('9')),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                // Biometric Action button
-                                _KeypadIconButton(
-                                  icon: Icons.fingerprint_rounded,
-                                  color: theme.colorScheme.primary,
-                                  onTap: _hasBiometrics ? _triggerBiometrics : null,
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _KeypadButton(
+                                      number: '1',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('1'),
+                                    ),
+                                    _KeypadButton(
+                                      number: '2',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('2'),
+                                    ),
+                                    _KeypadButton(
+                                      number: '3',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('3'),
+                                    ),
+                                  ],
                                 ),
-                                _KeypadButton(number: '0', onTap: () => _handleKeyPress('0')),
-                                // Backspace Button with Long-press clear
-                                _KeypadIconButton(
-                                  icon: Icons.backspace_outlined,
-                                  onTap: _handleBackspace,
-                                  onLongPress: _handleClearAll,
+                                SizedBox(height: keypadRowGap),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _KeypadButton(
+                                      number: '4',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('4'),
+                                    ),
+                                    _KeypadButton(
+                                      number: '5',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('5'),
+                                    ),
+                                    _KeypadButton(
+                                      number: '6',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('6'),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: keypadRowGap),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _KeypadButton(
+                                      number: '7',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('7'),
+                                    ),
+                                    _KeypadButton(
+                                      number: '8',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('8'),
+                                    ),
+                                    _KeypadButton(
+                                      number: '9',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('9'),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: keypadRowGap),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    // Biometric Action button
+                                    _KeypadIconButton(
+                                      icon: Icons.fingerprint_rounded,
+                                      color: theme.colorScheme.primary,
+                                      size: buttonSize,
+                                      iconSize: keypadIconSize,
+                                      onTap: _hasBiometrics ? _triggerBiometrics : null,
+                                    ),
+                                    _KeypadButton(
+                                      number: '0',
+                                      size: buttonSize,
+                                      fontSize: buttonFontSize,
+                                      onTap: () => _handleKeyPress('0'),
+                                    ),
+                                    // Backspace Button with Long-press clear
+                                    _KeypadIconButton(
+                                      icon: Icons.backspace_outlined,
+                                      size: buttonSize,
+                                      iconSize: keypadIconSize,
+                                      onTap: _handleBackspace,
+                                      onLongPress: _handleClearAll,
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
 
                       // Bottom Sign Out Action
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        padding: EdgeInsets.symmetric(vertical: bottomPadding),
                         child: TextButton(
                           onPressed: () {
                             HapticFeedback.selectionClick();
@@ -395,7 +473,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                           child: Text(
                             'Sign out instead',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
+                              fontSize: isVeryCompact ? 13.0 : 14.0,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -422,15 +500,19 @@ class _ShakeTween extends Tween<double> {
   }
 }
 
-// Clean Tactile Keypad Button with Real Material Ripple & Subtle Card Border
+// Clean Tactile Keypad Button with Real Material Ripple & Adaptive Size
 class _KeypadButton extends StatelessWidget {
   const _KeypadButton({
     required this.number,
     required this.onTap,
+    this.size = 74.0,
+    this.fontSize = 28.0,
   });
 
   final String number;
   final VoidCallback onTap;
+  final double size;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -449,8 +531,8 @@ class _KeypadButton extends StatelessWidget {
         splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
         highlightColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
         child: Container(
-          width: 76,
-          height: 76,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -470,7 +552,7 @@ class _KeypadButton extends StatelessWidget {
             child: Text(
               number,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 28,
+                fontSize: fontSize,
                 fontWeight: FontWeight.w600,
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
               ),
@@ -482,26 +564,30 @@ class _KeypadButton extends StatelessWidget {
   }
 }
 
-// Clean Keypad Icon Button (For Backspace & Biometrics)
+// Clean Keypad Icon Button (For Backspace & Biometrics) with Adaptive Size
 class _KeypadIconButton extends StatelessWidget {
   const _KeypadIconButton({
     required this.icon,
     this.color,
     this.onTap,
     this.onLongPress,
+    this.size = 74.0,
+    this.iconSize = 24.0,
   });
 
   final IconData icon;
   final Color? color;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final double size;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (onTap == null) {
-      return const SizedBox(width: 76, height: 76);
+      return SizedBox(width: size, height: size);
     }
 
     return Material(
@@ -522,8 +608,8 @@ class _KeypadIconButton extends StatelessWidget {
         customBorder: const CircleBorder(),
         splashColor: isDark ? Colors.white12 : Colors.black12,
         child: Container(
-          width: 76,
-          height: 76,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -542,7 +628,7 @@ class _KeypadIconButton extends StatelessWidget {
           child: Center(
             child: Icon(
               icon,
-              size: 24,
+              size: iconSize,
               color: color ?? (isDark ? Colors.white70 : const Color(0xFF64748B)),
             ),
           ),
