@@ -119,7 +119,43 @@ class PushNotificationService:
                 if app_m:
                     cls._apps["meledata"] = app_m
 
-            # 3. Default App
+            # 3. MZ Data App
+            mz_raw = (
+                os.getenv("FIREBASE_CREDENTIALS_MZDATA_JSON")
+                or os.getenv("FIREBASE_CREDENTIALS_MZDATA_BASE64")
+            )
+            mz_dict = cls._parse_credential(mz_raw)
+            mz_path = None
+            for p in [
+                os.path.join(base_dir, "firebase-adminsdk-mzdata.json"),
+                os.path.join(base_dir, "firebase-adminsdk-mzdata.base64.txt"),
+                os.path.join(os.getcwd(), "firebase-adminsdk-mzdata.json"),
+                os.path.join(os.getcwd(), "firebase-adminsdk-mzdata.base64.txt"),
+                "/app/firebase-adminsdk-mzdata.json",
+                "/app/firebase-adminsdk-mzdata.base64.txt",
+            ]:
+                if os.path.exists(p):
+                    if p.endswith(".base64.txt") and not mz_dict:
+                        try:
+                            with open(p, "r", encoding="utf-8") as bf:
+                                mz_dict = cls._parse_credential(bf.read())
+                        except Exception:
+                            pass
+                    elif p.endswith(".json"):
+                        mz_path = p
+                    if mz_dict or mz_path:
+                        break
+
+            if mz_dict:
+                app_mz = cls._safe_init_app(credentials.Certificate(mz_dict), name="mzdata")
+                if app_mz:
+                    cls._apps["mzdata"] = app_mz
+            elif mz_path:
+                app_mz = cls._safe_init_app(credentials.Certificate(mz_path), name="mzdata")
+                if app_mz:
+                    cls._apps["mzdata"] = app_mz
+
+            # 4. Default App
             default_dict = cls._parse_credential(
                 os.getenv("FIREBASE_CREDENTIALS_JSON") or os.getenv("FIREBASE_CREDENTIALS_BASE64")
             )
