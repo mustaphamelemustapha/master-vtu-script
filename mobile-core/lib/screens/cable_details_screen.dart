@@ -150,7 +150,9 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
   double get _selectedAmount {
     final raw = _selectedPackage?['amount'];
     if (raw == null) return 0;
-    return (raw is num) ? raw.toDouble() : double.tryParse(raw.toString()) ?? 0;
+    double val = (raw is num) ? raw.toDouble() : double.tryParse(raw.toString()) ?? 0;
+    if (val >= 50000) val = val / 100.0;
+    return val;
   }
   
   String get _selectedPackageCode => (_selectedPackage?['code'] ?? '').toString();
@@ -447,27 +449,38 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                               ),
                             )
                           : DropdownButtonHideUnderline(
-                              child: DropdownButton<Map<String, dynamic>>(
+                              child: DropdownButton<String>(
                                 isExpanded: true,
                                 icon: Icon(Icons.keyboard_arrow_down, color: isDark ? Colors.white54 : Colors.black54),
                                 hint: Text('Select Plan', style: TextStyle(color: isDark ? Colors.white54 : Colors.black54)),
-                                value: _selectedPackage,
+                                value: _selectedPackage != null ? _selectedPackage!['code'].toString() : null,
                                 dropdownColor: isDark ? const Color(0xFF1E2638) : Colors.white,
                                 items: _packages.map((pkg) {
-                                  return DropdownMenuItem<Map<String, dynamic>>(
-                                    value: pkg,
+                                  final rawAmt = pkg['amount'];
+                                  double amt = (rawAmt is num) ? rawAmt.toDouble() : (double.tryParse(rawAmt?.toString() ?? '0') ?? 0);
+                                  if (amt >= 50000) amt = amt / 100.0;
+                                  final amtStr = amt > 0 ? ' (₦${amt.toStringAsFixed(0)})' : '';
+                                  return DropdownMenuItem<String>(
+                                    value: pkg['code'].toString(),
                                     child: Text(
-                                      pkg['name']?.toString() ?? '',
+                                      '${pkg['name'] ?? pkg['code']}$amtStr',
                                       style: TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 14,
                                         fontWeight: FontWeight.w500,
                                         color: isDark ? Colors.white : Colors.black87,
                                       ),
                                     ),
                                   );
                                 }).toList(),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _selectedPackage = val);
+                                onChanged: (code) {
+                                  if (code != null) {
+                                    setState(() {
+                                      _selectedPackage = _packages.firstWhere(
+                                        (p) => p['code'].toString() == code,
+                                        orElse: () => _packages.first,
+                                      );
+                                    });
+                                  }
                                 },
                               ),
                             ),

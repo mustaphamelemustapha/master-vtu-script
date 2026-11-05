@@ -396,13 +396,33 @@ class _ExamScreenState extends State<ExamScreen> {
     }
   }
 
+  double _getPackageUnitAmount(String? code) {
+    if (code == null || _packages.isEmpty) return 0.0;
+    try {
+      final pkg = _packages.firstWhere(
+        (p) => p['code'].toString() == code,
+        orElse: () => <String, dynamic>{'amount': 0.0},
+      );
+      final raw = pkg['amount'];
+      if (raw == null) return 0.0;
+      double val = (raw is num) ? raw.toDouble() : (double.tryParse(raw.toString()) ?? 0.0);
+      if (val >= 50000) val = val / 100.0;
+      return val;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  String _formatCurrency(double val) {
+    final parts = val.toStringAsFixed(2).split('.');
+    final intPart = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+    return '₦$intPart.${parts[1]}';
+  }
+
   void _showAuthChoiceSheet() {
     final phone = _phoneCtrl.text.trim();
-    
-    // Calculate total amount based on the exam if possible, or show 'N/A'
-    // Since exam_screen doesn't explicitly have the price logic here (it fetches dynamically),
-    // we'll just show the quantity or fetch price if available.
-    // Wait, the original code had `amount: 'Quantity: $_quantity'`.
+    final unitPrice = _getPackageUnitAmount(_selectedPackage);
+    final total = unitPrice * _quantity;
     
     showModalBottomSheet(
       context: context,
@@ -412,7 +432,7 @@ class _ExamScreenState extends State<ExamScreen> {
         title: 'Confirm Exam PIN',
         subtitle: 'Please review your exam PIN request below',
         amount: (_selectedPackage != null && _packages.isNotEmpty)
-            ? '₦${((_packages.firstWhere((p) => p['code'].toString() == _selectedPackage, orElse: () => {'amount': 0.0})['amount'] ?? 0.0) * _quantity).toStringAsFixed(2)}'
+            ? _formatCurrency(total)
             : '$_quantity PIN(s)',
         primaryColor: _getExamColor(_exam),
         headerIcon: Icons.school_rounded,
@@ -568,7 +588,7 @@ class _ExamScreenState extends State<ExamScreen> {
         title: _exam.toUpperCase(),
         subtitle: 'Qty: $_quantity',
         amount: (_selectedPackage != null && _packages.isNotEmpty)
-            ? '₦${((_packages.firstWhere((p) => p['code'].toString() == _selectedPackage, orElse: () => {'amount': 0.0})['amount'] ?? 0.0) * _quantity).toStringAsFixed(2)}'
+            ? _formatCurrency(_getPackageUnitAmount(_selectedPackage) * _quantity)
             : '$_quantity Pins',
         active: !_loading && _packages.isNotEmpty,
         loading: _loading || _loadingPackages,
@@ -641,7 +661,7 @@ class _ExamScreenState extends State<ExamScreen> {
               title: 'Amount',
               child: TextFormField(
                 initialValue: _selectedPackage != null
-                    ? '₦${(_packages.firstWhere((p) => p['code'].toString() == _selectedPackage)['amount'] ?? 0.0)}'
+                    ? _formatCurrency(_getPackageUnitAmount(_selectedPackage))
                     : '',
                 key: ValueKey(_selectedPackage),
                 readOnly: true,
