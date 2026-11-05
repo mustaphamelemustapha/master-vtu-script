@@ -31,7 +31,7 @@ class EpicReceiptModal extends StatefulWidget {
 }
 
 class _EpicReceiptModalState extends State<EpicReceiptModal> {
-  bool _showDetails = false;
+  bool _showDetails = true;
   final GlobalKey _receiptKey = GlobalKey();
   bool _isSharing = false;
 
@@ -170,6 +170,118 @@ class _EpicReceiptModalState extends State<EpicReceiptModal> {
                     ],
                   ),
                 ).animate().fade(delay: const Duration(milliseconds: 200)).scale(begin: const Offset(0.95, 0.95)),
+                
+                // Dedicated Token Hero Box for Electricity Purchases
+                if (widget.isSuccess && (widget.details.containsKey('Token') || widget.details.containsKey('token'))) ...[
+                  Builder(builder: (context) {
+                    final tokenValue = widget.details['Token'] ?? widget.details['token'] ?? '';
+                    if (tokenValue.isEmpty) return const SizedBox.shrink();
+                    return Container(
+                      margin: const EdgeInsets.only(top: 20),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isDark 
+                              ? [const Color(0xFF1E3A8A), const Color(0xFF0F172A)]
+                              : [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: const Color(0xFF3B82F6).withValues(alpha: 0.5),
+                          width: 2.0,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.2 : 0.1),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF2563EB),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 16),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'PREPAID METER TOKEN',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.5,
+                                  color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          SelectableText(
+                            tokenValue,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2.0,
+                              color: isDark ? Colors.white : const Color(0xFF1E3A8A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Enter this 20-digit token on your meter keypad',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white54 : const Color(0xFF475569),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              HapticFeedback.heavyImpact();
+                              Clipboard.setData(ClipboardData(text: tokenValue.replaceAll(RegExp(r'[^0-9]'), '')));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Meter Token copied to clipboard!'),
+                                  duration: Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: Color(0xFF2563EB),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.copy_rounded, size: 18),
+                            label: const Text(
+                              'Copy Token',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF2563EB),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              elevation: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ).animate().fade().scale();
+                  }),
+                ],
                 
                 const SizedBox(height: 24),
                 
@@ -492,6 +604,43 @@ class EpicShareableReceipt extends StatelessWidget {
               padding: const EdgeInsets.all(32),
               child: Column(
                 children: [
+                  if (ok && (details.containsKey('Token') || details.containsKey('token'))) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 24),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF3B82F6), width: 1.5),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            'PREPAID METER TOKEN',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                              color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            (details['Token'] ?? details['token'] ?? ''),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.5,
+                              color: isDark ? Colors.white : const Color(0xFF1E3A8A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   ...details.entries.map((entry) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 20),

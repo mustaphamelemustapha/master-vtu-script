@@ -263,35 +263,54 @@ class _ElectricityMeterScreenState extends State<ElectricityMeterScreen> {
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E2638) : const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(12),
+                  color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: _error != null ? Colors.red.withOpacity(0.5) : Colors.transparent,
+                    color: _error != null
+                        ? Colors.red
+                        : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade300),
+                    width: 1.2,
                   ),
                 ),
-                child: TextField(
-                  controller: _meterCtrl,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(
-                    fontSize: 15,
-                    letterSpacing: 1.2,
-                    color: isDark ? Colors.white : Colors.black,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '0000000000000000',
-                    hintStyle: TextStyle(
-                      color: isDark ? Colors.white24 : Colors.black26,
-                      letterSpacing: 2,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.electric_meter_outlined,
+                      color: isDark ? Colors.white38 : Colors.grey.shade500,
+                      size: 20,
                     ),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _meterCtrl,
+                        keyboardType: TextInputType.number,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.black,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'e.g. 0142 8912 345',
+                          hintStyle: TextStyle(
+                            color: isDark ? Colors.white24 : Colors.grey.shade400,
+                            fontWeight: FontWeight.normal,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        onChanged: (_) {
+                          if (_error != null) setState(() => _error = null);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
               

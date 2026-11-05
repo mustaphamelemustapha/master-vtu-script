@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/api_client.dart';
 import '../services/purchase_auth_service.dart';
@@ -177,6 +178,164 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
       return Image.asset('assets/images/showmax.png', width: 48, height: 48, errorBuilder: (c,e,s) => const Icon(Icons.tv, color: Color(0xFFE50914)));
     }
     return const Icon(Icons.live_tv_rounded, size: 48, color: Colors.blueAccent);
+  }
+
+  void _openPlanPicker(BuildContext context) {
+    if (_packagesLoading) return;
+    if (_packagesError != null) {
+      _loadPackages();
+      return;
+    }
+    if (_packages.isEmpty) return;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        String query = '';
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filtered = _packages.where((pkg) {
+              final name = (pkg['name'] ?? pkg['code'] ?? '').toString().toLowerCase();
+              return name.contains(query.toLowerCase());
+            }).toList();
+
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.75,
+              ),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 12),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Select ${widget.provider.name} Plan',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_packages.length > 5)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0F141E) : const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: TextField(
+                          decoration: InputDecoration(
+                            icon: Icon(Icons.search, size: 20, color: isDark ? Colors.white38 : Colors.grey),
+                            hintText: 'Search packages...',
+                            hintStyle: TextStyle(fontSize: 14, color: isDark ? Colors.white30 : Colors.grey),
+                            border: InputBorder.none,
+                          ),
+                          onChanged: (val) {
+                            setModalState(() => query = val);
+                          },
+                        ),
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: filtered.length,
+                      separatorBuilder: (context, index) => Divider(
+                        height: 1,
+                        indent: 20,
+                        endIndent: 20,
+                        color: isDark ? Colors.white10 : Colors.grey.shade100,
+                      ),
+                      itemBuilder: (context, idx) {
+                        final pkg = filtered[idx];
+                        final isSelected = _selectedPackage?['code'] == pkg['code'];
+                        final rawAmt = pkg['amount'];
+                        double amt = (rawAmt is num) ? rawAmt.toDouble() : (double.tryParse(rawAmt?.toString() ?? '0') ?? 0);
+                        if (amt >= 50000) amt = amt / 100.0;
+
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _selectedPackage = pkg;
+                            });
+                            Navigator.pop(context);
+                          },
+                          leading: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isSelected
+                                  ? Theme.of(context).primaryColor
+                                  : (isDark ? Colors.white10 : Colors.grey.shade200),
+                            ),
+                            child: Icon(
+                              isSelected ? Icons.check : Icons.tv_rounded,
+                              size: 18,
+                              color: isSelected ? Colors.white : (isDark ? Colors.white54 : Colors.grey),
+                            ),
+                          ),
+                          title: Text(
+                            (pkg['name'] ?? pkg['code'] ?? '').toString(),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          trailing: Text(
+                            amt > 0 ? '₦${amt.toStringAsFixed(0)}' : '',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showSummaryModal() {
@@ -367,7 +526,6 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     final userFullName = context.read<SessionController>().user?['full_name']?.toString() ?? 'User';
-    final userPhone = context.read<SessionController>().user?['phone']?.toString() ?? 'Unknown';
     final balance = getUserBalance(context);
 
     return Scaffold(
@@ -425,65 +583,44 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E2638) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.1),
+                    GestureDetector(
+                      onTap: () => _openPlanPicker(context),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade300,
+                            width: 1.2,
+                          ),
                         ),
-                      ),
-                      child: _packagesLoading
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 20),
-                            child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
-                          )
-                        : _packagesError != null
-                          ? GestureDetector(
-                              onTap: _loadPackages,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 20),
-                                child: Text(_packagesError!, style: const TextStyle(color: Colors.red)),
-                              ),
-                            )
-                          : DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                isExpanded: true,
-                                icon: Icon(Icons.keyboard_arrow_down, color: isDark ? Colors.white54 : Colors.black54),
-                                hint: Text('Select Plan', style: TextStyle(color: isDark ? Colors.white54 : Colors.black54)),
-                                value: _selectedPackage != null ? _selectedPackage!['code'].toString() : null,
-                                dropdownColor: isDark ? const Color(0xFF1E2638) : Colors.white,
-                                items: _packages.map((pkg) {
-                                  final rawAmt = pkg['amount'];
-                                  double amt = (rawAmt is num) ? rawAmt.toDouble() : (double.tryParse(rawAmt?.toString() ?? '0') ?? 0);
-                                  if (amt >= 50000) amt = amt / 100.0;
-                                  final amtStr = amt > 0 ? ' (₦${amt.toStringAsFixed(0)})' : '';
-                                  return DropdownMenuItem<String>(
-                                    value: pkg['code'].toString(),
+                        child: _packagesLoading
+                          ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                          : _packagesError != null
+                            ? Text(_packagesError!, style: const TextStyle(color: Colors.red))
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
                                     child: Text(
-                                      '${pkg['name'] ?? pkg['code']}$amtStr',
+                                      _selectedPackage != null
+                                          ? '${_selectedPackage!['name'] ?? _selectedPackage!['code']} (${_selectedAmount > 0 ? '₦${_selectedAmount.toStringAsFixed(0)}' : ''})'
+                                          : 'Select Plan',
                                       style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: isDark ? Colors.white : Colors.black87,
+                                        fontSize: 15,
+                                        fontWeight: _selectedPackage != null ? FontWeight.w600 : FontWeight.normal,
+                                        color: _selectedPackage != null
+                                            ? (isDark ? Colors.white : Colors.black87)
+                                            : (isDark ? Colors.white54 : Colors.grey),
                                       ),
                                     ),
-                                  );
-                                }).toList(),
-                                onChanged: (code) {
-                                  if (code != null) {
-                                    setState(() {
-                                      _selectedPackage = _packages.firstWhere(
-                                        (p) => p['code'].toString() == code,
-                                        orElse: () => _packages.first,
-                                      );
-                                    });
-                                  }
-                                },
+                                  ),
+                                  Icon(Icons.keyboard_arrow_down, color: isDark ? Colors.white54 : Colors.black54),
+                                ],
                               ),
-                            ),
+                      ),
                     ),
                     
                     const SizedBox(height: 24),
@@ -507,7 +644,7 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                         color: isDark ? const Color(0xFF1E2638) : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.1),
+                          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.withValues(alpha: 0.1),
                         ),
                       ),
                       child: Row(
@@ -547,29 +684,11 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Account Number: $userPhone',
+                                  'Wallet Balance: ₦${balance.toStringAsFixed(2)}',
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? Colors.white54 : Colors.grey.shade600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                RichText(
-                                  text: TextSpan(
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isDark ? Colors.white54 : Colors.grey.shade600,
-                                    ),
-                                    children: [
-                                      const TextSpan(text: 'Balance: '),
-                                      TextSpan(
-                                        text: '₦${balance.toStringAsFixed(2)}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: isDark ? Colors.white : Colors.black87,
-                                        ),
-                                      ),
-                                    ],
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? Colors.white70 : Colors.black54,
                                   ),
                                 ),
                               ],
@@ -597,54 +716,65 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E2638) : const Color(0xFFF3F4F6),
-                        borderRadius: BorderRadius.circular(16),
+                        color: isDark ? const Color(0xFF1E2638) : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: _error != null ? Colors.red.withOpacity(0.5) : Colors.transparent,
+                          color: _error != null
+                              ? Colors.red
+                              : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade300),
+                          width: 1.2,
                         ),
                       ),
                       child: Row(
                         children: [
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: TextField(
                                 controller: _smartcardCtrl,
                                 keyboardType: TextInputType.number,
                                 style: TextStyle(
                                   fontSize: 15,
-                                  letterSpacing: 1.2,
+                                  fontWeight: FontWeight.w600,
                                   color: isDark ? Colors.white : Colors.black,
                                 ),
                                 decoration: InputDecoration(
-                                  hintText: '8213172899',
+                                  hintText: 'Enter smartcard / IUC number',
                                   hintStyle: TextStyle(
-                                    color: isDark ? Colors.white24 : Colors.black26,
-                                    letterSpacing: 2,
+                                    color: isDark ? Colors.white24 : Colors.grey.shade400,
+                                    fontWeight: FontWeight.normal,
                                   ),
                                   border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  errorBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
                                   isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
                                 ),
                               ),
                             ),
                           ),
-                          // Big Blue Verify Button
+                          // Verify Button
                           GestureDetector(
                             onTap: _verifying ? null : _verifySmartcard,
                             child: Container(
-                              margin: const EdgeInsets.all(8),
-                              width: 48,
-                              height: 48,
+                              margin: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                               decoration: BoxDecoration(
                                 color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Center(
-                                child: _verifying 
-                                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                  : const Icon(Icons.chevron_right, color: Colors.white, size: 28),
-                              ),
+                              child: _verifying
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                  : const Text(
+                                      'Verify',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
                             ),
                           ),
                         ],

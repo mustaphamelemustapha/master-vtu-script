@@ -110,7 +110,25 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
       if (!mounted) return;
       PurchaseLoadingOverlay.hide();
       
-      final tokenStr = (res['token'] ?? '').toString();
+      String tokenStr = '';
+      if (res['token'] != null && res['token'].toString().trim().isNotEmpty) {
+        tokenStr = res['token'].toString().trim();
+      } else if (res['meta'] is Map && res['meta']['token'] != null) {
+        tokenStr = res['meta']['token'].toString().trim();
+      } else if (res['data'] is Map && res['data']['token'] != null) {
+        tokenStr = res['data']['token'].toString().trim();
+      }
+      if (tokenStr.isEmpty) {
+        final fullText = '${res['response']} ${res['api_response']} ${res['message']}';
+        final match = RegExp(r'\b(\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4})\b').firstMatch(fullText);
+        if (match != null) {
+          tokenStr = match.group(1) ?? '';
+        }
+      }
+      final cleanDigits = tokenStr.replaceAll(RegExp(r'\D'), '');
+      if (cleanDigits.length == 20) {
+        tokenStr = '${cleanDigits.substring(0, 4)} - ${cleanDigits.substring(4, 8)} - ${cleanDigits.substring(8, 12)} - ${cleanDigits.substring(12, 16)} - ${cleanDigits.substring(16, 20)}';
+      }
       
       _showResult(
         status: status,
@@ -278,7 +296,6 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
     
     // Fallback if full_name is null
     final userFullName = context.read<SessionController>().user?['full_name']?.toString() ?? 'User';
-    final userPhone = context.read<SessionController>().user?['phone']?.toString() ?? 'Unknown';
     final balance = getUserBalance(context);
 
     return Scaffold(
@@ -464,22 +481,22 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '$userFullName • $userPhone',
+                              userFullName.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                                color: isDark ? Colors.white : Colors.black87,
+                                fontWeight: FontWeight.bold,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '₦${balance.toStringAsFixed(2)}',
+                              'Wallet Balance: ₦${balance.toStringAsFixed(2)}',
                               style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : Colors.black87,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white70 : Colors.black54,
                               ),
                             ),
                           ],
