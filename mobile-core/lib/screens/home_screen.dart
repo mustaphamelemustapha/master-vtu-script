@@ -998,6 +998,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ? '${cleanDigits.substring(0, 4)} - ${cleanDigits.substring(4, 8)} - ${cleanDigits.substring(8, 12)} - ${cleanDigits.substring(12, 16)} - ${cleanDigits.substring(16, 20)}'
         : token;
 
+    final meterNumber = getFirst([
+      meta['meter_number'],
+      tx['meter_number'],
+    ], fallback: '');
+
+    final phone = getFirst([
+      meta['phone_number'],
+      meta['recipient_phone'],
+      tx['recipient_phone'],
+      tx['phone_number'],
+    ], fallback: '');
+
     final isElectricity = _txTypeOf(tx) == 'electricity' || token.isNotEmpty;
     if (isElectricity && token.isNotEmpty) {
       final Map<String, String> details = {
@@ -1005,7 +1017,8 @@ class _HomeScreenState extends State<HomeScreen> {
         'Sender': userName,
         'Transaction Type': 'Electricity Token',
         if (network != '—') 'Provider': network.toUpperCase(),
-        if (recipient != '—') 'Meter Number': recipient,
+        if (meterNumber.isNotEmpty) 'Meter Number': meterNumber,
+        if (phone.isNotEmpty) 'Phone': phone,
         if (customerName.isNotEmpty) 'Customer Name': customerName,
         if (units.isNotEmpty) 'Units': '$units kWh',
         if (address.isNotEmpty) 'Address': address,

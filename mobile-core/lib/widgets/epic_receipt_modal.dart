@@ -702,13 +702,15 @@ class _ReceiptTableItem extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: 8),
         Expanded(
-          flex: 3,
+          flex: 4,
           child: Text(
             value,
             textAlign: TextAlign.right,
+            softWrap: true,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
               color: isDark ? Colors.white : Colors.black,
             ),
