@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../state/session.dart';
+import '../widgets/concentric_circles_bg.dart';
 import '../services/biometric_service.dart';
 import '../services/transaction_pin_service.dart';
 
@@ -205,236 +206,207 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final session = context.watch<SessionController>();
-    final user = session.user ?? session.lastUser;
-
-    final name = (user?['full_name'] ?? user?['name'] ?? user?['first_name'] ?? '').toString().trim();
-    final firstName = name.isNotEmpty ? name.split(' ').first : '';
-    final profileImageUrl = (user?['profile_picture'] ?? user?['avatar_url'] ?? user?['photo'] ?? '').toString().trim();
-    final initials = name.isNotEmpty
-        ? name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join().toUpperCase()
-        : 'MD';
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0B1120) : Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Top Section: Avatar / Logo & Greeting
-                    Column(
-                      children: [
-                        const SizedBox(height: 32),
-                        
-                        // Clean User Avatar (or Brand Icon fallback)
-                        Center(
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                              image: profileImageUrl.isNotEmpty
-                                  ? DecorationImage(
-                                      image: NetworkImage(profileImageUrl),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : null,
-                            ),
-                            child: profileImageUrl.isNotEmpty
-                                ? null
-                                : Center(
-                                    child: name.isNotEmpty
-                                        ? Text(
-                                            initials,
-                                            style: TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w800,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                          )
-                                        : Image.asset(
-                                            AppConfig.logoAssetPath,
-                                            width: 36,
-                                            height: 36,
-                                            fit: BoxFit.contain,
-                                          ),
+      body: ConcentricCirclesBg(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Top Section: MELE DATA Logo & Header
+                      Column(
+                        children: [
+                          const SizedBox(height: 48),
+                          
+                          // Official MELE DATA Logo Card
+                          Center(
+                            child: Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 4),
                                   ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Title
-                        Text(
-                          firstName.isNotEmpty ? 'Welcome back, $firstName' : 'Welcome back',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 22,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            letterSpacing: -0.4,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        
-                        // Subtitle
-                        Text(
-                          'Enter your 4-digit PIN',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-
-                        const SizedBox(height: 28),
-
-                        // PIN Indicator Dots
-                        AnimatedBuilder(
-                          animation: _shakeAnimation,
-                          builder: (context, child) {
-                            return Transform.translate(
-                              offset: Offset(_shakeAnimation.value, 0.0),
-                              child: child,
-                            );
-                          },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(4, (index) {
-                              final active = index < _pinCode.length;
-                              final hasError = _errorMessage != null;
-                              return AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                margin: const EdgeInsets.symmetric(horizontal: 10),
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: hasError
-                                      ? const Color(0xFFEF4444)
-                                      : (active
-                                          ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                          : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                                ],
+                              ),
+                              child: Center(
+                                child: Hero(
+                                  tag: 'axis-logo',
+                                  child: Image.asset(
+                                    AppConfig.logoAssetPath,
+                                    width: 46,
+                                    height: 46,
+                                    fit: BoxFit.contain,
+                                  ),
                                 ),
-                              );
-                            }),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 20),
 
-                        // Clean inline error feedback
-                        if (_errorMessage != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 14),
-                            child: Text(
+                          // Main Title
+                          Text(
+                            '${AppConfig.appName} is locked',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 22,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              letterSpacing: -0.4,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          
+                          // Subtitle or Error Message
+                          if (_errorMessage != null)
+                            Text(
                               _errorMessage!,
                               style: GoogleFonts.plusJakartaSans(
                                 color: const Color(0xFFEF4444),
-                                fontSize: 13,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
-                            ),
-                          )
-                        else if (_isVerifyingPin)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 14),
-                            child: SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF64748B)),
+                              textAlign: TextAlign.center,
+                            )
+                          else
+                            Text(
+                              'Enter your PIN to unlock.',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
                               ),
+                              textAlign: TextAlign.center,
                             ),
-                          ),
-                      ],
-                    ),
 
-                    // Clean Flat Fintech Keypad (Kuda / Revolut / PalmPay Style)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 40),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _KeypadButton(number: '1', onTap: () => _handleKeyPress('1')),
-                              _KeypadButton(number: '2', onTap: () => _handleKeyPress('2')),
-                              _KeypadButton(number: '3', onTap: () => _handleKeyPress('3')),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _KeypadButton(number: '4', onTap: () => _handleKeyPress('4')),
-                              _KeypadButton(number: '5', onTap: () => _handleKeyPress('5')),
-                              _KeypadButton(number: '6', onTap: () => _handleKeyPress('6')),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              _KeypadButton(number: '7', onTap: () => _handleKeyPress('7')),
-                              _KeypadButton(number: '8', onTap: () => _handleKeyPress('8')),
-                              _KeypadButton(number: '9', onTap: () => _handleKeyPress('9')),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              // Biometric Button
-                              _KeypadIconButton(
-                                icon: Icons.fingerprint_rounded,
-                                color: theme.colorScheme.primary,
-                                onTap: _hasBiometrics ? _triggerBiometrics : null,
-                              ),
-                              _KeypadButton(number: '0', onTap: () => _handleKeyPress('0')),
-                              // Backspace Button with Long-press clear
-                              _KeypadIconButton(
-                                icon: Icons.backspace_outlined,
-                                onTap: _handleBackspace,
-                                onLongPress: _handleClearAll,
-                              ),
-                            ],
+                          const SizedBox(height: 32),
+
+                          // Clean PIN Indicator Dots
+                          AnimatedBuilder(
+                            animation: _shakeAnimation,
+                            builder: (context, child) {
+                              return Transform.translate(
+                                offset: Offset(_shakeAnimation.value, 0.0),
+                                child: child,
+                              );
+                            },
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(4, (index) {
+                                final active = index < _pinCode.length;
+                                final hasError = _errorMessage != null;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  curve: Curves.easeOutBack,
+                                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                                  width: active ? 16 : 14,
+                                  height: active ? 16 : 14,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: hasError
+                                        ? const Color(0xFFEF4444)
+                                        : (active
+                                            ? theme.colorScheme.primary
+                                            : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                                  ),
+                                );
+                              }),
+                            ),
                           ),
                         ],
                       ),
-                    ),
 
-                    // Bottom Sign Out
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: TextButton(
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          context.read<SessionController>().logout();
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      // Tactile Keypad Section
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 40),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _KeypadButton(number: '1', onTap: () => _handleKeyPress('1')),
+                                _KeypadButton(number: '2', onTap: () => _handleKeyPress('2')),
+                                _KeypadButton(number: '3', onTap: () => _handleKeyPress('3')),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _KeypadButton(number: '4', onTap: () => _handleKeyPress('4')),
+                                _KeypadButton(number: '5', onTap: () => _handleKeyPress('5')),
+                                _KeypadButton(number: '6', onTap: () => _handleKeyPress('6')),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _KeypadButton(number: '7', onTap: () => _handleKeyPress('7')),
+                                _KeypadButton(number: '8', onTap: () => _handleKeyPress('8')),
+                                _KeypadButton(number: '9', onTap: () => _handleKeyPress('9')),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                // Biometric Action button
+                                _KeypadIconButton(
+                                  icon: Icons.fingerprint_rounded,
+                                  color: theme.colorScheme.primary,
+                                  onTap: _hasBiometrics ? _triggerBiometrics : null,
+                                ),
+                                _KeypadButton(number: '0', onTap: () => _handleKeyPress('0')),
+                                // Backspace Button with Long-press clear
+                                _KeypadIconButton(
+                                  icon: Icons.backspace_outlined,
+                                  onTap: _handleBackspace,
+                                  onLongPress: _handleClearAll,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        child: Text(
-                          'Sign out instead',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                      ),
+
+                      // Bottom Sign Out Action
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: TextButton(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            context.read<SessionController>().logout();
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          ),
+                          child: Text(
+                            'Sign out instead',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -450,7 +422,7 @@ class _ShakeTween extends Tween<double> {
   }
 }
 
-// Authentic Minimalist Keypad Button (Flat, soft, tactile - zero AI clutter)
+// Clean Tactile Keypad Button with Real Material Ripple & Subtle Card Border
 class _KeypadButton extends StatelessWidget {
   const _KeypadButton({
     required this.number,
@@ -474,20 +446,31 @@ class _KeypadButton extends StatelessWidget {
           onTap();
         },
         customBorder: const CircleBorder(),
-        splashColor: isDark ? Colors.white12 : Colors.black12,
-        highlightColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+        splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+        highlightColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
         child: Container(
           width: 76,
           height: 76,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Center(
             child: Text(
               number,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 26,
+                fontSize: 28,
                 fontWeight: FontWeight.w600,
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
               ),
@@ -499,7 +482,7 @@ class _KeypadButton extends StatelessWidget {
   }
 }
 
-// Authentic Keypad Icon Button (For Backspace & Biometrics)
+// Clean Keypad Icon Button (For Backspace & Biometrics)
 class _KeypadIconButton extends StatelessWidget {
   const _KeypadIconButton({
     required this.icon,
@@ -543,13 +526,24 @@ class _KeypadIconButton extends StatelessWidget {
           height: 76,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Center(
             child: Icon(
               icon,
               size: 24,
-              color: color ?? (isDark ? Colors.white70 : const Color(0xFF475569)),
+              color: color ?? (isDark ? Colors.white70 : const Color(0xFF64748B)),
             ),
           ),
         ),
