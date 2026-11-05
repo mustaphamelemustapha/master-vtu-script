@@ -141,10 +141,20 @@ class PushNotificationService:
                 app_d = cls._safe_init_app(credentials.Certificate(default_dict))
                 if app_d:
                     cls._apps["default"] = app_d
+                    pid = getattr(app_d, "project_id", "")
+                    if pid == "axisvtu" and "meledata" not in cls._apps:
+                        cls._apps["meledata"] = app_d
+                    elif pid == "kullomadata-c6c44" and "kullomadata" not in cls._apps:
+                        cls._apps["kullomadata"] = app_d
             elif found_default:
                 app_d = cls._safe_init_app(credentials.Certificate(found_default))
                 if app_d:
                     cls._apps["default"] = app_d
+                    pid = getattr(app_d, "project_id", "")
+                    if pid == "axisvtu" and "meledata" not in cls._apps:
+                        cls._apps["meledata"] = app_d
+                    elif pid == "kullomadata-c6c44" and "kullomadata" not in cls._apps:
+                        cls._apps["kullomadata"] = app_d
 
             # If default wasn't set but we have one of the named apps, alias it as default
             if "default" not in cls._apps:
@@ -174,10 +184,10 @@ class PushNotificationService:
             if "meledata" in cls._apps:
                 return cls._apps["meledata"]
             default_app = cls._apps.get("default")
-            if default_app and getattr(default_app, "project_id", "") == "axisvtu":
+            if default_app and (getattr(default_app, "project_id", "") == "axisvtu" or len(cls._apps) == 1):
                 return default_app
             logger.warning("get_app: Mele Data requested but 'meledata' Firebase app is not loaded.")
-            return None
+            return default_app or None
 
         if "mz" in norm:
             if "mzdata" in cls._apps:
