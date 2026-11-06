@@ -150,7 +150,7 @@ class SessionController extends ChangeNotifier {
   bool get isLocked => _isLocked;
 
   void lock() {
-    if (BrandConfig.current.brand != AppBrand.mzData && _securityPreference == 'max') {
+    if (_securityPreference == 'max') {
       _isLocked = true;
       notifyListeners();
     }
@@ -280,8 +280,7 @@ class SessionController extends ChangeNotifier {
           : prefs.getString(_securityPrefKey);
 
       if (BrandConfig.current.brand == AppBrand.mzData) {
-        _securityPreference = 'smart';
-        _isLocked = false;
+        _securityPreference ??= 'smart';
       } else {
         _securityPreference ??= 'max';
       }
@@ -294,7 +293,7 @@ class SessionController extends ChangeNotifier {
         _token = null;
       }
       
-      if (_token != null && _token!.isNotEmpty && BrandConfig.current.brand != AppBrand.mzData && _securityPreference == 'max') {
+      if (_token != null && _token!.isNotEmpty && _securityPreference == 'max') {
         _isLocked = true;
       }
     } catch (e) {
@@ -418,13 +417,13 @@ class SessionController extends ChangeNotifier {
       if (trimmedIdentifier.isNotEmpty) {
         await prefs.setString(lastIdentifierKey, trimmedIdentifier);
       }
+      _securityPreference = prefs.getString(_getUserPrefKey(trimmedIdentifier)) ?? prefs.getString(_securityPrefKey);
       if (BrandConfig.current.brand == AppBrand.mzData) {
-        _securityPreference = 'smart';
-        _isLocked = false;
+        _securityPreference ??= 'smart';
       } else {
-        _securityPreference = prefs.getString(_getUserPrefKey(trimmedIdentifier));
-        _isLocked = _token != null && _token!.isNotEmpty && _securityPreference == 'max';
+        _securityPreference ??= 'max';
       }
+      _isLocked = false;
       if (_user != null) {
         final ident = (_user?['email']?.toString() ??
                 _user?['phone_number']?.toString() ??
@@ -532,8 +531,13 @@ class SessionController extends ChangeNotifier {
       if (preferredIdentifier.isNotEmpty) {
         await prefs.setString(lastIdentifierKey, preferredIdentifier);
       }
-      _securityPreference = prefs.getString(_getUserPrefKey(preferredIdentifier));
-      _isLocked = _token != null && _token!.isNotEmpty && _securityPreference == 'max';
+      _securityPreference = prefs.getString(_getUserPrefKey(preferredIdentifier)) ?? prefs.getString(_securityPrefKey);
+      if (BrandConfig.current.brand == AppBrand.mzData) {
+        _securityPreference ??= 'smart';
+      } else {
+        _securityPreference ??= 'max';
+      }
+      _isLocked = false;
       if (_user != null) {
         _lastUser = _user;
         await prefs.setString(_lastUserJsonKey, jsonEncode(_user));
@@ -598,6 +602,19 @@ class SessionController extends ChangeNotifier {
     if (identifier != null && identifier.trim().isNotEmpty) {
       await prefs.setString(lastIdentifierKey, identifier.trim());
       await prefs.setString(_getUserPrefKey(identifier.trim()), pref);
+    }
+    final ids = [
+      _user?['email']?.toString(),
+      _lastUser?['email']?.toString(),
+      _user?['phone_number']?.toString(),
+      _user?['phone']?.toString(),
+      _lastUser?['phone_number']?.toString(),
+      _lastUser?['phone']?.toString(),
+    ];
+    for (final id in ids) {
+      if (id != null && id.trim().isNotEmpty) {
+        await prefs.setString(_getUserPrefKey(id.trim()), pref);
+      }
     }
     notifyListeners();
   }

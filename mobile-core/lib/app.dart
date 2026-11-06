@@ -122,14 +122,14 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
       if (session.isAuthenticated) {
         session.refreshBalance();
         // Maximum security: whenever app security is on, user must authenticate on return
-        if (BrandConfig.current.brand != AppBrand.mzData && session.securityPreference == 'max' && _pausedAt != null) {
+        if (session.securityPreference == 'max' && _pausedAt != null) {
           session.lock();
         }
         _pausedAt = null;
       }
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
       _pausedAt = DateTime.now();
-      if (BrandConfig.current.brand != AppBrand.mzData && session.isAuthenticated && session.securityPreference == 'max') {
+      if (session.isAuthenticated && session.securityPreference == 'max') {
         session.lock();
       }
     }
