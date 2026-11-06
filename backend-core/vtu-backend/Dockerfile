@@ -11,7 +11,8 @@ COPY alembic.ini ./alembic.ini
 COPY scripts ./scripts
 
 ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -u -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --access-log --proxy-headers --forwarded-allow-ips='*'"]
