@@ -1207,6 +1207,8 @@ def _run_alembic_upgrade() -> None:
             logging.getLogger(__name__).info("Programmatic alembic upgrade head finished successfully.")
     except Exception as exc:
         logging.getLogger(__name__).warning("Programmatic alembic upgrade failed: %s", exc)
+    finally:
+        configure_logging()
 
 
 @app.get("/healthz")

@@ -9,15 +9,10 @@ def configure_logging() -> None:
         stream=sys.stdout,
         force=True,
     )
-    # Ensure uvicorn and app loggers output to stdout immediately
+    # Ensure uvicorn and app loggers output to stdout immediately without duplicates
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access", "app", "app.access"):
         l = logging.getLogger(name)
         l.setLevel(logging.INFO)
-        if not l.handlers:
-            h = logging.StreamHandler(sys.stdout)
-            h.setFormatter(
-                logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
-            )
-            l.addHandler(h)
+        l.handlers.clear()
         l.propagate = True
 
