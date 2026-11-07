@@ -13,7 +13,9 @@ COPY backend-core/vtu-backend/alembic.ini ./alembic.ini
 COPY backend-core/vtu-backend/scripts ./scripts
 
 ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+ENV FORWARDED_ALLOW_IPS="*"
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head || true; exec python -u -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --access-log --proxy-headers"]

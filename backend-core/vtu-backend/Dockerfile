@@ -12,7 +12,8 @@ COPY scripts ./scripts
 
 ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1
+ENV FORWARDED_ALLOW_IPS="*"
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && python -u -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --access-log --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head || true; exec python -u -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --access-log --proxy-headers"]
