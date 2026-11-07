@@ -155,6 +155,14 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
       _onboardingDone = onboarding;
       _onboardingLoaded = true;
     });
+
+    // Initialize push notifications & topics immediately on app launch
+    try {
+      final session = context.read<SessionController>();
+      PushNotificationService.initialize(session);
+    } catch (e) {
+      debugPrint('[App] Failed to initialize push notifications: $e');
+    }
   }
 
   @override

@@ -544,6 +544,10 @@ class SessionController extends ChangeNotifier {
       }
       _setError(null);
       notifyListeners();
+
+      // Sync token upon fresh registration
+      PushNotificationService.initialize(this);
+
       return true;
     } catch (e) {
       _setError(_friendlyError(e));
@@ -806,6 +810,7 @@ class SessionController extends ChangeNotifier {
         _setError(null);
         notifyListeners();
         debugPrint('[Session] Successfully re-authenticated session via PIN!');
+        PushNotificationService.initialize(this);
         return true;
       }
       return false;
@@ -836,6 +841,7 @@ class SessionController extends ChangeNotifier {
         }
         _setError(null);
         notifyListeners();
+        PushNotificationService.initialize(this);
         return true;
       }
       return false;

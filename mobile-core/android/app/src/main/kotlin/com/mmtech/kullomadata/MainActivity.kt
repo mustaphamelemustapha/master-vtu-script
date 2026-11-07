@@ -14,25 +14,39 @@ class MainActivity : FlutterFragmentActivity() {
         super.onCreate(savedInstanceState)
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channelId = "custom_sound_channel"
-            val channelName = "App Notifications"
-            val channelDescription = "Notifications with custom sounds"
-            
+            val notificationManager = getSystemService(NotificationManager::class.java)
+
+            // 1. High Importance Channel (announcements, broadcasts, standard push alerts)
+            val highImportanceChannel = NotificationChannel(
+                "high_importance_channel",
+                "Important Notifications",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "High priority notifications for transactions, announcements, and alerts"
+                enableVibration(true)
+                setShowBadge(true)
+            }
+            notificationManager.createNotificationChannel(highImportanceChannel)
+
+            // 2. Custom Sound Channel (balance success, money in)
+            val customSoundChannelId = "custom_sound_channel"
             val soundUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + packageName + "/raw/balance_success")
-            
             val audioAttributes = AudioAttributes.Builder()
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .build()
                 
-            val channel = NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_HIGH).apply {
-                description = channelDescription
+            val customChannel = NotificationChannel(
+                customSoundChannelId,
+                "Transaction Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifications with custom audio alerts"
                 setSound(soundUri, audioAttributes)
                 enableVibration(true)
+                setShowBadge(true)
             }
-            
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager.createNotificationChannel(channel)
+            notificationManager.createNotificationChannel(customChannel)
         }
     }
 }

@@ -85,8 +85,8 @@ android {
             dimension = "brand"
             applicationId = "com.mmtech.axisvtu"
             resValue("string", "app_name", "MELE DATA")
-            versionCode = 44
-            versionName = "1.2.7"
+            versionCode = 45
+            versionName = "1.2.8"
             if (hasDefaultReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -95,8 +95,8 @@ android {
             dimension = "brand"
             applicationId = "com.mzdata.app"
             resValue("string", "app_name", "MZ DATA")
-            versionCode = 12
-            versionName = "1.0.11"
+            versionCode = 13
+            versionName = "1.0.12"
             if (hasMzdataReleaseSigning && mzStoreFile != null) {
                 signingConfig = signingConfigs.getByName("mzdataRelease")
             }
@@ -105,8 +105,8 @@ android {
             dimension = "brand"
             applicationId = "com.kullomadata.app"
             resValue("string", "app_name", "KULLOMA DATA")
-            versionCode = 51
-            versionName = "1.0.3"
+            versionCode = 52
+            versionName = "1.0.4"
             if (hasDefaultReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
