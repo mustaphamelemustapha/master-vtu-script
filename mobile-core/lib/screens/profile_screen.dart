@@ -842,7 +842,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   thickness: 1,
                   indent: 68,
                   endIndent: 0,
-                  color: Theme.of(context).colorScheme.outline.withValues(alpha: isDark ? 0.1 : 0.05),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Theme.of(context).colorScheme.outline.withValues(alpha: 0.05),
                 ),
               validChildren[i],
             ]
@@ -1167,7 +1169,8 @@ class _ProfileTile extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: iconColor?.withValues(alpha: 0.1) ?? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: iconColor?.withValues(alpha: isDark ? 0.22 : 0.1) ??
+                      Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -1196,7 +1199,7 @@ class _ProfileTile extends StatelessWidget {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
-                    color: contentColor.withValues(alpha: 0.3),
+                    color: contentColor.withValues(alpha: isDark ? 0.55 : 0.3),
                   ),
             ],
           ),

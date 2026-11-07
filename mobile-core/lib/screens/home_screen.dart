@@ -1498,6 +1498,21 @@ class _HomeScreenState extends State<HomeScreen> {
     required VoidCallback onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final resolvedIconColor = isDark
+        ? (iconColor == const Color(0xFF1D61F2)
+            ? const Color(0xFF60A5FA)
+            : iconColor == const Color(0xFF16A34A)
+                ? const Color(0xFF4ADE80)
+                : iconColor == const Color(0xFFEA580C)
+                    ? const Color(0xFFFB923C)
+                    : iconColor == const Color(0xFF7C3AED)
+                        ? const Color(0xFFA78BFA)
+                        : iconColor)
+        : iconColor;
+    final resolvedBgColor = isDark
+        ? resolvedIconColor.withValues(alpha: 0.16)
+        : bgColor;
+
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -1508,17 +1523,25 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF334155) : bgColor,
+              color: resolvedBgColor,
               shape: BoxShape.circle,
+              border: isDark
+                  ? Border.all(
+                      color: resolvedIconColor.withValues(alpha: 0.25),
+                      width: 1,
+                    )
+                  : null,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0x08000000),
+                  color: isDark
+                      ? resolvedIconColor.withValues(alpha: 0.15)
+                      : const Color(0x08000000),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
               ],
             ),
-            child: Icon(icon, color: iconColor, size: 28),
+            child: Icon(icon, color: resolvedIconColor, size: 28),
           ),
           const SizedBox(height: 6),
           Text(
@@ -2452,18 +2475,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Container(
                                   height: 42,
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF1E64F8).withValues(alpha: 0.15) : const Color(0xFFEEF4FF),
+                                    color: isDark
+                                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)
+                                        : const Color(0xFFEEF4FF),
                                     borderRadius: BorderRadius.circular(21),
+                                    border: isDark
+                                        ? Border.all(
+                                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                                          )
+                                        : null,
                                   ),
                                   alignment: Alignment.center,
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.send_rounded, size: 16, color: Color(0xFF1E64F8)),
-                                      SizedBox(width: 6),
+                                      Icon(Icons.send_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                      const SizedBox(width: 6),
                                       Text(
                                         'Transfer',
-                                        style: TextStyle(color: Color(0xFF1E64F8), fontWeight: FontWeight.w700, fontSize: 13),
+                                        style: TextStyle(
+                                          color: Theme.of(context).colorScheme.primary,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
                                       ),
                                     ],
                                   ),

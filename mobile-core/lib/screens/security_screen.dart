@@ -67,10 +67,17 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white10 : Colors.white,
+                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
                           shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                          ),
                         ),
-                        child: const Icon(Icons.chevron_left_rounded, size: 24),
+                        child: Icon(
+                          Icons.chevron_left_rounded,
+                          size: 24,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
                     const Expanded(
@@ -93,14 +100,14 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
                       child: Text(
                         'Access & Authentication',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF475569), // Slate 600
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                         ),
                       ),
                     ),

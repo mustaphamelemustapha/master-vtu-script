@@ -21,6 +21,7 @@ import 'screens/auth_password_screen.dart';
 import 'screens/set_pin_screen.dart';
 import 'screens/signup_wizard_screen.dart';
 import 'services/push_notification_service.dart';
+import 'services/biometric_service.dart';
 
 class AxisVTUApp extends StatelessWidget {
   const AxisVTUApp({super.key});
@@ -117,12 +118,23 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // If native biometric prompt is active, ignore lifecycle events because
+    // Android/iOS system dialogs cause inactive/paused events.
+    if (BiometricService.isAuthenticating) {
+      return;
+    }
+
     final session = context.read<SessionController>();
     if (state == AppLifecycleState.resumed) {
       if (session.isAuthenticated) {
         session.refreshBalance();
+
+        // If biometric auth just completed within the last 3 seconds, do NOT lock!
+        final justUnlocked = BiometricService.lastSuccessfulAuthAt != null &&
+            DateTime.now().difference(BiometricService.lastSuccessfulAuthAt!) < const Duration(seconds: 3);
+
         // Maximum security: whenever app security is on, user must authenticate on return
-        if (session.securityPreference == 'max' && _pausedAt != null) {
+        if (!justUnlocked && session.securityPreference == 'max' && _pausedAt != null) {
           session.lock();
         }
         _pausedAt = null;

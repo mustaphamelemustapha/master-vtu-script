@@ -20,9 +20,32 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final brand = BrandConfig.current;
-    final seed = brand.primaryColor;
-    final secondary = brand.secondaryColor;
     final isDark = brightness == Brightness.dark;
+
+    // High-contrast, radiant brand hues in dark mode to prevent low-contrast illegibility
+    final Color seed;
+    final Color secondary;
+    if (isDark) {
+      switch (brand.brand) {
+        case AppBrand.mzData:
+          seed = const Color(0xFF38BDF8); // Radiant sky cyan (high contrast against dark surfaces)
+          secondary = const Color(0xFF34D399); // Luminous mint emerald
+          break;
+        case AppBrand.kullomaData:
+          seed = const Color(0xFFA78BFA); // Soft luminous violet
+          secondary = const Color(0xFFFBBF24); // Warm vibrant gold
+          break;
+        case AppBrand.meleData:
+        default:
+          seed = const Color(0xFF60A5FA); // Radiant electric blue
+          secondary = const Color(0xFF38BDF8); // Bright cyan
+          break;
+      }
+    } else {
+      seed = brand.primaryColor;
+      secondary = brand.secondaryColor;
+    }
+
     final scheme =
         ColorScheme.fromSeed(
           seedColor: seed,
@@ -31,19 +54,19 @@ class AppTheme {
         ).copyWith(
           primary: seed,
           secondary: secondary,
-          surface: isDark ? _darkBg : _lightBg,
-          onSurface: isDark ? const Color(0xFFE7EEF9) : const Color(0xFF0B1220),
-          onSurfaceVariant: isDark ? const Color(0xFFB8C4D6) : const Color(0xFF475569),
+          surface: isDark ? const Color(0xFF090D16) : _lightBg,
+          onSurface: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0B1220),
+          onSurfaceVariant: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
           outline: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
           outlineVariant: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-          onPrimary: Colors.white,
-          onSecondary: Colors.white,
+          onPrimary: isDark ? const Color(0xFF0A0D14) : Colors.white,
+          onSecondary: isDark ? const Color(0xFF0A0D14) : Colors.white,
           onError: Colors.white,
-          error: const Color(0xFFE11D48),
-          tertiary: brand.accentColor,
+          error: const Color(0xFFF43F5E),
+          tertiary: isDark ? secondary : brand.accentColor,
           onTertiary: Colors.white,
           surfaceTint: Colors.transparent,
-          surfaceContainerHighest: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+          surfaceContainerHighest: isDark ? const Color(0xFF131D2E) : const Color(0xFFF8FAFC),
           shadow: Colors.black,
         );
 
@@ -180,14 +203,14 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: isDark ? _darkSurface : Colors.white,
+        color: isDark ? const Color(0xFF131D2E) : Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: isDark ? 0 : 2,
-        shadowColor: Colors.black.withOpacity(0.05),
+        shadowColor: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: isDark ? const BorderSide(color: Color(0xFF333333)) : BorderSide.none,
+          side: isDark ? BorderSide(color: Colors.white.withValues(alpha: 0.08)) : BorderSide.none,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -280,10 +303,11 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: isDark ? _darkSurface : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF131D2E) : Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AxisRadii.xl),
+          side: isDark ? BorderSide(color: Colors.white.withValues(alpha: 0.08)) : BorderSide.none,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

@@ -21,6 +21,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   String _pinCode = '';
   bool _checkingBiometrics = false;
   bool _hasBiometrics = false;
+  bool _hasAutoTriggeredBiometrics = false;
   bool _isVerifyingPin = false;
   String? _errorMessage;
 
@@ -50,12 +51,14 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   }
 
   Future<void> _checkAndTriggerBiometrics() async {
+    if (_hasAutoTriggeredBiometrics) return;
     final bioEnabled = await BiometricService.isAppLockEnabled;
     final availability = await BiometricService.getAvailability();
     if (bioEnabled && availability.ready) {
       if (mounted) {
         setState(() {
           _hasBiometrics = true;
+          _hasAutoTriggeredBiometrics = true;
         });
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -76,6 +79,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         reason: 'Authenticate to unlock ${AppConfig.appName}',
       );
       if (success && mounted) {
+        BiometricService.lastSuccessfulAuthAt = DateTime.now();
         final session = context.read<SessionController>();
         if (session.isAuthenticated) {
           session.unlock();
@@ -144,6 +148,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       // 1. Instant Local Verification
       final cachedPin = await BiometricService.getPin();
       if (cachedPin != null && cachedPin == _pinCode) {
+        BiometricService.lastSuccessfulAuthAt = DateTime.now();
         if (session.isAuthenticated) {
           if (mounted) session.unlock();
           return;
@@ -163,6 +168,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       // 2. Network PIN Authentication
       final pinOk = await session.loginWithPin(_pinCode);
       if (pinOk && mounted) {
+        BiometricService.lastSuccessfulAuthAt = DateTime.now();
         await BiometricService.savePin(_pinCode);
         session.unlock();
         return;
@@ -174,6 +180,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         await service.verify(_pinCode);
         await BiometricService.savePin(_pinCode);
         if (mounted) {
+          BiometricService.lastSuccessfulAuthAt = DateTime.now();
           session.unlock();
           return;
         }

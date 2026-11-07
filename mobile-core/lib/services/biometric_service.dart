@@ -58,6 +58,13 @@ class BiometricAuthResult {
 class BiometricService {
   static final _auth = LocalAuthentication();
   
+  /// Global state flag indicating whether a native biometric prompt is active.
+  /// Used by app lifecycle listeners to prevent false background lock loops.
+  static bool isAuthenticating = false;
+
+  /// Timestamp of the last successful biometric authentication.
+  static DateTime? lastSuccessfulAuthAt;
+  
   static const _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(
       encryptedSharedPreferences: true,
@@ -255,6 +262,7 @@ class BiometricService {
   static Future<BiometricAuthResult> authenticateWithDetails({
     String reason = 'Please authenticate to continue',
   }) async {
+    isAuthenticating = true;
     try {
       final success = await _auth.authenticate(
         localizedReason: reason,
@@ -263,6 +271,7 @@ class BiometricService {
       );
 
       if (success) {
+        lastSuccessfulAuthAt = DateTime.now();
         return const BiometricAuthResult(success: true);
       } else {
         return const BiometricAuthResult(
@@ -312,6 +321,8 @@ class BiometricService {
         success: false,
         errorMessage: e.toString(),
       );
+    } finally {
+      isAuthenticating = false;
     }
   }
 

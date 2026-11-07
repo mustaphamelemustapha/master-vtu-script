@@ -177,7 +177,7 @@ class _ShellScreenState extends State<ShellScreen> {
                   height: 60,
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF1E293B).withValues(alpha: 0.88)
+                        ? const Color(0xFF131D2E).withValues(alpha: 0.95)
                         : Colors.white.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(

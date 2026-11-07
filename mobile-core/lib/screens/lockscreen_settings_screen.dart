@@ -13,6 +13,7 @@ import '../services/api_client.dart';
 import '../services/transaction_pin_service.dart';
 import '../widgets/pin_entry_sheet.dart';
 import 'change_pin_screen.dart';
+import 'set_pin_screen.dart';
 
 class LockscreenSettingsScreen extends StatefulWidget {
   const LockscreenSettingsScreen({super.key});
@@ -25,6 +26,7 @@ class LockscreenSettingsScreen extends StatefulWidget {
 class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
   bool _biometricEnabled = false;
   bool _biometricBusy = false;
+  String _biometricLabel = 'Biometrics';
 
   @override
   void initState() {
@@ -34,9 +36,11 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
 
   Future<void> _loadBiometricState() async {
     final bioEnabled = await BiometricService.isAppLockEnabled;
+    final label = await BiometricService.getBiometricLabel();
     if (!mounted) return;
     setState(() {
       _biometricEnabled = bioEnabled;
+      _biometricLabel = label;
     });
   }
 
@@ -119,7 +123,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                         Navigator.pop(context);
                         Navigator.push(
                           context,
-                          FastRoute(page: const ChangePinScreen()),
+                          FastRoute(page: const SetPinScreen()),
                         );
                       },
                       child: const Text('Create PIN'),
@@ -143,7 +147,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
         final pin = await PinEntrySheet.show(
           context,
           title: 'Enter Transaction PIN',
-          subtitle: 'Verify your PIN to secure biometric purchases.',
+          subtitle: 'Verify your PIN to secure biometric unlock.',
           confirmLabel: 'Verify',
           pinLength: 4,
           onSubmit: (val) async {
@@ -172,11 +176,12 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
         await BiometricService.savePin(pin);
         await BiometricService.setAppLockEnabled(true);
         await session.enableBiometrics();
+        await session.setSecurityPreference('max');
         
         if (!mounted) return;
         setState(() => _biometricEnabled = true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Biometric unlock enabled.')),
+          SnackBar(content: Text('$_biometricLabel unlock enabled.')),
         );
       } else {
         if (!mounted) return;
@@ -193,10 +198,11 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final session = context.watch<SessionController>();
     final isAppLockEnabled = session.securityPreference == 'max';
-    final primaryColor = const Color(0xFF3B82F6); // Blue color from screenshot
+    final primaryColor = theme.colorScheme.primary;
 
     return Scaffold(
       body: ConcentricCirclesBg(
@@ -214,10 +220,17 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white10 : Colors.white,
+                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
                           shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                          ),
                         ),
-                        child: const Icon(Icons.chevron_left_rounded, size: 24),
+                        child: Icon(
+                          Icons.chevron_left_rounded,
+                          size: 24,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
                     const Expanded(
@@ -240,7 +253,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                   children: [
-                    // Setting Card 1
+                    // Setting Card 1: Master Lock Screen Toggle
                     GlassCard(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                       child: Row(
@@ -260,6 +273,16 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                             onChanged: (val) async {
                               final newPref = val ? 'max' : 'smart';
                               await session.setSecurityPreference(newPref);
+                              if (!val) {
+                                await BiometricService.setAppLockEnabled(false);
+                                if (mounted) setState(() => _biometricEnabled = false);
+                              } else {
+                                final availability = await BiometricService.getAvailability();
+                                if (availability.ready) {
+                                  await BiometricService.setAppLockEnabled(true);
+                                  if (mounted) setState(() => _biometricEnabled = true);
+                                }
+                              }
                             },
                             activeColor: primaryColor,
                           ),
@@ -269,11 +292,11 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 24),
                       child: Text(
-                        'Lock ${AppConfig.appName} every time you open it. Unlock with Face ID or your transaction PIN — the PIN works offline once you\'ve confirmed it once.',
+                        'Lock ${AppConfig.appName} every time you leave or minimize it. Unlock with $_biometricLabel or your transaction PIN.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,
-                          color: isDark ? Colors.white60 : Colors.black45,
+                          color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
                         ),
                       ),
                     ),
@@ -285,7 +308,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Unlock with Face ID',
+                              'Unlock with $_biometricLabel',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
@@ -295,7 +318,9 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                           ),
                           Switch.adaptive(
                             value: _biometricEnabled,
-                            onChanged: _biometricBusy ? null : _toggleBiometric,
+                            onChanged: _biometricBusy ? null : (val) async {
+                              await _toggleBiometric(val);
+                            },
                             activeColor: primaryColor,
                           ),
                         ],
@@ -304,11 +329,11 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 12, right: 12, top: 12),
                       child: Text(
-                        'Use Face ID to unlock instead of typing your PIN.',
+                        'Use $_biometricLabel to unlock instantly instead of typing your 4-digit PIN.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.4,
-                          color: isDark ? Colors.white60 : Colors.black45,
+                          color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
                         ),
                       ),
                     ),
