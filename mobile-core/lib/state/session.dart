@@ -279,11 +279,7 @@ class SessionController extends ChangeNotifier {
           ? (prefs.getString(_getUserPrefKey(userIdent.trim())) ?? prefs.getString(_securityPrefKey))
           : prefs.getString(_securityPrefKey);
 
-      if (BrandConfig.current.brand == AppBrand.mzData) {
-        _securityPreference ??= 'smart';
-      } else {
-        _securityPreference ??= 'max';
-      }
+      _securityPreference ??= 'max';
 
       // 3. Read stored secure token locally
       try {
@@ -418,10 +414,9 @@ class SessionController extends ChangeNotifier {
         await prefs.setString(lastIdentifierKey, trimmedIdentifier);
       }
       _securityPreference = prefs.getString(_getUserPrefKey(trimmedIdentifier)) ?? prefs.getString(_securityPrefKey);
-      if (BrandConfig.current.brand == AppBrand.mzData) {
-        _securityPreference ??= 'smart';
-      } else {
-        _securityPreference ??= 'max';
+      _securityPreference ??= 'max';
+      if (_securityPreference == 'max') {
+        BiometricService.setAppLockEnabled(true);
       }
       _isLocked = false;
       if (_user != null) {
@@ -532,10 +527,9 @@ class SessionController extends ChangeNotifier {
         await prefs.setString(lastIdentifierKey, preferredIdentifier);
       }
       _securityPreference = prefs.getString(_getUserPrefKey(preferredIdentifier)) ?? prefs.getString(_securityPrefKey);
-      if (BrandConfig.current.brand == AppBrand.mzData) {
-        _securityPreference ??= 'smart';
-      } else {
-        _securityPreference ??= 'max';
+      _securityPreference ??= 'max';
+      if (_securityPreference == 'max') {
+        BiometricService.setAppLockEnabled(true);
       }
       _isLocked = false;
       if (_user != null) {
