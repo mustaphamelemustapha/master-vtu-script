@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw, ShieldCheck, X, Plus, Award, CheckCircle2, Sparkles, UserCheck } from 'lucide-react';
 import { adminGetAnalytics, adminGetPricingRules, adminGetServiceToggles, adminUpdatePricingRule, adminUpdateServiceToggle, adminGetCommissionSettings, adminUpdateCommissionSettings, adminReconcileAgentCommissions, apiFetch, getProfile } from '@/lib/api';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import { getActiveBrand } from '@/lib/brand';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -185,11 +186,9 @@ export default function AdminSettingsPage() {
                 </CardDescription>
               </div>
             </div>
-            {commissionConfig.brand && (
-              <span className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-primary">
-                {commissionConfig.brand}
-              </span>
-            )}
+            <span className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-primary">
+              {typeof window !== 'undefined' ? getActiveBrand()?.name : (commissionConfig.brand || 'MELE DATA')}
+            </span>
           </CardHeader>
           <CardContent className="p-6">
             <div className="grid gap-6 md:grid-cols-2">
