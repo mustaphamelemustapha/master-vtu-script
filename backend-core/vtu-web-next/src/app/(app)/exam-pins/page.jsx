@@ -254,7 +254,7 @@ export default function ExamPinsPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-card/60 px-4 py-2 backdrop-blur-xl shadow-sm">
+            <div className="flex items-center gap-2 rounded-2xl border border-border bg-card/60 px-4 py-2 backdrop-blur-xl shadow-sm">
               <Wallet className="h-4 w-4 text-emerald-400" />
               <div className="text-right">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Balance</div>
@@ -267,7 +267,7 @@ export default function ExamPinsPage() {
             <Button 
               variant="secondary" 
               onClick={loadInitialData} 
-              className="border-white/10 bg-background/50 text-muted-foreground hover:bg-card hover:text-foreground backdrop-blur-sm"
+              className="border-border bg-background/50 text-muted-foreground hover:bg-card hover:text-foreground backdrop-blur-sm"
             >
               <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
             </Button>
@@ -352,7 +352,7 @@ export default function ExamPinsPage() {
                             'group relative flex flex-col justify-between p-5 rounded-2xl border text-left transition-all duration-300',
                             isSelected
                               ? cn('bg-card border-2 shadow-xl ring-2', item.activeGlow)
-                              : cn('border-white/10 bg-card/30 hover:bg-card/70 hover:scale-[1.01]', item.accentBorder)
+                              : cn('border-border bg-card/30 hover:bg-card/70 hover:scale-[1.01]', item.accentBorder)
                           )}
                         >
                           <div>
@@ -386,7 +386,7 @@ export default function ExamPinsPage() {
                             </div>
                           </div>
 
-                          <div className="mt-4 pt-3 border-t border-white/5 flex items-baseline justify-between">
+                          <div className="mt-4 pt-3 border-t border-border/70 flex items-baseline justify-between">
                             <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Unit Price</span>
                             <span className="text-base font-extrabold text-emerald-400">
                               ₦{formatMoney(price)}
@@ -416,7 +416,7 @@ export default function ExamPinsPage() {
                         size="icon"
                         onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                         disabled={quantity <= 1}
-                        className="h-12 w-12 rounded-xl border-white/10 bg-background/50 hover:bg-card text-foreground"
+                        className="h-12 w-12 rounded-xl border-border bg-background/50 hover:bg-card text-foreground"
                       >
                         <Minus className="h-5 w-5" />
                       </Button>
@@ -435,7 +435,7 @@ export default function ExamPinsPage() {
                               setQuantity(1);
                             }
                           }}
-                          className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-center text-xl font-bold font-mono tracking-wider border-white/10 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
+                          className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-center text-xl font-bold font-mono tracking-wider border-border focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
                         />
                       </div>
 
@@ -445,7 +445,7 @@ export default function ExamPinsPage() {
                         size="icon"
                         onClick={() => setQuantity((q) => Math.min(10, q + 1))}
                         disabled={quantity >= 10}
-                        className="h-12 w-12 rounded-xl border-white/10 bg-background/50 hover:bg-card text-foreground"
+                        className="h-12 w-12 rounded-xl border-border bg-background/50 hover:bg-card text-foreground"
                       >
                         <Plus className="h-5 w-5" />
                       </Button>
@@ -464,7 +464,7 @@ export default function ExamPinsPage() {
                               'px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all duration-200',
                               isSelected
                                 ? 'border-primary bg-primary/20 text-primary font-bold shadow-sm'
-                                : 'border-white/10 bg-card/30 text-muted-foreground hover:bg-card hover:text-foreground'
+                                : 'border-border bg-card/30 text-muted-foreground hover:bg-card hover:text-foreground'
                             )}
                           >
                             {amt} {amt === 1 ? 'PIN' : 'PINs'}
@@ -487,7 +487,7 @@ export default function ExamPinsPage() {
                       onChange={(e) => setPhone(e.target.value)}
                       inputMode="tel"
                       placeholder="08012345678"
-                      className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-white/10 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
+                      className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-border focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
                     />
                     <div className="absolute inset-0 -z-10 bg-primary/5 rounded-xl blur-md opacity-0 group-focus-within:opacity-100 transition-opacity" />
                   </div>

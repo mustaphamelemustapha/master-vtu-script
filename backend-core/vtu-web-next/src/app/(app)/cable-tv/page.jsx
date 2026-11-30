@@ -270,7 +270,7 @@ export default function CableTvPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-card/60 px-4 py-2 backdrop-blur-xl shadow-sm">
+            <div className="flex items-center gap-2 rounded-2xl border border-border bg-card/60 px-4 py-2 backdrop-blur-xl shadow-sm">
               <Wallet className="h-4 w-4 text-emerald-400" />
               <div className="text-right">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Balance</div>
@@ -283,7 +283,7 @@ export default function CableTvPage() {
             <Button 
               variant="secondary" 
               onClick={() => { loadInitialData(); loadPackages(provider); }} 
-              className="border-white/10 bg-background/50 text-muted-foreground hover:bg-card hover:text-foreground backdrop-blur-sm"
+              className="border-border bg-background/50 text-muted-foreground hover:bg-card hover:text-foreground backdrop-blur-sm"
             >
               <RefreshCw className={cn('h-4 w-4', (loading || packagesLoading) && 'animate-spin')} />
             </Button>
@@ -323,7 +323,7 @@ export default function CableTvPage() {
                             'group relative flex flex-col items-center justify-center p-4 rounded-2xl border text-center transition-all duration-300',
                             isSelected
                               ? cn('bg-card border-2 shadow-xl ring-2', item.activeGlow)
-                              : cn('border-white/10 bg-card/30 hover:bg-card/70 hover:scale-[1.02]', item.accentBorder)
+                              : cn('border-border bg-card/30 hover:bg-card/70 hover:scale-[1.02]', item.accentBorder)
                           )}
                         >
                           <div className={cn(
@@ -373,7 +373,7 @@ export default function CableTvPage() {
                           value={smartcardNumber}
                           onChange={(e) => handleSmartcardChange(e.target.value)}
                           placeholder="e.g. 7024567890"
-                          className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-white/10 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
+                          className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-border focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
                         />
                         <div className="absolute inset-0 -z-10 bg-primary/5 rounded-xl blur-md opacity-0 group-focus-within:opacity-100 transition-opacity" />
                       </div>
@@ -467,7 +467,7 @@ export default function CableTvPage() {
                               'group relative flex flex-col justify-between p-4 rounded-2xl border text-left transition-all duration-200',
                               isSelected
                                 ? 'border-primary bg-primary/10 shadow-lg shadow-primary/5 ring-1 ring-primary/40'
-                                : 'border-white/10 bg-card/40 hover:bg-card/70 hover:border-white/20'
+                                : 'border-border bg-card/40 hover:bg-card/70 hover:border-border'
                             )}
                           >
                             <div className="flex items-start justify-between gap-2 mb-3">
@@ -479,11 +479,11 @@ export default function CableTvPage() {
                                   <Check className="h-2.5 w-2.5 stroke-[3]" />
                                 </div>
                               ) : (
-                                <div className="h-4 w-4 rounded-full border border-white/20 shrink-0 mt-0.5 group-hover:border-white/40" />
+                                <div className="h-4 w-4 rounded-full border border-border shrink-0 mt-0.5 group-hover:border-white/40" />
                               )}
                             </div>
 
-                            <div className="mt-auto pt-2 border-t border-white/5 flex items-baseline justify-between">
+                            <div className="mt-auto pt-2 border-t border-border/70 flex items-baseline justify-between">
                               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Price</span>
                               <span className="text-base font-extrabold text-emerald-400">
                                 ₦{formatMoney(price)}
@@ -508,7 +508,7 @@ export default function CableTvPage() {
                       onChange={(e) => setPhone(e.target.value)}
                       inputMode="tel"
                       placeholder="08012345678"
-                      className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-white/10 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
+                      className="h-12 md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-border focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
                     />
                     <div className="absolute inset-0 -z-10 bg-primary/5 rounded-xl blur-md opacity-0 group-focus-within:opacity-100 transition-opacity" />
                   </div>
