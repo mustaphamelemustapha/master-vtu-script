@@ -81,15 +81,20 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       if (success && mounted) {
         BiometricService.lastSuccessfulAuthAt = DateTime.now();
         final session = context.read<SessionController>();
-        if (session.isAuthenticated) {
+        if (session.isAuthenticated && !session.tokenNeedsRefresh) {
           session.unlock();
         } else {
+          final refreshed = await session.refreshAccessToken();
+          if (mounted && refreshed) {
+            session.unlock();
+            return;
+          }
           final ok = await session.loginWithBiometrics();
           if (mounted) {
             if (ok) {
               session.unlock();
             } else {
-              setState(() => _errorMessage = 'Session expired. Please sign in again.');
+              setState(() => _errorMessage = 'Please enter your 4-digit PIN to continue.');
             }
           }
         }
@@ -145,12 +150,17 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     final token = (session.token ?? '').trim();
 
     try {
-      // 1. Instant Local Verification
+      // 1. Instant Local Verification (with automatic token refresh if needed)
       final cachedPin = await BiometricService.getPin();
       if (cachedPin != null && cachedPin == _pinCode) {
         BiometricService.lastSuccessfulAuthAt = DateTime.now();
-        if (session.isAuthenticated) {
+        if (session.isAuthenticated && !session.tokenNeedsRefresh) {
           if (mounted) session.unlock();
+          return;
+        }
+        final refreshed = await session.refreshAccessToken();
+        if (mounted && refreshed) {
+          session.unlock();
           return;
         }
         final ok = await session.loginWithBiometrics();

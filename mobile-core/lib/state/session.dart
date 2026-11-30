@@ -15,14 +15,22 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController() {
-    ApiClient.onUnauthorizedError.stream.listen((_) {
+    ApiClient.onUnauthorizedError.stream.listen((_) async {
       if (isAuthenticated && !_isLocked) {
-        debugPrint('[Session] Global 401 intercepted. Locking session.');
-        lockForcefully();
+        debugPrint('[Session] Global 401 intercepted. Attempting silent token refresh...');
+        final refreshed = await refreshAccessToken();
+        if (!refreshed) {
+          debugPrint('[Session] Silent refresh failed. Locking session.');
+          _tokenNeedsRefresh = true;
+          lockForcefully();
+        }
+      } else if (isAuthenticated && _isLocked) {
+        _tokenNeedsRefresh = true;
       }
     });
   }
   static const String _tokenKey = 'axisvtu_secure_token_v1';
+  static const String _refreshTokenKey = 'axisvtu_secure_refresh_token_v1';
   static const String _biometricTokenKey = 'axisvtu_biometric_token_v1';
   static const String _biometricUserKey = 'axisvtu_biometric_user';
   static const String _biometricPasswordKey = 'axisvtu_biometric_password';
@@ -36,6 +44,10 @@ class SessionController extends ChangeNotifier {
   );
 
   String? _token;
+  String? _refreshToken;
+  bool _tokenNeedsRefresh = false;
+  Future<bool>? _refreshFuture;
+  bool get tokenNeedsRefresh => _tokenNeedsRefresh;
   Map<String, dynamic>? _user;
   Map<String, dynamic>? _lastUser;
   String? _lastPassword;
@@ -178,6 +190,86 @@ class SessionController extends ChangeNotifier {
         _asMap(data['data'])?['token'];
   }
 
+  String? _extractRefreshToken(Map<String, dynamic> data) {
+    return data['refresh_token'] ?? _asMap(data['data'])?['refresh_token'];
+  }
+
+  Future<void> _saveRefreshToken(String? refreshToken) async {
+    if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+      _refreshToken = refreshToken.trim();
+      await _secureStorage.write(key: _refreshTokenKey, value: _refreshToken!);
+    }
+  }
+
+  Future<bool> refreshAccessToken() {
+    if (_refreshFuture != null) return _refreshFuture!;
+    _refreshFuture = _performRefreshAccessToken().whenComplete(() {
+      _refreshFuture = null;
+    });
+    return _refreshFuture!;
+  }
+
+  Future<bool> _performRefreshAccessToken() async {
+    try {
+      final storedRefresh = (_refreshToken != null && _refreshToken!.isNotEmpty)
+          ? _refreshToken
+          : await _secureStorage.read(key: _refreshTokenKey);
+
+      if (storedRefresh != null && storedRefresh.isNotEmpty) {
+        try {
+          final res = await AuthService().refreshSession(storedRefresh);
+          final newToken = _extractToken(res);
+          final newRefresh = _extractRefreshToken(res);
+          if (newToken != null && newToken.isNotEmpty) {
+            _token = newToken;
+            _tokenNeedsRefresh = false;
+            await _secureStorage.write(key: _tokenKey, value: _token!);
+          _tokenNeedsRefresh = false;
+            await _secureStorage.write(key: _biometricTokenKey, value: _token!);
+            await _saveRefreshToken(newRefresh ?? storedRefresh);
+            final newUser = _extractUser(res);
+            if (newUser != null && _hasMeaningfulProfile(newUser)) {
+              _user = newUser;
+              _lastUser = newUser;
+            }
+            _setError(null);
+            notifyListeners();
+            debugPrint('[Session] Access token refreshed silently via refresh_token.');
+            return true;
+          }
+        } catch (e) {
+          debugPrint('[Session] /auth/refresh failed: $e');
+        }
+      }
+
+      // Fallback 1: Re-authenticate silently with saved biometric credentials
+      final savedUser = await _secureStorage.read(key: _biometricUserKey);
+      final savedPass = await _secureStorage.read(key: _biometricPasswordKey);
+      if (savedUser != null && savedUser.isNotEmpty && savedPass != null && savedPass.isNotEmpty) {
+        final ok = await _loginSilent(savedUser, savedPass);
+        if (ok) {
+          _tokenNeedsRefresh = false;
+          return true;
+        }
+      }
+
+      // Fallback 2: Re-authenticate silently with cached PIN
+      final cachedPin = await BiometricService.getPin();
+      if (cachedPin != null && cachedPin.isNotEmpty) {
+        final ok = await loginWithPin(cachedPin, targetIdentifier: savedUser);
+        if (ok) {
+          _tokenNeedsRefresh = false;
+          return true;
+        }
+      }
+
+      return false;
+    } catch (e) {
+      debugPrint('[Session] _performRefreshAccessToken error: $e');
+      return false;
+    }
+  }
+
   Map<String, dynamic>? _extractUser(Map<String, dynamic> data) {
     return _asMap(data['user']) ?? _asMap(_asMap(data['data'])?['user']);
   }
@@ -284,9 +376,11 @@ class SessionController extends ChangeNotifier {
       // 3. Read stored secure token locally
       try {
         _token = await _secureStorage.read(key: _tokenKey);
+        _refreshToken = await _secureStorage.read(key: _refreshTokenKey);
       } catch (e) {
         debugPrint('[Session] Secure storage read failed: $e');
         _token = null;
+        _refreshToken = null;
       }
       
       if (_token != null && _token!.isNotEmpty && _securityPreference == 'max') {
@@ -356,9 +450,12 @@ class SessionController extends ChangeNotifier {
       } catch (e) {
         debugPrint('[Session] Background profile fetch failed: $e');
         if (e is ApiException && (e.statusCode == 401 || e.statusCode == 403)) {
-          // Session expired: Lock app locally and display lock screen
-          _isLocked = true;
-          notifyListeners();
+          final refreshed = await refreshAccessToken();
+          if (!refreshed) {
+            _tokenNeedsRefresh = true;
+            _isLocked = true;
+            notifyListeners();
+          }
         }
       }
 
@@ -389,6 +486,8 @@ class SessionController extends ChangeNotifier {
       }
       
       await _secureStorage.write(key: _tokenKey, value: _token!);
+      await _saveRefreshToken(_extractRefreshToken(data));
+      _tokenNeedsRefresh = false;
       
       // Always automatically save and enable biometric credentials on successful login.
       try {
@@ -500,6 +599,8 @@ class SessionController extends ChangeNotifier {
       }
 
       await _secureStorage.write(key: _tokenKey, value: _token!);
+      await _saveRefreshToken(_extractRefreshToken(data));
+      _tokenNeedsRefresh = false;
 
       // Always automatically save and enable biometric credentials on successful registration.
       try {
@@ -554,6 +655,9 @@ class SessionController extends ChangeNotifier {
   Future<void> logout() async {
     try {
       await _secureStorage.delete(key: _tokenKey);
+      await _secureStorage.delete(key: _refreshTokenKey);
+      _refreshToken = null;
+      _tokenNeedsRefresh = false;
       final prefs = await SharedPreferences.getInstance();
       final identifier = prefs.getString(lastIdentifierKey);
       await prefs.remove(_getUserPrefKey(identifier));
@@ -724,6 +828,7 @@ class SessionController extends ChangeNotifier {
           _token = bioToken;
           _user = user;
           await _secureStorage.write(key: _tokenKey, value: _token!);
+          _tokenNeedsRefresh = false;
           _setError(null);
           notifyListeners();
           return true;
@@ -797,6 +902,8 @@ class SessionController extends ChangeNotifier {
         }
 
         await _secureStorage.write(key: _tokenKey, value: _token!);
+        await _saveRefreshToken(_extractRefreshToken(res));
+        _tokenNeedsRefresh = false;
         await _secureStorage.write(key: _biometricTokenKey, value: _token!);
         await BiometricService.savePin(pin);
 
@@ -827,6 +934,8 @@ class SessionController extends ChangeNotifier {
         
         // Save new token
         await _secureStorage.write(key: _tokenKey, value: _token!);
+        await _saveRefreshToken(_extractRefreshToken(data));
+        _tokenNeedsRefresh = false;
         await _secureStorage.write(key: _biometricTokenKey, value: _token!);
         
         if (!_hasMeaningfulProfile(_user)) {

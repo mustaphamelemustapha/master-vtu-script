@@ -30,6 +30,12 @@ class AuthService {
     });
   }
 
+  Future<Map<String, dynamic>> refreshSession(String refreshToken) async {
+    return _client.post('/auth/refresh', {
+      'refresh_token': refreshToken.trim(),
+    });
+  }
+
   Future<Map<String, dynamic>> lookupUser(String identifier) async {
     return _client.post('/auth/lookup', {'identifier': identifier});
   }
