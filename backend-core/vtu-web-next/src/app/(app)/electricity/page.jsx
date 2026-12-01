@@ -232,126 +232,85 @@ export default function ElectricityPage() {
       <div className="space-y-6 pb-28 md:pb-8">
         
         {/* Header with Balance & Fund Button */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border/40 pb-5">
-          <div className="space-y-1">
-            <div className="axis-label text-muted-foreground text-xs font-semibold tracking-wider uppercase">Services</div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl flex items-center gap-2.5">
-              <Zap className="h-7 w-7 text-amber-500 fill-amber-500/20" />
-              Electricity Bills
-            </h1>
-            <p className="max-w-xl text-xs md:text-sm text-muted-foreground">
-              Instant prepaid meter tokens and postpaid electricity bill settlement for all Nigerian DisCos.
-            </p>
-          </div>
-          
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Live Wallet Balance Pill */}
-            <div className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-2.5 shadow-sm backdrop-blur-md">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Wallet className="h-4 w-4" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Available Balance</span>
-                <span className="text-base font-bold text-foreground">₦{formatMoney(walletBalance)}</span>
-              </div>
-              <Link
-                href="/wallet"
-                className="ml-2 inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-sm hover:bg-primary/90 transition"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Fund
-              </Link>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => load()}
-              className="rounded-xl border-border bg-card/50 text-muted-foreground hover:text-foreground"
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', loading && 'animate-spin')} />
-              Refresh
-            </Button>
-          </div>
-        </div>
-
         {/* Main Content Layout */}
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <Card className="relative overflow-hidden border-border/40 bg-card/40 backdrop-blur-2xl shadow-xl">
-            <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[6rem] -z-10 pointer-events-none" />
-            <CardContent className="relative z-10 space-y-7 p-5 md:space-y-8 md:p-8">
-              
-              {/* Section 1: Select DisCo */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">Select Electricity Provider</div>
-                    <div className="mt-1 text-sm text-muted-foreground">Pick your state or regional distribution company.</div>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="space-y-4">
+            {/* 1. Brand Header Banner + Integrated DisCo Selector */}
+            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-accent p-5 text-primary-foreground shadow-lg shadow-primary/20">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10" />
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20">
+                    <Zap className="h-5 w-5" />
                   </div>
-                  <Badge className="border-border bg-secondary text-muted-foreground">12 DisCos Active</Badge>
+                  <div>
+                    <h1 className="text-lg font-extrabold tracking-tight sm:text-xl">Electricity Bills</h1>
+                    <p className="text-xs text-primary-foreground/85">Instant prepaid tokens & postpaid DisCo settlement</p>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {DISCO_CATALOG.map((discoItem) => {
-                    const isSelected = selectedDisco === discoItem.id;
-                    return (
-                      <motion.button
-                        key={discoItem.id}
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => handleDiscoChange(discoItem.id)}
-                        className={cn(
-                          'relative flex h-28 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border p-2 transition-all duration-300 text-center',
-                          isSelected
-                            ? `border-transparent bg-gradient-to-br ${discoItem.color} ring-2 ring-primary ring-offset-2 ring-offset-background shadow-md`
-                            : 'border-border/60 bg-card/50 hover:bg-card hover:shadow-sm'
-                        )}
-                      >
-                        <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-sm border border-slate-100 dark:border-slate-800">
-                          <Image
-                            src={discoItem.logo}
-                            alt={discoItem.name}
-                            width={44}
-                            height={44}
-                            className="h-full w-full object-contain"
-                            unoptimized
-                          />
-                        </div>
-                        <span className={cn('text-xs font-semibold leading-tight line-clamp-1', isSelected ? 'text-foreground' : 'text-muted-foreground')}>
-                          {discoItem.name}
-                        </span>
-                        <span className="text-[10px] font-mono text-muted-foreground/80">
-                          {discoItem.abb}
-                        </span>
-
-                        <AnimatePresence>
-                          {isSelected && (
-                            <motion.div
-                              initial={{ opacity: 0, scale: 0.5 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.5 }}
-                              className="absolute right-2 top-2 rounded-full bg-primary p-0.5 text-primary-foreground shadow-sm"
-                            >
-                              <Check className="h-3 w-3" />
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </motion.button>
-                    );
-                  })}
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 rounded-2xl bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur-sm">
+                    <Wallet className="h-3.5 w-3.5" />
+                    <span className="tabular-nums">₦{formatMoney(walletBalance)}</span>
+                    <Link href="/wallet" className="ml-1 rounded-lg bg-white/25 px-2 py-0.5 text-[11px] hover:bg-white/35">
+                      + Fund
+                    </Link>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => load()}
+                    aria-label="Refresh electricity providers"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25"
+                  >
+                    <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+                  </button>
                 </div>
-              </section>
+              </div>
 
-              {/* Section 2: Meter Type (Segmented Toggle) */}
-              <section className="space-y-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">Meter Type</div>
-                  <div className="mt-1 text-sm text-muted-foreground">Select whether your meter is prepaid or postpaid.</div>
-                </div>
-                <div className="grid grid-cols-2 gap-3 max-w-md">
+              {/* DisCo Selector Pills inside Banner */}
+              <div className="relative z-10 mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-black/15 p-1.5 backdrop-blur-sm sm:grid-cols-4 lg:grid-cols-6">
+                {DISCO_CATALOG.map((discoItem) => {
+                  const isSelected = selectedDisco === discoItem.id;
+                  return (
+                    <button
+                      key={discoItem.id}
+                      type="button"
+                      onClick={() => handleDiscoChange(discoItem.id)}
+                      title={discoItem.name}
+                      className={cn(
+                        'flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition',
+                        isSelected
+                          ? 'bg-white text-slate-950 shadow-sm'
+                          : 'text-primary-foreground/90 hover:bg-white/15'
+                      )}
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5">
+                        <Image
+                          src={discoItem.logo}
+                          alt={discoItem.name}
+                          width={20}
+                          height={20}
+                          className="h-full w-full object-contain"
+                          unoptimized
+                        />
+                      </span>
+                      <span className="truncate">{discoItem.abb}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 2. Meter & Payment Details Card */}
+            <section className="space-y-5 rounded-3xl border border-border bg-card p-5 shadow-sm">
+              {/* Meter Type (Segmented Toggle) */}
+              <div className="space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Meter Type</div>
+                <div className="grid grid-cols-2 gap-2.5">
                   {[
-                    { id: 'prepaid', title: 'Prepaid (Token)', desc: 'Generates a recharge token code' },
-                    { id: 'postpaid', title: 'Postpaid (Bill)', desc: 'Direct monthly bill settlement' }
+                    { id: 'prepaid', title: 'Prepaid (Token)', desc: 'Generates recharge token' },
+                    { id: 'postpaid', title: 'Postpaid (Bill)', desc: 'Direct bill settlement' }
                   ].map((type) => {
                     const isTypeSelected = meterType === type.id;
                     return (
@@ -360,34 +319,31 @@ export default function ElectricityPage() {
                         type="button"
                         onClick={() => handleMeterTypeChange(type.id)}
                         className={cn(
-                          'flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-all backdrop-blur-sm',
+                          'flex flex-col items-start gap-0.5 rounded-2xl border p-3 text-left transition',
                           isTypeSelected
-                            ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/50 shadow-sm'
-                            : 'border-border/60 bg-background/50 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                            ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/40'
+                            : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground'
                         )}
                       >
-                        <div className="flex items-center justify-between w-full">
-                          <span className={cn('text-sm font-bold', isTypeSelected ? 'text-primary' : 'text-foreground')}>
+                        <div className="flex w-full items-center justify-between">
+                          <span className={cn('text-xs font-bold sm:text-sm', isTypeSelected ? 'text-primary' : 'text-foreground')}>
                             {type.title}
                           </span>
                           {isTypeSelected && <Check className="h-4 w-4 text-primary" />}
                         </div>
-                        <span className="text-[11px] text-muted-foreground leading-snug">
-                          {type.desc}
-                        </span>
+                        <span className="text-[11px] text-muted-foreground">{type.desc}</span>
                       </button>
                     );
                   })}
                 </div>
-              </section>
+              </div>
 
-              {/* Section 3: Meter Number & Verification */}
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">Meter Number</div>
-                    <div className="mt-1 text-sm text-muted-foreground">Enter your 10 to 13-digit meter number.</div>
-                  </div>
+              {/* Meter Number & Verification */}
+              <div className="space-y-2.5 border-t border-border pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="meter-number" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Meter Number ({activeDiscoObj.abb})
+                  </label>
                   {cleanMeter.length >= 5 && (
                     <Button
                       type="button"
@@ -395,134 +351,120 @@ export default function ElectricityPage() {
                       variant="outline"
                       onClick={verifyMeter}
                       disabled={verifying}
-                      className="rounded-xl border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 text-xs font-semibold h-8"
+                      className="h-7 rounded-xl border-primary/30 bg-primary/5 px-2.5 text-[11px] font-bold text-primary hover:bg-primary/10"
                     >
-                      {verifying ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <CheckCircle2 className="h-3 w-3 mr-1" />}
+                      {verifying ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <CheckCircle2 className="mr-1 h-3 w-3" />}
                       {verifying ? 'Verifying...' : 'Verify Meter'}
                     </Button>
                   )}
                 </div>
 
-                <div className="relative group">
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="e.g. 01234567890"
-                    value={meterNumber}
-                    onChange={(e) => handleMeterNumberChange(e.target.value)}
-                    disabled={busy}
-                    className="h-[52px] md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-border/60 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
-                  />
-                  <div className="absolute inset-0 -z-10 bg-primary/5 rounded-xl blur-md opacity-0 group-focus-within:opacity-100 transition-opacity" />
-                </div>
+                <Input
+                  id="meter-number"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 01234567890"
+                  value={meterNumber}
+                  onChange={(e) => handleMeterNumberChange(e.target.value)}
+                  disabled={busy}
+                  className="h-12 rounded-2xl border-border bg-background font-mono text-base tracking-wider focus-visible:border-primary focus-visible:ring-primary/30"
+                />
 
-                {/* Meter verification result banners */}
                 {verifiedCustomer ? (
                   <motion.div
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-700 dark:text-emerald-400"
+                    className="flex items-start gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-400"
                   >
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
-                      <div className="font-bold text-sm">{verifiedCustomer.name}</div>
+                      <div className="text-sm font-bold">{verifiedCustomer.name}</div>
                       {verifiedCustomer.address && (
-                        <div className="text-muted-foreground mt-0.5">{verifiedCustomer.address}</div>
+                        <div className="mt-0.5 text-muted-foreground">{verifiedCustomer.address}</div>
                       )}
                     </div>
                   </motion.div>
                 ) : verificationError ? (
-                  <p className="text-xs font-medium text-rose-500 dark:text-rose-400 flex items-center gap-1">
+                  <p className="flex items-center gap-1 text-xs font-medium text-destructive">
                     <AlertCircle className="h-3.5 w-3.5" />
                     {verificationError}
                   </p>
                 ) : meterError ? (
-                  <p className="text-xs font-medium text-rose-500 dark:text-rose-400">{meterError}</p>
+                  <p className="text-xs font-medium text-destructive">{meterError}</p>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Always double-check to ensure your meter number matches your DisCo account.</p>
+                  <p className="text-[11px] text-muted-foreground">Enter your 10 to 13-digit meter number and tap Verify Meter.</p>
                 )}
-              </section>
+              </div>
 
-              {/* Section 4: Phone Number */}
-              <section className="space-y-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">Recipient Mobile Number</div>
-                  <div className="mt-1 text-sm text-muted-foreground">The prepaid token will be delivered via SMS to this phone number.</div>
+              {/* Recipient Mobile Number */}
+              <div className="space-y-2.5 border-t border-border pt-4">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="electricity-phone" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Recipient Mobile Number
+                  </label>
+                  <span className="text-[11px] text-muted-foreground">SMS token delivery</span>
                 </div>
-                <div className="relative group">
-                  <Input
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="e.g. 08012345678"
-                    value={phone}
-                    onChange={(e) => {
-                      setPhone(e.target.value);
-                      if (errorMessage) setErrorMessage('');
-                    }}
-                    disabled={busy}
-                    className="h-[52px] md:h-14 bg-background/50 backdrop-blur-sm text-lg font-mono tracking-wider border-border/60 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
-                  />
-                  <div className="absolute inset-0 -z-10 bg-primary/5 rounded-xl blur-md opacity-0 group-focus-within:opacity-100 transition-opacity" />
-                </div>
+                <Input
+                  id="electricity-phone"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="e.g. 08012345678"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  disabled={busy}
+                  className="h-12 rounded-2xl border-border bg-background font-mono text-base tracking-wider focus-visible:border-primary focus-visible:ring-primary/30"
+                />
                 {phoneError ? (
-                  <p className="text-xs font-medium text-rose-500 dark:text-rose-400">{phoneError}</p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">Format: 080... or 234...</p>
-                )}
-              </section>
+                  <p className="text-xs font-medium text-destructive">{phoneError}</p>
+                ) : null}
+              </div>
 
-              {/* Section 5: Amount */}
-              <section className="space-y-3">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">Recharge Amount (NGN)</div>
-                  <div className="mt-1 text-sm text-muted-foreground">Enter or select how much electricity credit to purchase.</div>
+              {/* Recharge Amount */}
+              <div className="space-y-2.5 border-t border-border pt-4">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="electricity-amount" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Recharge Amount (NGN)
+                  </label>
+                  <span className={cn('text-[11px] font-medium', amountError || isBalanceInsufficient ? 'text-destructive' : 'text-muted-foreground')}>
+                    {amountError || (isBalanceInsufficient ? `Insufficient balance (₦${formatMoney(walletBalance)})` : 'Min ₦100')}
+                  </span>
                 </div>
-                <div className="relative group">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="Enter amount (min ₦100)"
-                    value={amount}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      if (errorMessage) setErrorMessage('');
-                    }}
-                    disabled={busy}
-                    className="h-[52px] md:h-14 bg-background/50 backdrop-blur-sm text-xl font-bold tracking-tight border-border/60 focus-visible:ring-primary/50 focus-visible:border-primary/50 transition-all rounded-xl"
-                  />
-                  <div className="absolute inset-0 -z-10 bg-primary/5 rounded-xl blur-md opacity-0 group-focus-within:opacity-100 transition-opacity" />
-                </div>
-
-                {/* Preset Chips */}
-                <div className="flex flex-wrap gap-2 pt-1">
+                <Input
+                  id="electricity-amount"
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="Enter amount (min ₦100)"
+                  value={amount}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  disabled={busy}
+                  className="h-12 rounded-2xl border-border bg-background font-mono text-base tracking-wider focus-visible:border-primary focus-visible:ring-primary/30"
+                />
+                <div className="grid grid-cols-3 gap-2 pt-1 sm:grid-cols-6">
                   {PRESET_AMOUNTS.map((val) => (
                     <button
                       key={val}
                       type="button"
                       onClick={() => setAmount(String(val))}
                       className={cn(
-                        'rounded-xl border px-3 py-1.5 text-xs font-semibold transition',
+                        'rounded-2xl border py-2.5 text-xs font-bold tabular-nums transition',
                         Number(amount) === val
-                          ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                          : 'border-border/60 bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                          ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                          : 'border-border bg-background text-foreground hover:border-primary/40 hover:bg-secondary'
                       )}
                     >
-                      ₦{formatMoney(val)}
+                      ₦{val.toLocaleString()}
                     </button>
                   ))}
                 </div>
-
-                {amountError ? (
-                  <p className="text-xs font-medium text-rose-500 dark:text-rose-400">{amountError}</p>
-                ) : isBalanceInsufficient ? (
-                  <p className="text-xs font-medium text-rose-500 dark:text-rose-400">
-                    Insufficient balance. You need ₦{formatMoney(parsedAmount)} but have ₦{formatMoney(walletBalance)}.
-                  </p>
-                ) : null}
-              </section>
-
-            </CardContent>
-          </Card>
+              </div>
+            </section>
+          </div>
 
           {/* Sticky Order Summary Sidebar */}
           <div className="sticky top-6 h-fit">
