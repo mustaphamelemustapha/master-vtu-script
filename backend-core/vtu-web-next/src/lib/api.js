@@ -13,16 +13,36 @@ function normalizeBase(raw) {
   return String(raw || '').trim().replace(/\/+$/, '');
 }
 
+function isLocalOrigin(urlStr) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(String(urlStr || ''));
+}
+
 function getApiBase() {
   const env = typeof window !== 'undefined' ? window.__AXISVTU_API_BASE__ : undefined;
   const brand = getActiveBrand();
   const brandDefault = brand?.key === 'yaskudata' ? '/api/v1' : DEFAULT_API_BASE;
-  const candidate = normalizeBase(
-    env || 
-    process.env.NEXT_PUBLIC_API_BASE || 
-    process.env.NEXT_PUBLIC_API_BASE_URL || 
-    brandDefault
-  );
+  const isBrowserRemote =
+    typeof window !== 'undefined' &&
+    window.location?.hostname &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1';
+
+  const rawCandidates = [
+    env,
+    process.env.NEXT_PUBLIC_API_BASE_URL,
+    process.env.NEXT_PUBLIC_API_BASE,
+    brandDefault,
+  ];
+  let candidate = '';
+  for (const item of rawCandidates) {
+    const clean = normalizeBase(item);
+    if (!clean) continue;
+    if (isBrowserRemote && isLocalOrigin(clean)) continue;
+    candidate = clean;
+    break;
+  }
+  if (!candidate) candidate = brandDefault;
+
   if (typeof window !== 'undefined' && window.location.protocol === 'https:' && candidate.startsWith('http://')) {
     return `https://${candidate.slice('http://'.length)}`;
   }
