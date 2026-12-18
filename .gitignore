@@ -19,3 +19,11 @@ test.db
 ehthumbs.db
 Thumbs.db
 release_builds/
+
+# Compiled mobile binaries & per-client release archives
+*.apk
+*.aab
+*.ipa
+clients/*/releases/
+*.db
+*.log
