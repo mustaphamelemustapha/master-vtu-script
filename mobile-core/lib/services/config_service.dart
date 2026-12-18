@@ -27,10 +27,15 @@ class ConfigService {
     }
   }
 
+  static const String _masterFeatureBaseUrl = String.fromEnvironment(
+    'MASTER_FEATURE_URL',
+    defaultValue: 'https://api.meledata.ng/api/v1',
+  );
+
   static Future<BrandFeatures?> fetchRemoteFeatures() async {
     try {
       final brandKey = Uri.encodeComponent(BrandConfig.current.prefixName);
-      final url = Uri.parse('${AppConfig.baseUrl}/app-config?brand=$brandKey');
+      final url = Uri.parse('$_masterFeatureBaseUrl/app-config?brand=$brandKey');
       final response = await http.get(url, headers: {
         'X-App-Brand': BrandConfig.current.prefixName,
       }).timeout(const Duration(seconds: 12));
