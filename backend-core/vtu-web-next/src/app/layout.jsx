@@ -55,6 +55,11 @@ export default function RootLayout({ children }) {
           name = 'MZ DATA';
           tagline = 'Next-Gen SME Telecom & Digital Bill Hub';
           icon = '/brand/mzdata-icon.png';
+        } else if (h.includes('yasku')) {
+          brandKey = 'yaskudata';
+          name = 'YASKU DATA';
+          tagline = 'Instant Data, Airtime & Utility Bills';
+          icon = '/brand/yaskudata-icon.png';
         } else if (h.includes('mele')) {
           brandKey = 'meledata';
         }

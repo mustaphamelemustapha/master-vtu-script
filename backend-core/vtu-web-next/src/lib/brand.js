@@ -24,7 +24,7 @@ export const BRANDS = {
     description: 'Fast, reliable VTU payments for data, airtime, wallet funding, and everyday utility services.',
     domain: 'meledata.ng',
     url: 'https://meledata.ng',
-    supportEmail: 'mmtechglobe@gmail.com',
+    supportEmail: 'support@meledata.ng',
     supportPhone: '+234 814 111 4647',
     whatsappLink: 'https://wa.me/2348141114647',
     logo: '/brand/meledata-logo.png',
@@ -53,6 +53,24 @@ export const BRANDS = {
     playStoreLink: null,
     appStoreLink: null,
   },
+  yaskuData: {
+    key: 'yaskudata',
+    name: 'YASKU DATA',
+    tagline: 'Instant Data, Airtime & Utility Bills',
+    description: 'Simple, fast, and reliable VTU data bundles, airtime top-ups, and bill payments.',
+    domain: 'yaskudata.vercel.app',
+    url: 'https://yaskudata.vercel.app',
+    supportEmail: 'support@yaskudata.com',
+    supportPhone: '+234 814 111 4647',
+    whatsappLink: 'https://wa.me/2348141114647',
+    logo: '/brand/yaskudata-logo.png',
+    icon: '/brand/yaskudata-icon.png',
+    primaryColor: '#111111',
+    secondaryColor: '#262626',
+    publisher: 'YASKU DATA',
+    playStoreLink: null,
+    appStoreLink: null,
+  },
 };
 
 /**
@@ -60,18 +78,28 @@ export const BRANDS = {
  * Defaults to MELE DATA.
  */
 export function getActiveBrand() {
+  const envBrand = (process.env.NEXT_PUBLIC_APP_BRAND || '').toLowerCase();
   if (typeof window !== 'undefined' && window.location?.hostname) {
     const host = window.location.hostname.toLowerCase();
+    if (host.includes('yasku')) {
+      return BRANDS.yaskuData;
+    }
     if (host.includes('kulloma')) {
       return BRANDS.kullomaData;
     }
     if (host.includes('mzdata')) {
       return BRANDS.mzData;
     }
+    if (host.includes('meledata') || host.includes('axisvtu')) {
+      return BRANDS.meleData;
+    }
+    if (envBrand.includes('yasku')) return BRANDS.yaskuData;
+    if (envBrand.includes('kulloma')) return BRANDS.kullomaData;
+    if (envBrand.includes('mz')) return BRANDS.mzData;
     return BRANDS.meleData;
   }
 
-  const envBrand = (process.env.NEXT_PUBLIC_APP_BRAND || '').toLowerCase();
+  if (envBrand.includes('yasku')) return BRANDS.yaskuData;
   if (envBrand.includes('kulloma')) return BRANDS.kullomaData;
   if (envBrand.includes('mz')) return BRANDS.mzData;
 

@@ -1,4 +1,7 @@
-const BACKEND_URL = (process.env.BACKEND_API_URL || 'https://api.meledata.ng').replace(/\/+$/, '');
+const DEFAULT_BACKEND_BY_BRAND = (process.env.NEXT_PUBLIC_APP_BRAND || '').toLowerCase().includes('yasku')
+  ? 'http://mondy2mhtevilaukvtuxwhka.37.27.152.61.sslip.io'
+  : 'https://api.meledata.ng';
+const BACKEND_URL = (process.env.BACKEND_API_URL || DEFAULT_BACKEND_BY_BRAND).replace(/\/+$/, '');
 
 const nextConfig = {
   reactStrictMode: true,
@@ -44,7 +47,7 @@ const nextConfig = {
         destination: `${BACKEND_URL}/api/v1/:path*`,
       },
       {
-        source: '/developer/:path*',
+        source: '/developer/:path((?!docs$).*)',
         destination: `${BACKEND_URL}/developer/:path*`,
       },
       {

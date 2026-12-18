@@ -14,6 +14,7 @@ export function resolveServerBrand() {
       ''
     ).toLowerCase();
 
+    if (host.includes('yasku')) return BRANDS.yaskuData;
     if (host.includes('kulloma')) return BRANDS.kullomaData;
     if (host.includes('mzdata')) return BRANDS.mzData;
     if (host.includes('meledata')) return BRANDS.meleData;
@@ -28,6 +29,7 @@ export function resolveServerBrand() {
     ''
   ).toLowerCase();
 
+  if (envBrand.includes('yasku')) return BRANDS.yaskuData;
   if (envBrand.includes('kulloma')) return BRANDS.kullomaData;
   if (envBrand.includes('mz')) return BRANDS.mzData;
 

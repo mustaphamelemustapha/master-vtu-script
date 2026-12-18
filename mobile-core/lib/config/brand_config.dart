@@ -5,6 +5,7 @@ enum AppBrand {
   meleData,
   mzData,
   kullomaData,
+  yaskuData,
 }
 
 enum ButtonDesignVariant {
@@ -219,6 +220,34 @@ class BrandConfig {
     appStoreLink: '',
   );
 
+  // 4. YASKU DATA (Simple Monochrome Black & White identity)
+  static const yaskuData = BrandConfig(
+    brand: AppBrand.yaskuData,
+    appName: 'YASKU DATA',
+    tagline: 'Instant Data, Airtime & Utility Bills',
+    baseUrl: 'https://yaskudata.vercel.app/api/v1',
+    primaryColor: Color(0xFF111111), // Pure Monochrome Black
+    secondaryColor: Color(0xFF262626), // Neutral Charcoal
+    accentColor: Color(0xFF111111),
+    buttonGradient: [Color(0xFF111111), Color(0xFF262626)],
+    buttonRadius: 12.0,
+    buttonVariant: ButtonDesignVariant.sharpCorporate,
+    dashboardVariant: DashboardLayoutVariant.floatingMinimal,
+    logoAssetPath: 'assets/brand/yaskudata-logo.png',
+    iconAssetPath: 'assets/brand/yaskudata-icon.png',
+    supportDomain: 'yaskudata.vercel.app',
+    supportEmail: 'support@yaskudata.com',
+    supportPhone: '+234 814 111 4647',
+    supportWhatsApp: '2348141114647',
+    whatsappChannelUrl: '',
+    appVersion: '1.0.0',
+    buildNumber: '1',
+    topicName: 'yaskudata_users',
+    prefixName: 'yaskudata',
+    playStoreLink: 'https://play.google.com/store/apps/details?id=com.yaskudata.app',
+    appStoreLink: '',
+  );
+
   /// Resolves the active brand dynamically from build environment flags.
   /// Defaults safely to Mele Data if no flag is passed.
   static BrandConfig get current {
@@ -234,7 +263,9 @@ class BrandConfig {
 
     final key = flutterFlavor.isNotEmpty ? flutterFlavor : envKey;
 
-    if (key.contains('mz')) {
+    if (key.contains('yasku')) {
+      return yaskuData;
+    } else if (key.contains('mz')) {
       return mzData;
     } else if (key.contains('kulloma')) {
       return kullomaData;
