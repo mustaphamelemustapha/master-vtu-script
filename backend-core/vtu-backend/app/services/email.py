@@ -20,7 +20,7 @@ BRAND_CONFIGS: Dict[str, Dict[str, Any]] = {
         "short_name": "Mele Data",
         "domain": "meledata.ng",
         "url": "https://meledata.ng",
-        "support_email": "mmtechglobe@gmail.com",
+        "support_email": "support@meledata.ng",
         "support_phone": "+234 814 111 4647",
         "primary_color": "#0B4FD2",
         "accent_color": "#00C6FF",
@@ -50,6 +50,18 @@ BRAND_CONFIGS: Dict[str, Dict[str, Any]] = {
         "accent_color": "#10B981",
         "logo_url": "https://www.mzdata.org/brand/mzdata-logo.jpg",
     },
+    "yaskudata": {
+        "key": "yaskudata",
+        "name": "YASKU DATA",
+        "short_name": "Yasku Data",
+        "domain": "yaskudata.com",
+        "url": "https://yaskudata.com",
+        "support_email": "support@yaskudata.com",
+        "support_phone": "+234 814 111 4647",
+        "primary_color": "#0C1B30",
+        "accent_color": "#0EB5D1",
+        "logo_url": "https://yaskudata.com/brand/yaskudata-logo.png",
+    },
 }
 
 
@@ -64,6 +76,8 @@ def resolve_brand_meta(brand: Optional[str] = None) -> Dict[str, Any]:
     """
     if brand:
         b = str(brand).strip().lower()
+        if "yasku" in b:
+            return BRAND_CONFIGS["yaskudata"]
         if "mele" in b:
             return BRAND_CONFIGS["meledata"]
         if "mz" in b:
@@ -81,6 +95,8 @@ def resolve_brand_meta(brand: Optional[str] = None) -> Dict[str, Any]:
         or ""
     ).strip().lower()
 
+    if "yasku" in env_brand:
+        return BRAND_CONFIGS["yaskudata"]
     if "mele" in env_brand:
         return BRAND_CONFIGS["meledata"]
     if "mz" in env_brand:
@@ -89,6 +105,8 @@ def resolve_brand_meta(brand: Optional[str] = None) -> Dict[str, Any]:
         return BRAND_CONFIGS["kullomadata"]
 
     raw_base = (settings.frontend_base_url or "").lower()
+    if "yasku" in raw_base:
+        return BRAND_CONFIGS["yaskudata"]
     if "kulloma" in raw_base:
         return BRAND_CONFIGS["kullomadata"]
     if "mz" in raw_base:

@@ -20,6 +20,8 @@ def get_tenant_brand(request: Optional[Request] = None) -> str:
             val = request.headers.get(hdr)
             if val:
                 clean = val.strip().lower()
+                if "yasku" in clean:
+                    return "yaskudata"
                 if "mele" in clean:
                     return "meledata"
                 if "mz" in clean:
@@ -31,6 +33,8 @@ def get_tenant_brand(request: Optional[Request] = None) -> str:
         # 2. Host headers (including reverse proxy forwarding)
         for h_key in ("x-forwarded-host", "x-original-host", "host"):
             h_val = (request.headers.get(h_key) or "").lower()
+            if "yasku" in h_val:
+                return "yaskudata"
             if "meledata" in h_val:
                 return "meledata"
             if "mzdata" in h_val:
@@ -40,6 +44,8 @@ def get_tenant_brand(request: Optional[Request] = None) -> str:
 
         try:
             url_host = (request.url.hostname or "").lower()
+            if "yasku" in url_host:
+                return "yaskudata"
             if "meledata" in url_host:
                 return "meledata"
             if "mzdata" in url_host:
@@ -52,6 +58,8 @@ def get_tenant_brand(request: Optional[Request] = None) -> str:
         # 3. Origin / Referer
         for ref_hdr in ("origin", "referer"):
             val = (request.headers.get(ref_hdr) or "").lower()
+            if "yasku" in val:
+                return "yaskudata"
             if "meledata" in val:
                 return "meledata"
             if "mzdata" in val:
@@ -67,6 +75,8 @@ def get_tenant_brand(request: Optional[Request] = None) -> str:
         or ""
     ).strip().lower()
 
+    if "yasku" in env_brand:
+        return "yaskudata"
     if "mele" in env_brand:
         return "meledata"
     if "mz" in env_brand:
