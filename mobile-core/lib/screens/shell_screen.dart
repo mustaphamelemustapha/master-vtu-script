@@ -14,6 +14,7 @@ import 'services_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
 import '../state/session.dart';
+import '../services/ios_native_bridge.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -95,6 +96,7 @@ class _ShellScreenState extends State<ShellScreen> {
     return GestureDetector(
       onTap: () {
         HapticFeedback.lightImpact();
+        IosNativeBridge.haptic('selection');
         _goToTab(index);
       },
       behavior: HitTestBehavior.opaque,
@@ -145,6 +147,7 @@ class _ShellScreenState extends State<ShellScreen> {
 
   Future<void> _openWhatsAppSupport() async {
     HapticFeedback.lightImpact();
+    IosNativeBridge.haptic('light');
     final session = context.read<SessionController>();
     final rawPhone = (session.supportWhatsApp.isNotEmpty
             ? session.supportWhatsApp
@@ -190,34 +193,30 @@ class _ShellScreenState extends State<ShellScreen> {
                 padding: const EdgeInsets.only(right: 6, bottom: 4),
                 child: Tooltip(
                   message: 'Chat on WhatsApp',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _openWhatsAppSupport,
-                      customBorder: const CircleBorder(),
-                      child: Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFF25D366),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                            width: 2.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF25D366).withValues(alpha: 0.38),
-                              blurRadius: 14,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
+                  child: _SpringPressScale(
+                    onTap: _openWhatsAppSupport,
+                    child: Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF25D366),
+                        border: Border.all(
+                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          width: 2.5,
                         ),
-                        child: const Center(
-                          child: CustomPaint(
-                            size: Size(28, 28),
-                            painter: _WhatsAppLogoPainter(),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF25D366).withValues(alpha: 0.38),
+                            blurRadius: 14,
+                            offset: const Offset(0, 5),
                           ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: CustomPaint(
+                          size: Size(28, 28),
+                          painter: _WhatsAppLogoPainter(),
                         ),
                       ),
                     ),
@@ -270,6 +269,37 @@ class _ShellScreenState extends State<ShellScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SpringPressScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  const _SpringPressScale({required this.child, required this.onTap});
+
+  @override
+  State<_SpringPressScale> createState() => _SpringPressScaleState();
+}
+
+class _SpringPressScaleState extends State<_SpringPressScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.91 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutBack,
+        child: widget.child,
       ),
     );
   }

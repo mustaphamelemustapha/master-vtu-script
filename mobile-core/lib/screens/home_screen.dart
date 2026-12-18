@@ -15,15 +15,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
 import '../services/dashboard_snapshot_cache.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/notifications_service.dart';
 import '../services/transactions_service.dart';
 import '../services/wallet_service.dart';
 import '../state/session.dart';
-import '../theme/app_theme.dart';
 import '../theme/axis_tokens.dart';
 import '../utils/fast_route.dart';
 import '../widgets/glass_card.dart';
-import '../widgets/epic_purchase_summary.dart';
 import '../widgets/epic_receipt_modal.dart';
 import '../widgets/fund_wallet_sheet.dart';
 import '../widgets/purchase_result_sheet.dart';
@@ -36,16 +35,10 @@ import 'cable_screen.dart';
 import 'data_screen.dart';
 import 'electricity_screen.dart';
 import 'exam_screen.dart';
-import 'history_screen.dart';
 import 'transfer_screen.dart';
 import 'referral_screen.dart';
-import '../services/purchase_auth_service.dart';
-import '../services/transaction_pin_service.dart';
-import 'wallet_screen.dart';
-import '../widgets/concentric_circles_bg.dart';
 import '../services/agent_service.dart';
 import '../models/agent_models.dart';
-import '../widgets/dynamic_brand_loader.dart';
 
 
 class HomeScreen extends StatefulWidget {
@@ -501,9 +494,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _launchSupport() async {
-    final phone = AppConfig.supportWhatsApp;
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final url = Uri.parse('https://wa.me/$cleanPhone');
+    HapticFeedback.lightImpact();
+    IosNativeBridge.haptic('light');
+    final session = context.read<SessionController>();
+    final rawWa = session.supportWhatsApp.isNotEmpty
+        ? session.supportWhatsApp
+        : AppConfig.supportWhatsApp;
+    if (IosNativeBridge.isIos) {
+      final shown = await IosNativeBridge.showSupportSheet(
+        appName: AppConfig.appName,
+        whatsapp: rawWa,
+        email: AppConfig.supportEmail,
+        phone: AppConfig.supportPhone,
+      );
+      if (shown) return;
+    }
+    final cleanPhone = rawWa.replaceAll(RegExp(r'[^0-9]'), '');
+    final normalized = cleanPhone.startsWith('0') ? '234${cleanPhone.substring(1)}' : cleanPhone;
+    final url = Uri.parse('https://wa.me/$normalized');
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -514,6 +522,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _toggleBalanceVisibility() async {
+    HapticFeedback.selectionClick();
+    IosNativeBridge.haptic('selection');
     final next = !_hideBalance;
     setState(() => _hideBalance = next);
     final prefs = await SharedPreferences.getInstance();
@@ -705,6 +715,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final cleanDigits = value.replaceAll(RegExp(r'\s+'), '').trim();
     if (cleanDigits.isEmpty) return;
     HapticFeedback.selectionClick();
+    IosNativeBridge.haptic('success');
     await Clipboard.setData(ClipboardData(text: cleanDigits));
     if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -1972,60 +1983,70 @@ class _HomeScreenState extends State<HomeScreen> {
                             final whole = parts[0];
                             final decimal = parts.length > 1 ? '.${parts[1]}' : '.00';
                             
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  '₦',
-                                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                                ),
-                                const SizedBox(width: 4),
-                                if (_hideBalance)
+                            return AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, anim) => FadeTransition(
+                                opacity: anim,
+                                child: child,
+                              ),
+                              child: Row(
+                                key: ValueKey<String>(_hideBalance ? 'hidden' : '$whole$decimal'),
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
                                   Text(
-                                    '••••••',
-                                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.0),
-                                  )
-                                else ...[
-                                  Text(
-                                    NumberFormat('#,##0').format(int.tryParse(whole) ?? 0),
-                                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.0),
+                                    '₦',
+                                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                                   ),
-                                  Text(
-                                    decimal,
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: const Color(0xFF94A3B8)),
-                                  ),
-                                  if (_showBalanceDiff) ...[
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: _balanceDiff > 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            _balanceDiff > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                                            size: 12,
-                                            color: _balanceDiff > 0 ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
-                                          ),
-                                          const SizedBox(width: 2),
-                                          Text(
-                                            '${_balanceDiff > 0 ? '+' : '-'}₦${NumberFormat('#,##0').format(_balanceDiff.abs())}',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800,
+                                  const SizedBox(width: 4),
+                                  if (_hideBalance)
+                                    Text(
+                                      '••••••',
+                                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.0),
+                                    )
+                                  else ...[
+                                    Text(
+                                      NumberFormat('#,##0').format(int.tryParse(whole) ?? 0),
+                                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0A0F1D), letterSpacing: -1.0),
+                                    ),
+                                    Text(
+                                      decimal,
+                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: const Color(0xFF94A3B8)),
+                                    ),
+                                    if (_showBalanceDiff) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: _balanceDiff > 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _balanceDiff > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                                              size: 12,
                                               color: _balanceDiff > 0 ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 2),
+                                            Text(
+                                              '${_balanceDiff > 0 ? '+' : '-'}₦${NumberFormat('#,##0').format(_balanceDiff.abs())}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: _balanceDiff > 0 ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ],
                                 ],
-                              ],
+                              ),
                             );
                           },
                         ),
@@ -2800,7 +2821,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 28),
             Center(
               child: Text(
                 '${AppConfig.appName} v${AppConfig.appVersion} • SECURE & TRUSTED',
@@ -2812,6 +2833,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 84),
                           ],
                         ),
                       ),
