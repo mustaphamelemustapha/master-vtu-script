@@ -47,6 +47,30 @@ class BrandFeatures {
     this.enableAgentDashboard = true,
     this.enableAppLock = true,
   });
+
+  factory BrandFeatures.fromJson(
+    Map<String, dynamic> json, {
+    BrandFeatures fallback = const BrandFeatures(),
+  }) {
+    bool readBool(String key, bool defaultVal) {
+      final v = json[key];
+      return v is bool ? v : defaultVal;
+    }
+
+    return BrandFeatures(
+      enableData: readBool('enable_data', fallback.enableData),
+      enableAirtime: readBool('enable_airtime', fallback.enableAirtime),
+      enableElectricity: readBool('enable_electricity', fallback.enableElectricity),
+      enableCableTv: readBool('enable_cable_tv', fallback.enableCableTv),
+      enableExamPins: readBool('enable_exam_pins', fallback.enableExamPins),
+      enableWalletTransfer: readBool('enable_wallet_transfer', fallback.enableWalletTransfer),
+      enableReferrals: readBool('enable_referrals', fallback.enableReferrals),
+      enableLeaderboard: readBool('enable_leaderboard', fallback.enableLeaderboard),
+      enablePromos: readBool('enable_promos', fallback.enablePromos),
+      enableAgentDashboard: readBool('enable_agent_dashboard', fallback.enableAgentDashboard),
+      enableAppLock: readBool('enable_app_lock', fallback.enableAppLock),
+    );
+  }
 }
 
 class BrandConfig {

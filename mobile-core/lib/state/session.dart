@@ -401,6 +401,14 @@ class SessionController extends ChangeNotifier {
   Future<void> _bootstrapNetworkTasks() async {
     // A. Fetch config and check app version in the background
     try {
+      final remoteFeatures = await ConfigService.fetchRemoteFeatures();
+      if (remoteFeatures != null) {
+        AppConfig.setRemoteFeatures(remoteFeatures);
+        notifyListeners();
+      }
+    } catch (_) {}
+
+    try {
       final config = await ConfigService.fetchAppConfig();
       _playStoreUrl = config['play_store_url'] ?? '';
       _appStoreUrl = config['app_store_url'] ?? '';

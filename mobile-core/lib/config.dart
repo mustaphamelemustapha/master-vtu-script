@@ -53,5 +53,11 @@ class AppConfig {
   static String get buildNumber => brand.buildNumber;
   static String get playStoreLink => brand.playStoreLink;
   static String get appStoreLink => brand.appStoreLink;
-  static BrandFeatures get features => brand.features;
+
+  static BrandFeatures? _remoteFeatures;
+  static void setRemoteFeatures(BrandFeatures? remote) {
+    _remoteFeatures = remote;
+  }
+
+  static BrandFeatures get features => _remoteFeatures ?? brand.features;
 }

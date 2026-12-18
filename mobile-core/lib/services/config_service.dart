@@ -26,4 +26,27 @@ class ConfigService {
       };
     }
   }
+
+  static Future<BrandFeatures?> fetchRemoteFeatures() async {
+    try {
+      final brandKey = Uri.encodeComponent(BrandConfig.current.prefixName);
+      final url = Uri.parse('${AppConfig.baseUrl}/app-config?brand=$brandKey');
+      final response = await http.get(url, headers: {
+        'X-App-Brand': BrandConfig.current.prefixName,
+      }).timeout(const Duration(seconds: 12));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> && decoded['features'] is Map<String, dynamic>) {
+          return BrandFeatures.fromJson(
+            decoded['features'] as Map<String, dynamic>,
+            fallback: BrandConfig.current.features,
+          );
+        }
+      }
+    } catch (_) {
+      // Keep cached or compile-time BrandConfig.current.features
+    }
+    return null;
+  }
 }
