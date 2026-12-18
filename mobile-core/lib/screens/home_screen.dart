@@ -1106,22 +1106,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _openWhatsAppSupport() async {
-    HapticFeedback.lightImpact();
-    final session = context.read<SessionController>();
-    final rawPhone = (session.supportWhatsApp.isNotEmpty
-            ? session.supportWhatsApp
-            : AppConfig.supportWhatsApp)
-        .replaceAll(RegExp(r'[^0-9]'), '');
-    if (rawPhone.isEmpty) return;
-    final normalized = rawPhone.startsWith('0') ? '234${rawPhone.substring(1)}' : rawPhone;
-    final msg = Uri.encodeComponent('Hello ${AppConfig.appName} Support, I need assistance.');
-    final uri = Uri.parse('https://wa.me/$normalized?text=$msg');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
   Future<void> _openAnnouncementLink(String rawLink) async {
     String link = rawLink.trim();
     if (link.isEmpty) return;
@@ -1852,29 +1836,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 8),
                     Row(
                       children: [
-                        if (AppConfig.supportWhatsApp.isNotEmpty) ...[
-                          GestureDetector(
-                            onTap: _openWhatsAppSupport,
-                            child: Tooltip(
-                              message: 'Chat on WhatsApp',
-                              child: Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isDark ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7),
-                                  border: isDark ? null : Border.all(color: const Color(0xFFBBF7D0)),
-                                ),
-                                child: Icon(
-                                  Icons.chat_rounded,
-                                  color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
                         Container(
                           decoration: BoxDecoration(
                             color: isDark ? const Color(0xFF1E293B) : Colors.white,

@@ -1,6 +1,7 @@
 import '../config.dart';
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -142,9 +143,27 @@ class _ShellScreenState extends State<ShellScreen> {
     );
   }
 
+  Future<void> _openWhatsAppSupport() async {
+    HapticFeedback.lightImpact();
+    final session = context.read<SessionController>();
+    final rawPhone = (session.supportWhatsApp.isNotEmpty
+            ? session.supportWhatsApp
+            : AppConfig.supportWhatsApp)
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    if (rawPhone.isEmpty) return;
+    final normalized = rawPhone.startsWith('0') ? '234${rawPhone.substring(1)}' : rawPhone;
+    final msg = Uri.encodeComponent('Hello ${AppConfig.appName} Support, I need assistance.');
+    final uri = Uri.parse('https://wa.me/$normalized?text=$msg');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final session = context.watch<SessionController>();
+    final hasWhatsApp = session.supportWhatsApp.isNotEmpty || AppConfig.supportWhatsApp.isNotEmpty;
     final screens = [
       HomeScreen(onNavigateTab: _goToTab),
       const ServicesScreen(),
@@ -166,6 +185,47 @@ class _ShellScreenState extends State<ShellScreen> {
       child: Scaffold(
         extendBody: true, 
         body: AnimatedIndexedStack(index: _index, children: screens),
+        floatingActionButton: (_index == 0 && hasWhatsApp)
+            ? Padding(
+                padding: const EdgeInsets.only(right: 6, bottom: 4),
+                child: Tooltip(
+                  message: 'Chat on WhatsApp',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _openWhatsAppSupport,
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFF25D366),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            width: 2.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF25D366).withValues(alpha: 0.38),
+                              blurRadius: 14,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: CustomPaint(
+                            size: Size(28, 28),
+                            painter: _WhatsAppLogoPainter(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -213,6 +273,79 @@ class _ShellScreenState extends State<ShellScreen> {
       ),
     );
   }
+}
+
+class _WhatsAppLogoPainter extends CustomPainter {
+  const _WhatsAppLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w * 0.51, h * 0.49);
+    final radius = w * 0.42;
+
+    // Outer white speech-bubble ring with bottom-left tail
+    final ringPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.095
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final bubblePath = Path();
+    // Draw arc from ~140 deg around clockwise to ~110 deg, leaving a gap at bottom-left for the tail
+    const startAngle = 148 * math.pi / 180;
+    const sweepAngle = 326 * math.pi / 180;
+    bubblePath.addArc(
+      Rect.fromCircle(center: center, radius: radius),
+      startAngle,
+      sweepAngle,
+    );
+    // Tail pointing to bottom-left corner
+    final tailStart = Offset(
+      center.dx + radius * math.cos(startAngle + sweepAngle),
+      center.dy + radius * math.sin(startAngle + sweepAngle),
+    );
+    final tailEnd = Offset(
+      center.dx + radius * math.cos(startAngle),
+      center.dy + radius * math.sin(startAngle),
+    );
+    final tailTip = Offset(w * 0.09, h * 0.91);
+    bubblePath.moveTo(tailStart.dx, tailStart.dy);
+    bubblePath.lineTo(tailTip.dx, tailTip.dy);
+    bubblePath.lineTo(tailEnd.dx, tailEnd.dy);
+    canvas.drawPath(bubblePath, ringPaint);
+
+    // Classic phone handset inside the bubble
+    final phonePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    final phone = Path()
+      ..moveTo(w * 0.37, h * 0.31)
+      ..quadraticBezierTo(w * 0.34, h * 0.31, w * 0.32, h * 0.34)
+      ..quadraticBezierTo(w * 0.29, h * 0.39, w * 0.32, h * 0.46)
+      ..quadraticBezierTo(w * 0.37, h * 0.58, w * 0.49, h * 0.65)
+      ..quadraticBezierTo(w * 0.59, h * 0.70, h * 0.66, h * 0.67)
+      ..quadraticBezierTo(w * 0.70, h * 0.65, h * 0.71, h * 0.60)
+      ..quadraticBezierTo(w * 0.71, h * 0.58, h * 0.69, h * 0.57)
+      ..lineTo(w * 0.62, h * 0.54)
+      ..quadraticBezierTo(w * 0.60, h * 0.53, h * 0.59, h * 0.55)
+      ..lineTo(w * 0.56, h * 0.58)
+      ..quadraticBezierTo(w * 0.51, h * 0.56, w * 0.46, h * 0.51)
+      ..quadraticBezierTo(w * 0.42, h * 0.46, h * 0.41, h * 0.42)
+      ..lineTo(w * 0.44, h * 0.39)
+      ..quadraticBezierTo(w * 0.45, h * 0.38, h * 0.44, h * 0.36)
+      ..lineTo(w * 0.41, h * 0.31)
+      ..quadraticBezierTo(w * 0.40, h * 0.31, w * 0.37, h * 0.31)
+      ..close();
+
+    canvas.drawPath(phone, phonePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class AnimatedIndexedStack extends StatefulWidget {
@@ -294,4 +427,3 @@ class _AnimatedIndexedStackState extends State<AnimatedIndexedStack>
     );
   }
 }
-
