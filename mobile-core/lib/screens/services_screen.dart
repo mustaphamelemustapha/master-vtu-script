@@ -42,54 +42,63 @@ class ServicesScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 _ServiceGrid(
                   items: [
-                    _ServiceItem(
-                      label: 'Buy Data',
-                      icon: Icons.wifi_rounded,
-                      accent: const Color(0xFF2457F5),
-                      onTap: () => _openScreen(context, const DataScreen()),
-                    ),
-                    _ServiceItem(
-                      label: 'Airtime',
-                      icon: Icons.phone_iphone_rounded,
-                      accent: const Color(0xFF10B8A6),
-                      onTap: () => _openScreen(context, const AirtimeScreen()),
-                    ),
-                    _ServiceItem(
-                      label: 'Electricity',
-                      icon: Icons.bolt_rounded,
-                      accent: const Color(0xFFF59E0B),
-                      onTap: () => _openScreen(context, const ElectricityScreen()),
-                    ),
-                    _ServiceItem(
-                      label: 'Transfer',
-                      icon: Icons.send_rounded,
-                      accent: const Color(0xFF14B8A6),
-                      onTap: () => _openScreen(context, const TransferScreen()),
-                    ),
-                    _ServiceItem(
-                      label: 'Cable TV',
-                      icon: Icons.live_tv_rounded,
-                      accent: const Color(0xFF8B5CF6),
-                      onTap: () => _openScreen(context, const CableScreen()),
-                    ),
-                    _ServiceItem(
-                      label: 'Exam PINs',
-                      icon: Icons.school_rounded,
-                      accent: const Color(0xFFEF4444),
-                      onTap: () => _openScreen(context, const ExamScreen()),
-                    ),
-                    _ServiceItem(
-                      label: 'Senior Men',
-                      icon: Icons.emoji_events_rounded,
-                      accent: const Color(0xFFEA580C),
-                      onTap: () => _openScreen(context, const SeniorMenBoardScreen()),
-                    ),
+                    if (AppConfig.features.enableData)
+                      _ServiceItem(
+                        label: 'Buy Data',
+                        icon: Icons.wifi_rounded,
+                        accent: const Color(0xFF2457F5),
+                        onTap: () => _openScreen(context, const DataScreen()),
+                      ),
+                    if (AppConfig.features.enableAirtime)
+                      _ServiceItem(
+                        label: 'Airtime',
+                        icon: Icons.phone_iphone_rounded,
+                        accent: const Color(0xFF10B8A6),
+                        onTap: () => _openScreen(context, const AirtimeScreen()),
+                      ),
+                    if (AppConfig.features.enableElectricity)
+                      _ServiceItem(
+                        label: 'Electricity',
+                        icon: Icons.bolt_rounded,
+                        accent: const Color(0xFFF59E0B),
+                        onTap: () => _openScreen(context, const ElectricityScreen()),
+                      ),
+                    if (AppConfig.features.enableWalletTransfer)
+                      _ServiceItem(
+                        label: 'Transfer',
+                        icon: Icons.send_rounded,
+                        accent: const Color(0xFF14B8A6),
+                        onTap: () => _openScreen(context, const TransferScreen()),
+                      ),
+                    if (AppConfig.features.enableCableTv)
+                      _ServiceItem(
+                        label: 'Cable TV',
+                        icon: Icons.live_tv_rounded,
+                        accent: const Color(0xFF8B5CF6),
+                        onTap: () => _openScreen(context, const CableScreen()),
+                      ),
+                    if (AppConfig.features.enableExamPins)
+                      _ServiceItem(
+                        label: 'Exam PINs',
+                        icon: Icons.school_rounded,
+                        accent: const Color(0xFFEF4444),
+                        onTap: () => _openScreen(context, const ExamScreen()),
+                      ),
+                    if (AppConfig.features.enableLeaderboard)
+                      _ServiceItem(
+                        label: 'Senior Men',
+                        icon: Icons.emoji_events_rounded,
+                        accent: const Color(0xFFEA580C),
+                        onTap: () => _openScreen(context, const SeniorMenBoardScreen()),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 32),
-                _ReferralBanner(
-                  onTap: () => _openScreen(context, const ReferralScreen()),
-                ),
+                if (AppConfig.features.enableReferrals) ...[
+                  const SizedBox(height: 32),
+                  _ReferralBanner(
+                    onTap: () => _openScreen(context, const ReferralScreen()),
+                  ),
+                ],
                 const SizedBox(height: 32),
                 _SupportCard(isDark: isDark),
               ],

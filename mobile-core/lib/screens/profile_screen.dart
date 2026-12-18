@@ -984,9 +984,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _ProfileTile(label: 'Manage Announcements', icon: Icons.campaign_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AdminAnnouncementsScreen()))),
                 if (session.isAdmin)
                   _ProfileTile(label: 'Manage Agents', icon: Icons.support_agent_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AdminAgentScreen()))),
-                if (session.isAdmin)
+                if (session.isAdmin && AppConfig.features.enablePromos)
                   _ProfileTile(label: 'Manage Promos', icon: Icons.local_activity_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AdminPromoScreen()))),
-                if (session.isAgent)
+                if (session.isAgent && AppConfig.features.enableAgentDashboard)
                   _ProfileTile(label: 'Agent Dashboard', icon: Icons.analytics_rounded, onTap: () => Navigator.push(context, FastRoute(page: const AgentDashboardScreen()))),
               ]),
 
@@ -1044,28 +1044,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     FastRoute(page: const PersonalInfoScreen()),
                   ),
                 ),
-                _ProfileTile(
-                  label: 'Senior Men Board',
-                  icon: Icons.emoji_events_rounded,
-                  onTap: () => Navigator.push(
-                    context,
-                    FastRoute(page: const SeniorMenBoardScreen()),
+                if (AppConfig.features.enableLeaderboard)
+                  _ProfileTile(
+                    label: 'Senior Men Board',
+                    icon: Icons.emoji_events_rounded,
+                    onTap: () => Navigator.push(
+                      context,
+                      FastRoute(page: const SeniorMenBoardScreen()),
+                    ),
                   ),
-                ),
                 _ProfileTile(
                   label: 'Notifications',
                   icon: Icons.notifications_none_rounded,
                   trailing: Switch.adaptive(value: _pushNotifications, onChanged: (value) => _togglePushPreference(value), activeColor: Theme.of(context).colorScheme.primary),
                   onTap: () => _togglePushPreference(!_pushNotifications),
                 ),
-                _ProfileTile(
-                  label: 'Lockscreen',
-                  icon: Icons.lock_outline_rounded,
-                  onTap: () => Navigator.push(
-                    context,
-                    FastRoute(page: const LockscreenSettingsScreen()),
+                if (AppConfig.features.enableAppLock)
+                  _ProfileTile(
+                    label: 'Lockscreen',
+                    icon: Icons.lock_outline_rounded,
+                    onTap: () => Navigator.push(
+                      context,
+                      FastRoute(page: const LockscreenSettingsScreen()),
+                    ),
                   ),
-                ),
                 _ProfileTile(
                   label: 'Security', 
                   icon: Icons.security_rounded, 

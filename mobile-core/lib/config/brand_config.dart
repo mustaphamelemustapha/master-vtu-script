@@ -19,6 +19,36 @@ enum DashboardLayoutVariant {
   floatingMinimal,// Kulloma Data: Floating balance card + clean vertical service list
 }
 
+/// Per-client feature toggles so any white-label app can enable/disable
+/// modules independently without branching or duplicating the codebase.
+class BrandFeatures {
+  final bool enableData;
+  final bool enableAirtime;
+  final bool enableElectricity;
+  final bool enableCableTv;
+  final bool enableExamPins;
+  final bool enableWalletTransfer;
+  final bool enableReferrals;
+  final bool enableLeaderboard;
+  final bool enablePromos;
+  final bool enableAgentDashboard;
+  final bool enableAppLock;
+
+  const BrandFeatures({
+    this.enableData = true,
+    this.enableAirtime = true,
+    this.enableElectricity = true,
+    this.enableCableTv = true,
+    this.enableExamPins = true,
+    this.enableWalletTransfer = true,
+    this.enableReferrals = true,
+    this.enableLeaderboard = true,
+    this.enablePromos = true,
+    this.enableAgentDashboard = true,
+    this.enableAppLock = true,
+  });
+}
+
 class BrandConfig {
   final AppBrand brand;
   final String appName;
@@ -45,6 +75,7 @@ class BrandConfig {
 
   final String playStoreLink;
   final String appStoreLink;
+  final BrandFeatures features;
 
   const BrandConfig({
     required this.brand,
@@ -71,6 +102,7 @@ class BrandConfig {
     required this.prefixName,
     this.playStoreLink = '',
     this.appStoreLink = '',
+    this.features = const BrandFeatures(),
   });
 
   String get primaryHex =>
@@ -95,7 +127,7 @@ class BrandConfig {
     logoAssetPath: 'assets/brand/meledata-logo.png',
     iconAssetPath: 'assets/brand/meledata-icon.png',
     supportDomain: 'meledata.ng',
-    supportEmail: 'mmtechglobe@gmail.com',
+    supportEmail: 'support@meledata.ng',
     supportPhone: '+2348141114647',
     supportWhatsApp: '+2348141114647',
     whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbCanujEawdvqLAYu83T',

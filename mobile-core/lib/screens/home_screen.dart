@@ -1610,48 +1610,54 @@ class _HomeScreenState extends State<HomeScreen> {
     final balance = currentBalance;
 
     final services = <_HomeService>[
-      _HomeService(
-        label: 'Buy Data',
-        subtitle: 'Internet bundles',
-        icon: Icons.wifi_rounded,
-        accent: const Color(0xFF3B82F6),
-        onTap: () => _openScreen(const DataScreen()),
-      ),
-      _HomeService(
-        label: 'Airtime',
-        subtitle: 'Mobile top-up',
-        icon: Icons.phone_iphone_rounded,
-        accent: const Color(0xFF10B981),
-        onTap: () => _openScreen(const AirtimeScreen()),
-      ),
-      _HomeService(
-        label: 'Electricity',
-        subtitle: 'Meter tokens',
-        icon: Icons.bolt_rounded,
-        accent: const Color(0xFFF59E0B),
-        onTap: () => _openScreen(const ElectricityScreen()),
-      ),
-      _HomeService(
-        label: 'Cable TV',
-        subtitle: 'TV Subscriptions',
-        icon: Icons.live_tv_rounded,
-        accent: const Color(0xFF8B5CF6),
-        onTap: () => _openScreen(const CableScreen()),
-      ),
-      _HomeService(
-        label: 'Exam Pins',
-        subtitle: 'Educational pins',
-        icon: Icons.school_rounded,
-        accent: const Color(0xFFEF4444),
-        onTap: () => _openScreen(const ExamScreen()),
-      ),
-      _HomeService(
-        label: 'Referrals',
-        subtitle: 'Invite rewards',
-        icon: Icons.card_giftcard_rounded,
-        accent: const Color(0xFFEC4899),
-        onTap: () => _openScreen(const ReferralScreen()),
-      ),
+      if (AppConfig.features.enableData)
+        _HomeService(
+          label: 'Buy Data',
+          subtitle: 'Internet bundles',
+          icon: Icons.wifi_rounded,
+          accent: const Color(0xFF3B82F6),
+          onTap: () => _openScreen(const DataScreen()),
+        ),
+      if (AppConfig.features.enableAirtime)
+        _HomeService(
+          label: 'Airtime',
+          subtitle: 'Mobile top-up',
+          icon: Icons.phone_iphone_rounded,
+          accent: const Color(0xFF10B981),
+          onTap: () => _openScreen(const AirtimeScreen()),
+        ),
+      if (AppConfig.features.enableElectricity)
+        _HomeService(
+          label: 'Electricity',
+          subtitle: 'Meter tokens',
+          icon: Icons.bolt_rounded,
+          accent: const Color(0xFFF59E0B),
+          onTap: () => _openScreen(const ElectricityScreen()),
+        ),
+      if (AppConfig.features.enableCableTv)
+        _HomeService(
+          label: 'Cable TV',
+          subtitle: 'TV Subscriptions',
+          icon: Icons.live_tv_rounded,
+          accent: const Color(0xFF8B5CF6),
+          onTap: () => _openScreen(const CableScreen()),
+        ),
+      if (AppConfig.features.enableExamPins)
+        _HomeService(
+          label: 'Exam Pins',
+          subtitle: 'Educational pins',
+          icon: Icons.school_rounded,
+          accent: const Color(0xFFEF4444),
+          onTap: () => _openScreen(const ExamScreen()),
+        ),
+      if (AppConfig.features.enableReferrals)
+        _HomeService(
+          label: 'Referrals',
+          subtitle: 'Invite rewards',
+          icon: Icons.card_giftcard_rounded,
+          accent: const Color(0xFFEC4899),
+          onTap: () => _openScreen(const ReferralScreen()),
+        ),
     ];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -2543,35 +2549,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           bgColor: const Color(0xFFEFF6FF),
                           onTap: () => _openScreen(const DataScreen()),
                         ),
-                        _buildTopServiceItem(
-                          context,
-                          label: 'Airtime',
-                          icon: Icons.sim_card_rounded,
-                          iconColor: const Color(0xFF16A34A),
-                          bgColor: const Color(0xFFF0FDF4),
-                          onTap: () => _openScreen(const AirtimeScreen()),
-                        ),
-                        _buildTopServiceItem(
-                          context,
-                          label: 'Electricity',
-                          icon: Icons.bolt_rounded,
-                          iconColor: const Color(0xFFEA580C),
-                          bgColor: const Color(0xFFFFF7ED),
-                          onTap: () => _openScreen(const ElectricityScreen()),
-                        ),
-                        _buildTopServiceItem(
-                          context,
-                          label: 'Cable TV',
-                          icon: Icons.tv_rounded,
-                          iconColor: const Color(0xFF7C3AED),
-                          bgColor: const Color(0xFFF5F3FF),
-                          onTap: () => _openScreen(const CableScreen()),
-                        ),
+                        if (AppConfig.features.enableAirtime)
+                          _buildTopServiceItem(
+                            context,
+                            label: 'Airtime',
+                            icon: Icons.sim_card_rounded,
+                            iconColor: const Color(0xFF16A34A),
+                            bgColor: const Color(0xFFF0FDF4),
+                            onTap: () => _openScreen(const AirtimeScreen()),
+                          ),
+                        if (AppConfig.features.enableElectricity)
+                          _buildTopServiceItem(
+                            context,
+                            label: 'Electricity',
+                            icon: Icons.bolt_rounded,
+                            iconColor: const Color(0xFFEA580C),
+                            bgColor: const Color(0xFFFFF7ED),
+                            onTap: () => _openScreen(const ElectricityScreen()),
+                          ),
+                        if (AppConfig.features.enableCableTv)
+                          _buildTopServiceItem(
+                            context,
+                            label: 'Cable TV',
+                            icon: Icons.tv_rounded,
+                            iconColor: const Color(0xFF7C3AED),
+                            bgColor: const Color(0xFFF5F3FF),
+                            onTap: () => _openScreen(const CableScreen()),
+                          ),
                       ],
                     ),
                   ),
 
-            if (referralCode.isNotEmpty) ...[
+            if (AppConfig.features.enableReferrals && referralCode.isNotEmpty) ...[
               const SizedBox(height: 24),
               Container(
                 width: double.infinity,

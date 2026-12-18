@@ -1052,22 +1052,24 @@ class _WalletScreenState extends State<WalletScreen> {
                 );
               },
             ),
-            const SizedBox(height: 14),
-            ElevatedButton.icon(
-              onPressed: () => _openScreen(const TransferScreen()),
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: const Text(
-                'Send to User (P2P Transfer)',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            if (AppConfig.features.enableWalletTransfer) ...[
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: () => _openScreen(const TransferScreen()),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text(
+                  'Send to User (P2P Transfer)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [
