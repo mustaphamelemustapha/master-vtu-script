@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/ios_native_bridge.dart';
 import '../services/transaction_pin_service.dart';
 import '../state/session.dart';
 import '../widgets/auth_liquid_glass.dart';
@@ -114,9 +115,10 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   void _nextStep() {
     FocusScope.of(context).unfocus();
     HapticFeedback.lightImpact();
+    IosNativeBridge.haptic('selection');
 
     _pageController.nextPage(
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 340),
       curve: Curves.easeOutCubic,
     );
   }
@@ -124,6 +126,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   void _previousStep() {
     FocusScope.of(context).unfocus();
     HapticFeedback.lightImpact();
+    IosNativeBridge.haptic('selection');
 
     if (_currentStep == 0) {
       // Step 1 back -> Return to WelcomeScreen keeping phone prefilled
@@ -229,6 +232,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
 
         if (!mounted) return;
         HapticFeedback.mediumImpact();
+        IosNativeBridge.haptic('success');
         Navigator.of(context).pushAndRemoveUntil(
           PageRouteBuilder(
             pageBuilder: (context, animation, secondaryAnimation) => const ShellScreen(),
@@ -267,7 +271,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
     if (lower.contains('email already') || lower.contains('email_already') || (lower.contains('email') && lower.contains('registered'))) {
       _emailInlineError = 'This email is already in use. Please enter a different email address.';
       _pageController.animateToPage(
-        2,
+        0,
         duration: const Duration(milliseconds: 360),
         curve: Curves.easeOutCubic,
       );
@@ -410,10 +414,10 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                     physics: const NeverScrollableScrollPhysics(),
                     onPageChanged: (page) => setState(() => _currentStep = page),
                     children: [
-                      _buildStep1Password(isDark),
-                      _buildStep2Pin(isDark),
                       _buildStep3NameAndEmail(isDark),
                       _buildStep4State(isDark),
+                      _buildStep1Password(isDark),
+                      _buildStep2Pin(isDark),
                     ],
                   ),
                 ),
@@ -991,7 +995,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) {
-                      if (isMatch) _nextStep();
+                      if (isMatch && !_loading) _submitRegistration(requestPush: true);
                     },
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 22,
@@ -1079,11 +1083,12 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: _WizardActionButton(
-              label: 'Continue',
-              enabled: isMatch,
+              label: 'Create Account',
+              enabled: isMatch && !_loading,
+              loading: _loading,
               onPressed: () {
-                if (isMatch) {
-                  _nextStep();
+                if (isMatch && !_loading) {
+                  _submitRegistration(requestPush: true);
                 } else if (!isPinValid) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -1646,11 +1651,10 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
             child: _WizardActionButton(
-              label: _selectedState != null ? 'Create Account' : 'Select a State to Continue',
-              enabled: _selectedState != null && !_loading,
-              loading: _loading,
-              onPressed: _selectedState != null && !_loading
-                  ? () => _submitRegistration(requestPush: true)
+              label: _selectedState != null ? 'Continue' : 'Select a State to Continue',
+              enabled: _selectedState != null,
+              onPressed: _selectedState != null
+                  ? _nextStep
                   : () {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(

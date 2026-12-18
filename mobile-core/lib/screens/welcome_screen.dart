@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/user_lookup_service.dart';
 import '../utils/phone_validator.dart';
 import '../widgets/auth_liquid_glass.dart';
@@ -52,12 +54,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     _phoneFocusNode.addListener(() {
       if (mounted) setState(() {});
     });
+  }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _phoneFocusNode.requestFocus();
-      }
-    });
+  Future<void> _openSupport() async {
+    HapticFeedback.selectionClick();
+    IosNativeBridge.haptic('light');
+    if (IosNativeBridge.isIos) {
+      final shown = await IosNativeBridge.showSupportSheet(
+        appName: AppConfig.appName,
+        whatsapp: AppConfig.supportWhatsApp,
+        email: AppConfig.supportEmail,
+        phone: AppConfig.supportPhone,
+      );
+      if (shown) return;
+    }
+    final clean = AppConfig.supportWhatsApp.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.isEmpty) return;
+    final normalized = clean.startsWith('0') ? '234${clean.substring(1)}' : clean;
+    final uri = Uri.parse('https://wa.me/$normalized');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   @override
@@ -864,7 +881,28 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               onPressed: _handleContinue,
                             ),
 
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 14),
+
+                            Center(
+                              child: TextButton.icon(
+                                onPressed: _openSupport,
+                                icon: Icon(
+                                  Icons.support_agent_rounded,
+                                  size: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                label: Text(
+                                  'Need help? Chat with Support',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 16),
 
                             // Minimal Trust Footer Pill
                             Center(
@@ -889,7 +927,28 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               ),
                             ),
 
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 14),
+
+                            Center(
+                              child: TextButton.icon(
+                                onPressed: _openSupport,
+                                icon: Icon(
+                                  Icons.support_agent_rounded,
+                                  size: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                label: Text(
+                                  'Need help? Chat with Support',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 16),
                           ],
                         ),
                       ),
@@ -933,6 +992,7 @@ class _TactilePrimaryButtonState extends State<_TactilePrimaryButton> {
     return GestureDetector(
       onTapDown: widget.loading ? null : (_) {
         HapticFeedback.heavyImpact();
+        IosNativeBridge.haptic('light');
         setState(() => _pressed = true);
       },
       onTapUp: widget.loading ? null : (_) => setState(() => _pressed = false),

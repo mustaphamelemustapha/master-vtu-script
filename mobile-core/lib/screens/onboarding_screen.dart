@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/fast_route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/ios_native_bridge.dart';
 import 'welcome_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -43,6 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _next() async {
+    IosNativeBridge.haptic('light');
     if (_page < 2) {
       await _pageController.animateToPage(
         _page + 1,
@@ -56,14 +58,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _buildDot(int index) {
     final active = _page == index;
+    final primary = Theme.of(context).colorScheme.primary;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
       margin: const EdgeInsets.symmetric(horizontal: 4),
       width: active ? 26 : 8,
       height: 8,
       decoration: BoxDecoration(
-        color: active ? const Color(0xFF0B4FD2) : const Color(0xFFCBD5E1),
+        color: active ? primary : const Color(0xFFCBD5E1),
         borderRadius: BorderRadius.circular(4),
       ),
     );
@@ -646,7 +649,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   flex: 5,
                   child: PageView(
                     controller: _pageController,
-                    onPageChanged: (idx) => setState(() => _page = idx),
+                    onPageChanged: (idx) {
+                      IosNativeBridge.haptic('selection');
+                      setState(() => _page = idx);
+                    },
                     children: [
                       Center(child: _buildTelecomHero(isDark)),
                       Center(child: _buildBankingHero(isDark)),
@@ -665,26 +671,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: [
                         // Dynamic Eyebrow, Title & Subtitle
                         AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
+                          duration: const Duration(milliseconds: 340),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0, 0.08),
+                                end: Offset.zero,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          ),
                           child: Column(
                             key: ValueKey<int>(_page),
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0B4FD2).withValues(alpha: isDark ? 0.2 : 0.08),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: const Color(0xFF0B4FD2).withValues(alpha: 0.2),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                                   ),
                                 ),
                                 child: Text(
                                   currentContent['tag']!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.8,
-                                    color: Color(0xFF0B4FD2),
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -731,15 +749,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 width: double.infinity,
                                 height: 52,
                                 decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF0B4FD2), Color(0xFF00C6FF)],
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Theme.of(context).colorScheme.primary,
+                                      Color.lerp(Theme.of(context).colorScheme.primary, Colors.cyanAccent, 0.35) ??
+                                          Theme.of(context).colorScheme.primary,
+                                    ],
                                     begin: Alignment.centerLeft,
                                     end: Alignment.centerRight,
                                   ),
                                   borderRadius: BorderRadius.circular(26),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF0B4FD2).withValues(alpha: 0.35),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                                       blurRadius: 18,
                                       offset: const Offset(0, 6),
                                     ),
@@ -783,11 +805,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   ),
                                 ),
                                 GestureDetector(
-                                  onTap: () => _markAndGo(true),
-                                  child: const Text(
+                                  onTap: () {
+                                    IosNativeBridge.haptic('selection');
+                                    _markAndGo(true);
+                                  },
+                                  child: Text(
                                     'Sign In',
                                     style: TextStyle(
-                                      color: Color(0xFF0B4FD2),
+                                      color: Theme.of(context).colorScheme.primary,
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
                                     ),
