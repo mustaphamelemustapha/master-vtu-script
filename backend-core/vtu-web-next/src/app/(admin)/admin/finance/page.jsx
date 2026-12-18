@@ -592,7 +592,7 @@ export default function FinancePage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Mustapha Mele"
+                  placeholder="e.g. Ibrahim Musa"
                   value={ledgerForm.party}
                   onChange={(e) => setLedgerForm({ ...ledgerForm, party: e.target.value })}
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
