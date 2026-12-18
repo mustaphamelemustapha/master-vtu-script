@@ -19,6 +19,7 @@ class ApiClient {
   static final Map<String, DateTime> _cacheTimestamps = {};
   
   static final StreamController<int> onUnauthorizedError = StreamController<int>.broadcast();
+  static Future<String?> Function()? onRefreshToken;
 
   static Future<void> clearCache() async {
     _memoryCache.clear();
@@ -54,16 +55,36 @@ class ApiClient {
     }
   }
 
-  Map<String, String> _headers({bool json = true}) {
+  Map<String, String> _headers({bool json = true, String? overrideToken}) {
     final headers = <String, String>{};
     if (json) {
       headers['Content-Type'] = 'application/json';
     }
     headers['X-App-Brand'] = BrandConfig.current.prefixName;
-    if (token != null && token!.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
+    final activeToken = overrideToken ?? token;
+    if (activeToken != null && activeToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $activeToken';
     }
     return headers;
+  }
+
+  Future<http.Response> _sendWithAutoRefresh(
+    String path,
+    Future<http.Response> Function(String? overrideToken) sendFn,
+  ) async {
+    var resp = await sendFn(null);
+    final isAuthEndpoint = path.contains('/auth/login') ||
+        path.contains('/auth/refresh') ||
+        path.contains('/auth/pin-login');
+    if (resp.statusCode == 401 && !isAuthEndpoint && onRefreshToken != null) {
+      try {
+        final newToken = await onRefreshToken!();
+        if (newToken != null && newToken.isNotEmpty) {
+          resp = await sendFn(newToken);
+        }
+      } catch (_) {}
+    }
+    return resp;
   }
 
   Future<Map<String, dynamic>> get(
@@ -119,7 +140,12 @@ class ApiClient {
   }) async {
     try {
       final effectiveTimeout = timeout ?? _timeout;
-      final resp = await http.get(uri, headers: _headers()).timeout(effectiveTimeout);
+      final resp = await _sendWithAutoRefresh(
+        path,
+        (overrideToken) => http
+            .get(uri, headers: _headers(overrideToken: overrideToken))
+            .timeout(effectiveTimeout),
+      );
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         final data = _decode(resp, path);
         
@@ -161,9 +187,12 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path');
     _log('API POST: $uri');
     try {
-      final resp = await http
-          .post(uri, headers: _headers(), body: jsonEncode(body))
-          .timeout(timeout ?? _timeout);
+      final resp = await _sendWithAutoRefresh(
+        path,
+        (overrideToken) => http
+            .post(uri, headers: _headers(overrideToken: overrideToken), body: jsonEncode(body))
+            .timeout(timeout ?? _timeout),
+      );
       _log('API RESP [$path]: ${resp.statusCode}');
       return _decode(resp, path);
     } on TimeoutException catch (e) {
@@ -199,9 +228,12 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path');
     _log('API PUT: $uri');
     try {
-      final resp = await http
-          .put(uri, headers: _headers(), body: jsonEncode(body))
-          .timeout(_timeout);
+      final resp = await _sendWithAutoRefresh(
+        path,
+        (overrideToken) => http
+            .put(uri, headers: _headers(overrideToken: overrideToken), body: jsonEncode(body))
+            .timeout(_timeout),
+      );
       _log('API RESP [$path]: ${resp.statusCode}');
       return _decode(resp, path);
     } on TimeoutException catch (e) {
@@ -237,9 +269,12 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path');
     _log('API PATCH: $uri');
     try {
-      final resp = await http
-          .patch(uri, headers: _headers(), body: jsonEncode(body))
-          .timeout(_timeout);
+      final resp = await _sendWithAutoRefresh(
+        path,
+        (overrideToken) => http
+            .patch(uri, headers: _headers(overrideToken: overrideToken), body: jsonEncode(body))
+            .timeout(_timeout),
+      );
       _log('API RESP [$path]: ${resp.statusCode}');
       return _decode(resp, path);
     } on TimeoutException catch (e) {
@@ -272,9 +307,12 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path');
     _log('API DELETE: $uri');
     try {
-      final resp = await http
-          .delete(uri, headers: _headers())
-          .timeout(_timeout);
+      final resp = await _sendWithAutoRefresh(
+        path,
+        (overrideToken) => http
+            .delete(uri, headers: _headers(overrideToken: overrideToken))
+            .timeout(_timeout),
+      );
       _log('API RESP [$path]: ${resp.statusCode}');
       return _decode(resp, path);
     } on TimeoutException catch (e) {

@@ -15,6 +15,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController() {
+    ApiClient.onRefreshToken = () async {
+      final refreshed = await refreshAccessToken();
+      return refreshed ? _token : null;
+    };
     ApiClient.onUnauthorizedError.stream.listen((_) async {
       if (isAuthenticated && !_isLocked) {
         debugPrint('[Session] Global 401 intercepted. Attempting silent token refresh...');
