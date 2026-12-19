@@ -121,6 +121,7 @@ class IosNativeBridge {
     bool showForgot = false,
     String errorMessage = '',
     required String primaryHex,
+    String logoAsset = '',
   }) async {
     if (!isIos) return null;
     try {
@@ -131,6 +132,7 @@ class IosNativeBridge {
         'showForgot': showForgot,
         'errorMessage': errorMessage,
         'primaryHex': primaryHex,
+        'logoAsset': logoAsset,
       });
       return res;
     } catch (_) {
@@ -144,6 +146,7 @@ class IosNativeBridge {
     required String biometricLabel,
     String errorMessage = '',
     required String primaryHex,
+    String logoAsset = '',
   }) async {
     if (!isIos) return null;
     try {
@@ -153,6 +156,7 @@ class IosNativeBridge {
         'biometricLabel': biometricLabel,
         'errorMessage': errorMessage,
         'primaryHex': primaryHex,
+        'logoAsset': logoAsset,
       });
       return res;
     } catch (_) {

@@ -134,6 +134,7 @@ import UIKit
         let showForgot = args["showForgot"] as? Bool ?? false
         let errorMessage = args["errorMessage"] as? String ?? ""
         let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        let logoAsset = args["logoAsset"] as? String ?? ""
         DispatchQueue.main.async {
           self?.presentSwiftUIPinEntrySheet(
             title: title,
@@ -142,6 +143,7 @@ import UIKit
             showForgot: showForgot,
             errorMessage: errorMessage,
             primaryHex: primaryHex,
+            logoAsset: logoAsset,
             completion: { pin in
               result(pin)
             }
@@ -155,6 +157,7 @@ import UIKit
         let biometricLabel = args["biometricLabel"] as? String ?? "Face ID"
         let errorMessage = args["errorMessage"] as? String ?? ""
         let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        let logoAsset = args["logoAsset"] as? String ?? ""
         DispatchQueue.main.async {
           self?.presentSwiftUIAppLock(
             appName: appName,
@@ -162,6 +165,7 @@ import UIKit
             biometricLabel: biometricLabel,
             errorMessage: errorMessage,
             primaryHex: primaryHex,
+            logoAsset: logoAsset,
             completion: { output in
               result(output)
             }
@@ -361,6 +365,17 @@ import UIKit
     root.present(hosting, animated: true)
   }
 
+  private func loadFlutterLogo(logoAsset: String) -> UIImage? {
+    if !logoAsset.isEmpty {
+      let key = FlutterDartProject.lookupKey(forAsset: logoAsset)
+      if let path = Bundle.main.path(forResource: key, ofType: nil),
+         let img = UIImage(contentsOfFile: path) {
+        return img
+      }
+    }
+    return UIImage(named: "AppIcon")
+  }
+
   private func presentSwiftUIPinEntrySheet(
     title: String,
     subtitle: String,
@@ -368,6 +383,7 @@ import UIKit
     showForgot: Bool,
     errorMessage: String,
     primaryHex: String,
+    logoAsset: String,
     completion: @escaping (String?) -> Void
   ) {
     guard let root = activeViewController() else {
@@ -389,6 +405,7 @@ import UIKit
       showForgot: showForgot,
       initialError: errorMessage,
       accent: Color(hexString: primaryHex),
+      logoImage: loadFlutterLogo(logoAsset: logoAsset),
       onComplete: { pin in finish(pin) },
       onForgot: { finish("__FORGOT_PIN__") },
       onCancel: { finish(nil) }
@@ -408,6 +425,7 @@ import UIKit
     biometricLabel: String,
     errorMessage: String,
     primaryHex: String,
+    logoAsset: String,
     completion: @escaping (String?) -> Void
   ) {
     guard let root = activeViewController() else {
@@ -428,6 +446,7 @@ import UIKit
       biometricLabel: biometricLabel,
       initialError: errorMessage,
       accent: Color(hexString: primaryHex),
+      logoImage: loadFlutterLogo(logoAsset: logoAsset),
       onCompletePin: { pin in finish(pin) },
       onBiometricSuccess: { finish("__BIOMETRIC_OK__") },
       onSignOut: { finish("__SIGN_OUT__") }
@@ -516,6 +535,7 @@ private struct NativePinEntrySheetView: View {
   let showForgot: Bool
   let initialError: String
   let accent: Color
+  let logoImage: UIImage?
   let onComplete: (String) -> Void
   let onForgot: () -> Void
   let onCancel: () -> Void
@@ -527,13 +547,22 @@ private struct NativePinEntrySheetView: View {
       VStack(spacing: 22) {
         Spacer(minLength: 8)
 
-        ZStack {
-          Circle()
-            .fill(accent.opacity(0.14))
+        if let logo = logoImage {
+          Image(uiImage: logo)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
             .frame(width: 68, height: 68)
-          Image(systemName: "lock.shield.fill")
-            .font(.system(size: 30, weight: .semibold))
-            .foregroundColor(accent)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: accent.opacity(0.22), radius: 14, x: 0, y: 6)
+        } else {
+          ZStack {
+            Circle()
+              .fill(accent.opacity(0.14))
+              .frame(width: 68, height: 68)
+            Image(systemName: "lock.shield.fill")
+              .font(.system(size: 30, weight: .semibold))
+              .foregroundColor(accent)
+          }
         }
 
         VStack(spacing: 6) {
@@ -616,6 +645,7 @@ private struct NativeAppLockView: View {
   let biometricLabel: String
   let initialError: String
   let accent: Color
+  let logoImage: UIImage?
   let onCompletePin: (String) -> Void
   let onBiometricSuccess: () -> Void
   let onSignOut: () -> Void
@@ -632,13 +662,22 @@ private struct NativeAppLockView: View {
     VStack(spacing: 22) {
       Spacer(minLength: 24)
 
-      ZStack {
-        Circle()
-          .fill(accent.opacity(0.14))
-          .frame(width: 78, height: 78)
-        Image(systemName: "lock.fill")
-          .font(.system(size: 32, weight: .bold))
-          .foregroundColor(accent)
+      if let logo = logoImage {
+        Image(uiImage: logo)
+          .resizable()
+          .aspectRatio(contentMode: .fit)
+          .frame(width: 80, height: 80)
+          .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+          .shadow(color: accent.opacity(0.24), radius: 18, x: 0, y: 8)
+      } else {
+        ZStack {
+          Circle()
+            .fill(accent.opacity(0.14))
+            .frame(width: 78, height: 78)
+          Image(systemName: "lock.fill")
+            .font(.system(size: 32, weight: .bold))
+            .foregroundColor(accent)
+        }
       }
 
       VStack(spacing: 6) {

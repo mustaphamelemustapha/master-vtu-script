@@ -84,6 +84,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         biometricLabel: bioLabel,
         errorMessage: errMsg,
         primaryHex: AppConfig.primaryHex,
+        logoAsset: AppConfig.logoAssetPath,
       );
       if (!mounted) return;
       if (result == '__SIGN_OUT__') {

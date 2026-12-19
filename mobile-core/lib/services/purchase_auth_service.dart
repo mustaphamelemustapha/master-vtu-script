@@ -376,6 +376,7 @@ class PurchaseAuthService {
           showForgot: onForgotPin != null,
           errorMessage: errMsg,
           primaryHex: AppConfig.primaryHex,
+          logoAsset: AppConfig.logoAssetPath,
         );
         if (entered == null) return null;
         if (entered == '__FORGOT_PIN__') {
