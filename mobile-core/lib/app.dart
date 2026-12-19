@@ -22,6 +22,7 @@ import 'screens/set_pin_screen.dart';
 import 'screens/signup_wizard_screen.dart';
 import 'services/push_notification_service.dart';
 import 'services/biometric_service.dart';
+import 'services/config_service.dart';
 
 class AxisVTUApp extends StatelessWidget {
   const AxisVTUApp({super.key});
@@ -131,6 +132,14 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
 
     final session = context.read<SessionController>();
     if (state == AppLifecycleState.resumed) {
+      // Refresh remote feature flags silently so admin toggles apply on resume
+      ConfigService.fetchRemoteFeatures().then((remote) {
+        if (remote != null && mounted) {
+          AppConfig.setRemoteFeatures(remote);
+          setState(() {});
+        }
+      });
+
       if (session.isAuthenticated) {
         session.refreshBalance();
 

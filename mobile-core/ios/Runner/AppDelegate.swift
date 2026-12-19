@@ -6,6 +6,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var nativeChannel: FlutterMethodChannel?
+  private var isAppLockPresented = false
 
   override func application(
     _ application: UIApplication,
@@ -511,15 +512,17 @@ import UIKit
     logoAsset: String,
     completion: @escaping (String?) -> Void
   ) {
-    guard let root = activeViewController() else {
+    guard !isAppLockPresented, let root = activeViewController() else {
       completion(nil)
       return
     }
+    isAppLockPresented = true
     var finished = false
-    let finish: (String?) -> Void = { [weak root] output in
+    let finish: (String?) -> Void = { [weak self, weak root] output in
       guard !finished else { return }
       finished = true
       root?.dismiss(animated: true) {
+        self?.isAppLockPresented = false
         completion(output)
       }
     }
