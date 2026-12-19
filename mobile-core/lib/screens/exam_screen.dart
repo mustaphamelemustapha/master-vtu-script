@@ -8,10 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../services/request_id.dart';
 import '../services/services_service.dart';
 import '../state/session.dart';
+import '../utils/balance_util.dart';
+import '../widgets/ios_native_exam_view.dart';
+import 'history_screen.dart';
 import '../widgets/service_shell.dart';
 import '../widgets/epic_purchase_summary.dart';
 import '../widgets/epic_receipt_modal.dart';
@@ -346,6 +350,38 @@ class _ExamScreenState extends State<ExamScreen> {
       final pins = ((res['pins'] as List?) ?? const [])
           .map((e) => e.toString())
           .toList();
+      if (IosNativeBridge.isIos) {
+        final primaryHex =
+            '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+        final unitAmt = _getPackageUnitAmount(_selectedPackage);
+        final totalAmt = unitAmt * _quantity;
+        if (status != 'failed') {
+          ApiClient.invalidate('/transactions/me');
+          ApiClient.invalidate('/wallet/me');
+          context.read<SessionController>().refreshBalance();
+        }
+        await IosNativeBridge.showReceiptSheet(
+          appName: AppConfig.appName,
+          title: status == 'success'
+              ? '${_exam.toUpperCase()} PIN Order Successful'
+              : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+          subtitle: _resultSubtitle(status, res),
+          amount: _formatCurrency(totalAmt),
+          status: status,
+          primaryHex: primaryHex,
+          token: pins.isNotEmpty ? pins.join('\n') : '',
+          logoAsset: AppConfig.logoAssetPath,
+          rows: [
+            {'label': 'Exam', 'value': _exam.toUpperCase()},
+            {'label': 'Quantity', 'value': _quantity.toString()},
+            if (phone.isNotEmpty) {'label': 'Phone', 'value': phone},
+            {'label': 'Reference', 'value': (res['reference'] ?? _activeRequestId ?? '—').toString()},
+          ],
+        );
+        if (status != 'pending') _activeRequestId = null;
+        if (status != 'failed' && mounted) Navigator.pop(context);
+        return;
+      }
       _showResult(
         status: status,
         subtitle: _resultSubtitle(status, res),
@@ -570,6 +606,106 @@ class _ExamScreenState extends State<ExamScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final unitAmt = _getPackageUnitAmount(_selectedPackage);
+      final totalAmt = unitAmt * _quantity;
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'walletBalance': _formatCurrency(getUserBalance(context)),
+        'examTypes': _examTypes,
+        'selectedExam': _exam,
+        'loadingPackages': _loadingPackages,
+        'packages': _packages
+            .map((p) => {
+                  'code': (p['code'] ?? '').toString(),
+                  'name': (p['name'] ?? p['code'] ?? '').toString(),
+                  'price': _formatCurrency(_getPackageUnitAmount(p['code']?.toString())),
+                })
+            .toList(),
+        'selectedPackageCode': _selectedPackage ?? '',
+        'quantity': _quantity,
+        'phone': _phoneCtrl.text,
+        'totalFormatted': _formatCurrency(totalAmt),
+        'submitting': _loading,
+        'errorMessage': _error ?? '',
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeExamView(
+              payload: payload,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'openHistory':
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+                    );
+                    break;
+                  case 'selectExam':
+                    final nextExam = (args['exam'] ?? '').toString().toLowerCase();
+                    if (nextExam.isNotEmpty && nextExam != _exam) {
+                      setState(() {
+                        _exam = nextExam;
+                        _error = null;
+                        _invalidateRequestId();
+                      });
+                      _fetchPackages();
+                    }
+                    break;
+                  case 'selectPackage':
+                    final code = (args['code'] ?? '').toString();
+                    if (code.isNotEmpty) {
+                      setState(() {
+                        _selectedPackage = code;
+                        _error = null;
+                        _invalidateRequestId();
+                      });
+                    }
+                    break;
+                  case 'quantityChanged':
+                    final q = (args['quantity'] as num?)?.toInt() ?? 1;
+                    setState(() {
+                      _quantity = q.clamp(1, 10);
+                      _error = null;
+                      _invalidateRequestId();
+                    });
+                    break;
+                  case 'phoneChanged':
+                    final next = (args['phone'] ?? '').toString();
+                    if (_phoneCtrl.text != next) {
+                      _phoneCtrl.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    }
+                    break;
+                  case 'pickContact':
+                    _pickContact();
+                    break;
+                  case 'buy':
+                    _submit();
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
     return ServiceShell(
       title: 'Exam Pins',
       subtitle: 'Buy WAEC, NECO and JAMB pins with premium checkout.',

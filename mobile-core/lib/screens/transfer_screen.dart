@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'dart:async';
 import 'package:intl/intl.dart';
 
+import '../config.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/wallet_service.dart';
 import '../services/purchase_auth_service.dart';
 import '../state/session.dart';
@@ -11,6 +14,7 @@ import '../utils/balance_util.dart';
 import '../widgets/epic_purchase_summary.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/insufficient_funds_sheet.dart';
+import '../widgets/ios_native_transfer_view.dart';
 import '../widgets/purchase_loading_overlay.dart';
 import '../widgets/epic_receipt_modal.dart';
 
@@ -153,24 +157,44 @@ class _TransferScreenState extends State<TransferScreen> {
       PurchaseLoadingOverlay.hide();
       context.read<SessionController>().refreshBalance();
 
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) => EpicReceiptModal(
-          isSuccess: true,
+      if (IosNativeBridge.isIos) {
+        final primaryHex =
+            '#${primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+        final fmtAmt = NumberFormat('#,##0.00').format(double.tryParse(amount) ?? 0);
+        await IosNativeBridge.showReceiptSheet(
+          appName: AppConfig.appName,
           title: 'Transfer Successful',
-          amount: '₦$amount',
-          primaryColor: primary,
-          details: {
-            'Recipient': _verifiedName ?? identifier,
-            'Method': 'Wallet Transfer',
-            'Reference': res['reference'] ?? 'TRF_SUCCESS',
-            'Message': res['message'] ?? 'Funds have been transferred.',
-          },
-          onSave: () {},
-        ),
-      );
+          subtitle: (res['message'] ?? 'Funds have been transferred.').toString(),
+          amount: '₦$fmtAmt',
+          status: 'success',
+          primaryHex: primaryHex,
+          logoAsset: AppConfig.logoAssetPath,
+          rows: [
+            {'label': 'Recipient', 'value': _verifiedName ?? identifier},
+            {'label': 'Method', 'value': 'Wallet Transfer'},
+            {'label': 'Reference', 'value': (res['reference'] ?? 'TRF_SUCCESS').toString()},
+          ],
+        );
+      } else {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => EpicReceiptModal(
+            isSuccess: true,
+            title: 'Transfer Successful',
+            amount: '₦$amount',
+            primaryColor: primary,
+            details: {
+              'Recipient': _verifiedName ?? identifier,
+              'Method': 'Wallet Transfer',
+              'Reference': res['reference'] ?? 'TRF_SUCCESS',
+              'Message': res['message'] ?? 'Funds have been transferred.',
+            },
+            onSave: () {},
+          ),
+        );
+      }
       
       _identifierController.clear();
       _amountController.clear();
@@ -208,6 +232,71 @@ class _TransferScreenState extends State<TransferScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final walletBal = getUserBalance(context);
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'walletBalance': '₦${NumberFormat('#,##0.00').format(walletBal)}',
+        'identifier': _identifierController.text,
+        'amount': _amountController.text,
+        'verifying': _isVerifying,
+        'verifiedName': _verifiedName ?? '',
+        'verifyError': _verifyError ?? '',
+        'submitting': _submitting,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeTransferView(
+              payload: payload,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'identifierChanged':
+                    final next = (args['identifier'] ?? '').toString();
+                    if (_identifierController.text != next) {
+                      _identifierController.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    }
+                    break;
+                  case 'amountChanged':
+                    final nextAmt = (args['amount'] ?? '').toString();
+                    if (_amountController.text != nextAmt) {
+                      _amountController.value = TextEditingValue(
+                        text: nextAmt,
+                        selection: TextSelection.collapsed(offset: nextAmt.length),
+                      );
+                      setState(() {});
+                    }
+                    break;
+                  case 'send':
+                    final amt = double.tryParse(_amountController.text.trim()) ?? 0;
+                    if (_verifiedName == null || amt <= 0) return;
+                    if (amt > getUserBalance(context)) {
+                      InsufficientFundsSheet.show(context, shortfall: amt - getUserBalance(context));
+                      return;
+                    }
+                    _executeTransfer(PurchaseAuthService.methodAuto);
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),

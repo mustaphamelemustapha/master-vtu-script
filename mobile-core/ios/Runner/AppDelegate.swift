@@ -38,6 +38,10 @@ import UIKit
       registrar.register(electricityFactory, withId: "com.vtu.native_ios/electricity_view")
       let cableFactory = NativeCableViewFactory(messenger: registrar.messenger())
       registrar.register(cableFactory, withId: "com.vtu.native_ios/cable_view")
+      let transferFactory = NativeTransferViewFactory(messenger: registrar.messenger())
+      registrar.register(transferFactory, withId: "com.vtu.native_ios/transfer_view")
+      let examFactory = NativeExamViewFactory(messenger: registrar.messenger())
+      registrar.register(examFactory, withId: "com.vtu.native_ios/exam_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -7382,5 +7386,786 @@ private struct NativeInsufficientFundsSheetView: View {
       animateIcon = true
       UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
+  }
+}
+
+
+// MARK: - Native SwiftUI Wallet Transfer Page (PlatformView)
+
+final class NativeTransferState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var walletBalance: String = "₦0.00"
+  @Published var identifier: String = ""
+  @Published var amount: String = ""
+  @Published var verifying: Bool = false
+  @Published var verifiedName: String = ""
+  @Published var verifyError: String = ""
+  @Published var submitting: Bool = false
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  var numericAmount: Int {
+    Int(amount.filter { $0.isNumber }) ?? 0
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["walletBalance"] as? String { walletBalance = v }
+    if let v = dict["identifier"] as? String, v != identifier { identifier = v }
+    if let v = dict["amount"] as? String, v != amount { amount = v }
+    if let v = dict["verifying"] as? Bool { verifying = v }
+    if let v = dict["verifiedName"] as? String { verifiedName = v }
+    if let v = dict["verifyError"] as? String { verifyError = v }
+    if let v = dict["submitting"] as? Bool { submitting = v }
+  }
+}
+
+final class NativeTransferViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    return NativeTransferPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeTransferPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeTransferState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeTransferView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    self.channel = FlutterMethodChannel(name: "com.vtu.native_ios/transfer_view_\(viewId)", binaryMessenger: messenger)
+    if let dict = args as? [String: Any] { self.state.apply(dict) }
+    let captured = self.channel
+    self.hostingController = UIHostingController(rootView: NativeTransferView(state: self.state) { action, extra in
+      var p = extra
+      p["name"] = action
+      captured.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(dict) }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView { hostingController.view }
+}
+
+struct NativeTransferView: View {
+  @ObservedObject var state: NativeTransferState
+  let onAction: (String, [String: Any]) -> Void
+
+  @FocusState private var activeField: Field?
+  private enum Field { case recipient, amount }
+
+  private let quickAmounts: [Int] = [500, 1000, 2000, 5000, 10000, 20000]
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  private func fmt(_ val: Int) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    return f.string(from: NSNumber(value: val)) ?? "\(val)"
+  }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        HStack {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("back", [:])
+          } label: {
+            Image(systemName: "chevron.left")
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundColor(primaryText)
+              .frame(width: 38, height: 38)
+              .background(cardBg)
+              .clipShape(Circle())
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+
+          Spacer()
+
+          VStack(spacing: 1) {
+            Text("Transfer Funds")
+              .font(.system(size: 17.5, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+            Text("Balance \(state.walletBalance)")
+              .font(.system(size: 11.5, weight: .medium, design: .rounded))
+              .monospacedDigit()
+              .foregroundColor(secondaryText)
+          }
+
+          Spacer()
+
+          Color.clear.frame(width: 38, height: 38)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+              Text("Recipient")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundColor(secondaryText)
+                .padding(.horizontal, 2)
+
+              HStack(spacing: 10) {
+                Image(systemName: "person.circle.fill")
+                  .font(.system(size: 24))
+                  .foregroundColor(state.verifiedName.isEmpty ? secondaryText.opacity(0.6) : Color(hexString: "#10B981"))
+
+                TextField("Phone, email, or username", text: Binding(
+                  get: { state.identifier },
+                  set: { v in
+                    state.identifier = v
+                    onAction("identifierChanged", ["identifier": v])
+                  }
+                ))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.system(size: 16.5, weight: .semibold, design: .rounded))
+                .foregroundColor(primaryText)
+                .focused($activeField, equals: .recipient)
+
+                if state.verifying {
+                  ProgressView().scaleEffect(0.85)
+                } else if !state.identifier.isEmpty {
+                  Button {
+                    state.identifier = ""
+                    onAction("identifierChanged", ["identifier": ""])
+                  } label: {
+                    Image(systemName: "xmark.circle.fill")
+                      .foregroundColor(secondaryText.opacity(0.5))
+                  }
+                }
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 14)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                  .stroke(
+                    !state.verifiedName.isEmpty
+                      ? Color(hexString: "#10B981").opacity(0.55)
+                      : (activeField == .recipient ? state.accent.opacity(0.8) : subtleStroke),
+                    lineWidth: activeField == .recipient ? 1.5 : 1
+                  )
+              )
+
+              if !state.verifiedName.isEmpty {
+                HStack(spacing: 7) {
+                  Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 13))
+                    .foregroundColor(Color(hexString: "#10B981"))
+                  Text(state.verifiedName)
+                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    .foregroundColor(Color(hexString: "#10B981"))
+                }
+                .padding(.horizontal, 6)
+              } else if !state.verifyError.isEmpty {
+                Text(state.verifyError)
+                  .font(.system(size: 12, weight: .medium, design: .rounded))
+                  .foregroundColor(.red)
+                  .padding(.horizontal, 6)
+              }
+            }
+
+            let columns = [
+              GridItem(.flexible(), spacing: 10),
+              GridItem(.flexible(), spacing: 10),
+              GridItem(.flexible(), spacing: 10),
+            ]
+            VStack(alignment: .leading, spacing: 10) {
+              Text("Select Amount")
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+                .padding(.horizontal, 2)
+
+              LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(quickAmounts, id: \.self) { val in
+                  let isSelected = state.numericAmount == val
+                  Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    let s = "\(val)"
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.78)) { state.amount = s }
+                    onAction("amountChanged", ["amount": s])
+                  } label: {
+                    Text("₦\(fmt(val))")
+                      .font(.system(size: 15, weight: .bold, design: .rounded))
+                      .monospacedDigit()
+                      .foregroundColor(isSelected ? state.accent : primaryText)
+                      .frame(maxWidth: .infinity)
+                      .frame(height: 50)
+                      .background(isSelected ? state.accent.opacity(state.isDark ? 0.16 : 0.08) : cardBg)
+                      .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                      .overlay(
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                          .stroke(isSelected ? state.accent : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
+                      )
+                  }
+                  .buttonStyle(NativeSpringButtonStyle())
+                }
+              }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+              Text("Amount")
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(secondaryText)
+
+              HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("₦")
+                  .font(.system(size: 26, weight: .bold, design: .rounded))
+                  .foregroundColor(secondaryText)
+                TextField("0", text: Binding(
+                  get: { state.amount },
+                  set: { v in
+                    let digits = v.filter { $0.isNumber }
+                    state.amount = digits
+                    onAction("amountChanged", ["amount": digits])
+                  }
+                ))
+                .keyboardType(.numberPad)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(primaryText)
+                .focused($activeField, equals: .amount)
+              }
+
+              Divider().opacity(0.45)
+
+              Text("Instant wallet-to-wallet transfer • Zero fees")
+                .font(.system(size: 11.5))
+                .foregroundColor(secondaryText)
+            }
+            .padding(16)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+              RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(activeField == .amount ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .amount ? 1.5 : 1)
+            )
+
+            Spacer().frame(height: 112)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 2)
+        }
+        .onTapGesture { activeField = nil }
+      }
+
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text(state.verifiedName.isEmpty ? "Wallet Transfer" : state.verifiedName)
+            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+            .foregroundColor(secondaryText)
+            .lineLimit(1)
+          Text("₦\(fmt(state.numericAmount))")
+            .font(.system(size: 19, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundColor(primaryText)
+        }
+
+        Spacer()
+
+        Button {
+          UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+          activeField = nil
+          onAction("send", [:])
+        } label: {
+          HStack(spacing: 6) {
+            if state.submitting {
+              ProgressView().tint(.white)
+            } else {
+              Text("Send Money")
+                .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+              Image(systemName: "arrow.right")
+                .font(.system(size: 12.5, weight: .bold))
+            }
+          }
+          .foregroundColor(.white)
+          .padding(.horizontal, 22)
+          .frame(height: 48)
+          .background(!state.verifiedName.isEmpty && state.numericAmount > 0 ? state.accent : state.accent.opacity(0.45))
+          .clipShape(Capsule())
+        }
+        .disabled(state.submitting || state.verifiedName.isEmpty || state.numericAmount <= 0)
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 13)
+      .background(
+        Rectangle()
+          .fill(.ultraThinMaterial)
+          .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.80)))
+          .ignoresSafeArea(edges: .bottom)
+      )
+      .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+// MARK: - Native SwiftUI Exam PINs Page (PlatformView)
+
+struct NativeExamPackageItem: Identifiable {
+  let id: String
+  let code: String
+  let name: String
+  let price: String
+}
+
+final class NativeExamState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var walletBalance: String = "₦0.00"
+  @Published var examTypes: [String] = ["waec", "neco", "jamb"]
+  @Published var selectedExam: String = "waec"
+  @Published var loadingPackages: Bool = false
+  @Published var packages: [NativeExamPackageItem] = []
+  @Published var selectedPackageCode: String = ""
+  @Published var quantity: Int = 1
+  @Published var phone: String = ""
+  @Published var totalFormatted: String = "₦0.00"
+  @Published var submitting: Bool = false
+  @Published var errorMessage: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["walletBalance"] as? String { walletBalance = v }
+    if let v = dict["examTypes"] as? [String], !v.isEmpty { examTypes = v }
+    if let v = dict["selectedExam"] as? String, !v.isEmpty { selectedExam = v }
+    if let v = dict["loadingPackages"] as? Bool { loadingPackages = v }
+    if let rawPkgs = dict["packages"] as? [[String: Any]] {
+      packages = rawPkgs.compactMap { item in
+        let code = (item["code"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !code.isEmpty else { return nil }
+        return NativeExamPackageItem(
+          id: code,
+          code: code,
+          name: (item["name"] as? String) ?? code,
+          price: (item["price"] as? String) ?? "₦0.00"
+        )
+      }
+    }
+    if let v = dict["selectedPackageCode"] as? String { selectedPackageCode = v }
+    if let v = dict["quantity"] as? Int { quantity = v }
+    if let v = dict["phone"] as? String, v != phone { phone = v }
+    if let v = dict["totalFormatted"] as? String { totalFormatted = v }
+    if let v = dict["submitting"] as? Bool { submitting = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+  }
+}
+
+final class NativeExamViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    return NativeExamPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeExamPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeExamState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeExamView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    self.channel = FlutterMethodChannel(name: "com.vtu.native_ios/exam_view_\(viewId)", binaryMessenger: messenger)
+    if let dict = args as? [String: Any] { self.state.apply(dict) }
+    let captured = self.channel
+    self.hostingController = UIHostingController(rootView: NativeExamView(state: self.state) { action, extra in
+      var p = extra
+      p["name"] = action
+      captured.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(dict) }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView { hostingController.view }
+}
+
+struct NativeExamView: View {
+  @ObservedObject var state: NativeExamState
+  let onAction: (String, [String: Any]) -> Void
+
+  @FocusState private var phoneFocused: Bool
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  private func examColor(_ id: String) -> Color {
+    switch id.lowercased() {
+    case "waec": return Color(hexString: "#1D4ED8")
+    case "neco": return Color(hexString: "#15803D")
+    case "nabteb": return Color(hexString: "#D97706")
+    case "jamb": return Color(hexString: "#7C3AED")
+    default: return state.accent
+    }
+  }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        HStack {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("back", [:])
+          } label: {
+            Image(systemName: "chevron.left")
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundColor(primaryText)
+              .frame(width: 38, height: 38)
+              .background(cardBg)
+              .clipShape(Circle())
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+
+          Spacer()
+
+          VStack(spacing: 1) {
+            Text("Exam PINs")
+              .font(.system(size: 17.5, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+            Text("Balance \(state.walletBalance)")
+              .font(.system(size: 11.5, weight: .medium, design: .rounded))
+              .monospacedDigit()
+              .foregroundColor(secondaryText)
+          }
+
+          Spacer()
+
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("openHistory", [:])
+          } label: {
+            Image(systemName: "clock")
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundColor(primaryText)
+              .frame(width: 38, height: 38)
+              .background(cardBg)
+              .clipShape(Circle())
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(alignment: .leading, spacing: 18) {
+            // Exam Body Selector
+            HStack(spacing: 10) {
+              ForEach(state.examTypes, id: \.self) { exam in
+                let isSelected = state.selectedExam.lowercased() == exam.lowercased()
+                let col = examColor(exam)
+                Button {
+                  UISelectionFeedbackGenerator().selectionChanged()
+                  onAction("selectExam", ["exam": exam])
+                } label: {
+                  VStack(spacing: 7) {
+                    ZStack {
+                      RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(col.opacity(state.isDark ? 0.22 : 0.12))
+                        .frame(width: 38, height: 38)
+                      Image(systemName: "graduationcap.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(col)
+                    }
+                    Text(exam.uppercased())
+                      .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold, design: .rounded))
+                      .foregroundColor(isSelected ? primaryText : secondaryText)
+                      .lineLimit(1)
+                  }
+                  .frame(maxWidth: .infinity)
+                  .padding(.vertical, 12)
+                  .background(cardBg)
+                  .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                  .overlay(
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                      .stroke(isSelected ? col : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
+                  )
+                }
+                .buttonStyle(NativeSpringButtonStyle())
+              }
+            }
+
+            // Package Selector
+            if state.loadingPackages {
+              VStack(spacing: 10) {
+                ProgressView()
+                Text("Loading \(state.selectedExam.uppercased()) PINs...")
+                  .font(.system(size: 13, design: .rounded))
+                  .foregroundColor(secondaryText)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 32)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else if !state.packages.isEmpty {
+              VStack(spacing: 0) {
+                ForEach(Array(state.packages.enumerated()), id: \.element.id) { idx, pkg in
+                  let isSelected = state.selectedPackageCode == pkg.code
+                  Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    onAction("selectPackage", ["code": pkg.code])
+                  } label: {
+                    HStack(spacing: 12) {
+                      Text(pkg.name)
+                        .font(.system(size: 14.5, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .foregroundColor(primaryText)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                      Spacer(minLength: 8)
+
+                      Text(pkg.price)
+                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(isSelected ? state.accent : primaryText)
+
+                      if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                          .font(.system(size: 18))
+                          .foregroundColor(state.accent)
+                      }
+                    }
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 14)
+                    .background(isSelected ? state.accent.opacity(state.isDark ? 0.14 : 0.06) : Color.clear)
+                    .contentShape(Rectangle())
+                  }
+                  .buttonStyle(.plain)
+
+                  if idx < state.packages.count - 1 {
+                    Divider()
+                      .padding(.horizontal, 15)
+                      .opacity(state.isDark ? 0.25 : 0.55)
+                  }
+                }
+              }
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+            }
+
+            // Quantity Stepper
+            HStack {
+              VStack(alignment: .leading, spacing: 2) {
+                Text("Quantity")
+                  .font(.system(size: 15, weight: .bold, design: .rounded))
+                  .foregroundColor(primaryText)
+                Text("1 to 10 PINs per order")
+                  .font(.system(size: 11.5))
+                  .foregroundColor(secondaryText)
+              }
+
+              Spacer()
+
+              HStack(spacing: 14) {
+                Button {
+                  if state.quantity > 1 {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    onAction("quantityChanged", ["quantity": state.quantity - 1])
+                  }
+                } label: {
+                  Image(systemName: "minus")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(state.quantity > 1 ? primaryText : secondaryText.opacity(0.4))
+                    .frame(width: 34, height: 34)
+                    .background(state.isDark ? Color.white.opacity(0.08) : Color(hexString: "#F1F5F9"))
+                    .clipShape(Circle())
+                }
+
+                Text("\(state.quantity)")
+                  .font(.system(size: 18, weight: .bold, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(primaryText)
+                  .frame(minWidth: 22)
+
+                Button {
+                  if state.quantity < 10 {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    onAction("quantityChanged", ["quantity": state.quantity + 1])
+                  }
+                } label: {
+                  Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(state.quantity < 10 ? .white : secondaryText.opacity(0.4))
+                    .frame(width: 34, height: 34)
+                    .background(state.quantity < 10 ? state.accent : Color.gray.opacity(0.2))
+                    .clipShape(Circle())
+                }
+              }
+            }
+            .padding(16)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            // Optional Phone Number
+            VStack(alignment: .leading, spacing: 7) {
+              Text("Phone Number (optional)")
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(secondaryText)
+
+              HStack(spacing: 10) {
+                TextField("0803 123 4567", text: Binding(
+                  get: { state.phone },
+                  set: { v in
+                    state.phone = v
+                    onAction("phoneChanged", ["phone": v])
+                  }
+                ))
+                .keyboardType(.phonePad)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(primaryText)
+                .focused($phoneFocused)
+
+                Button {
+                  UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                  onAction("pickContact", [:])
+                } label: {
+                  Image(systemName: "person.crop.circle.badge.plus")
+                    .font(.system(size: 20))
+                    .foregroundColor(state.accent)
+                }
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 13)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                  .stroke(phoneFocused ? state.accent.opacity(0.8) : subtleStroke, lineWidth: phoneFocused ? 1.5 : 1)
+              )
+            }
+
+            if !state.errorMessage.isEmpty {
+              Text(state.errorMessage)
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(.red)
+                .padding(.horizontal, 4)
+            }
+
+            Spacer().frame(height: 112)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 2)
+        }
+        .onTapGesture { phoneFocused = false }
+      }
+
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text("\(state.selectedExam.uppercased()) • \(state.quantity) PIN\(state.quantity > 1 ? "s" : "")")
+            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+            .foregroundColor(secondaryText)
+          Text(state.totalFormatted)
+            .font(.system(size: 19, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundColor(primaryText)
+        }
+
+        Spacer()
+
+        Button {
+          UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+          phoneFocused = false
+          onAction("buy", [:])
+        } label: {
+          HStack(spacing: 6) {
+            if state.submitting {
+              ProgressView().tint(.white)
+            } else {
+              Text("Pay Now")
+                .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+              Image(systemName: "arrow.right")
+                .font(.system(size: 12.5, weight: .bold))
+            }
+          }
+          .foregroundColor(.white)
+          .padding(.horizontal, 24)
+          .frame(height: 48)
+          .background(state.accent)
+          .clipShape(Capsule())
+        }
+        .disabled(state.submitting)
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 13)
+      .background(
+        Rectangle()
+          .fill(.ultraThinMaterial)
+          .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.80)))
+          .ignoresSafeArea(edges: .bottom)
+      )
+      .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
   }
 }
