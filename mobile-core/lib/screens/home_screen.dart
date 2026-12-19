@@ -2557,14 +2557,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildTopServiceItem(
-                          context,
-                          label: 'Data',
-                          icon: Icons.wifi,
-                          iconColor: const Color(0xFF1D61F2),
-                          bgColor: const Color(0xFFEFF6FF),
-                          onTap: () => _openScreen(const DataScreen()),
-                        ),
+                        if (AppConfig.features.enableData)
+                          _buildTopServiceItem(
+                            context,
+                            label: 'Data',
+                            icon: Icons.wifi,
+                            iconColor: const Color(0xFF1D61F2),
+                            bgColor: const Color(0xFFEFF6FF),
+                            onTap: () => _openScreen(const DataScreen()),
+                          ),
                         if (AppConfig.features.enableAirtime)
                           _buildTopServiceItem(
                             context,
