@@ -5,6 +5,8 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var nativeChannel: FlutterMethodChannel?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -20,6 +22,7 @@ import UIKit
       name: "com.vtu.native_ios/swiftui",
       binaryMessenger: messenger
     )
+    self.nativeChannel = channel
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "haptic":
@@ -465,6 +468,21 @@ import UIKit
       initialError: errorMessage,
       accent: Color(hexString: primaryHex),
       logoImage: loadFlutterLogo(logoAsset: logoAsset),
+      onVerifyPin: { [weak self] pin, done in
+        guard let ch = self?.nativeChannel else {
+          done(false)
+          return
+        }
+        ch.invokeMethod("verifyAppLockPin", arguments: ["pin": pin]) { res in
+          DispatchQueue.main.async {
+            if let ok = res as? Bool {
+              done(ok)
+            } else {
+              done(false)
+            }
+          }
+        }
+      },
       onCompletePin: { pin in finish(pin) },
       onBiometricSuccess: { finish("__BIOMETRIC_OK__") },
       onSignOut: { finish("__SIGN_OUT__") }
@@ -1080,12 +1098,15 @@ private struct NativeAppLockView: View {
   let initialError: String
   let accent: Color
   let logoImage: UIImage?
+  let onVerifyPin: (String, @escaping (Bool) -> Void) -> Void
   let onCompletePin: (String) -> Void
   let onBiometricSuccess: () -> Void
   let onSignOut: () -> Void
 
   @State private var pin = ""
   @State private var errorText = ""
+  @State private var verifying = false
+  @State private var shakeOffset: CGFloat = 0
   @State private var attemptedAutoBio = false
 
   private var biometricIcon: String {
@@ -1132,9 +1153,14 @@ private struct NativeAppLockView: View {
             .animation(.spring(response: 0.22, dampingFraction: 0.65), value: pin.count)
         }
       }
+      .offset(x: shakeOffset)
       .padding(.vertical, 8)
 
-      if !errorText.isEmpty {
+      if verifying {
+        ProgressView()
+          .scaleEffect(0.85)
+          .padding(.vertical, 2)
+      } else if !errorText.isEmpty {
         Text(errorText)
           .font(.caption.weight(.semibold))
           .foregroundColor(.red)
@@ -1148,20 +1174,33 @@ private struct NativeAppLockView: View {
         showBiometric: hasBiometrics,
         biometricIcon: biometricIcon,
         onDigit: { d in
+          guard !verifying else { return }
           errorText = ""
           guard pin.count < 4 else { return }
           pin.append(d)
           if pin.count == 4 {
             let submitted = pin
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-              onCompletePin(submitted)
+            verifying = true
+            onVerifyPin(submitted) { ok in
+              verifying = false
+              if ok {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                onCompletePin("__VERIFIED__")
+              } else {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                errorText = "Incorrect PIN, please try again."
+                pin = ""
+                triggerShake()
+              }
             }
           }
         },
         onBackspace: {
+          guard !verifying else { return }
           if !pin.isEmpty { pin.removeLast() }
         },
         onBiometric: {
+          guard !verifying else { return }
           triggerBiometric()
         }
       )
@@ -1182,6 +1221,19 @@ private struct NativeAppLockView: View {
           triggerBiometric()
         }
       }
+    }
+  }
+
+  private func triggerShake() {
+    withAnimation(.linear(duration: 0.06)) { shakeOffset = -12 }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+      withAnimation(.linear(duration: 0.06)) { shakeOffset = 12 }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+      withAnimation(.linear(duration: 0.06)) { shakeOffset = -8 }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+      withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) { shakeOffset = 0 }
     }
   }
 

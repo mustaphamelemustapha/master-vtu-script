@@ -76,52 +76,54 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   }
 
   Future<void> _presentNativeIosLock(bool canUseBio, String bioLabel) async {
-    String errMsg = '';
-    while (mounted) {
-      final result = await IosNativeBridge.showAppLock(
-        appName: AppConfig.appName,
-        hasBiometrics: canUseBio,
-        biometricLabel: bioLabel,
-        errorMessage: errMsg,
-        primaryHex: AppConfig.primaryHex,
-        logoAsset: AppConfig.logoAssetPath,
-      );
-      if (!mounted) return;
-      if (result == '__SIGN_OUT__') {
-        await context.read<SessionController>().logout();
+    IosNativeBridge.setAppLockPinVerifier((enteredPin) async {
+      _pinCode = enteredPin;
+      await _verifyPinCode();
+      if (!mounted) return false;
+      final session = context.read<SessionController>();
+      return !session.isLocked;
+    });
+
+    try {
+      while (mounted) {
+        final result = await IosNativeBridge.showAppLock(
+          appName: AppConfig.appName,
+          hasBiometrics: canUseBio,
+          biometricLabel: bioLabel,
+          primaryHex: AppConfig.primaryHex,
+          logoAsset: AppConfig.logoAssetPath,
+        );
+        if (!mounted) return;
+        if (result == '__VERIFIED__') {
+          return;
+        }
+        if (result == '__SIGN_OUT__') {
+          await context.read<SessionController>().logout();
+          return;
+        }
+        if (result == '__BIOMETRIC_OK__') {
+          BiometricService.lastSuccessfulAuthAt = DateTime.now();
+          final session = context.read<SessionController>();
+          if (session.isAuthenticated && !session.tokenNeedsRefresh) {
+            session.unlock();
+            return;
+          }
+          final refreshed = await session.refreshAccessToken();
+          if (mounted && refreshed) {
+            session.unlock();
+            return;
+          }
+          final ok = await session.loginWithBiometrics();
+          if (mounted && ok) {
+            session.unlock();
+            return;
+          }
+          continue;
+        }
         return;
       }
-      if (result == '__BIOMETRIC_OK__') {
-        BiometricService.lastSuccessfulAuthAt = DateTime.now();
-        final session = context.read<SessionController>();
-        if (session.isAuthenticated && !session.tokenNeedsRefresh) {
-          session.unlock();
-          return;
-        }
-        final refreshed = await session.refreshAccessToken();
-        if (mounted && refreshed) {
-          session.unlock();
-          return;
-        }
-        final ok = await session.loginWithBiometrics();
-        if (mounted && ok) {
-          session.unlock();
-          return;
-        }
-        errMsg = 'Please enter your 4-digit PIN to continue.';
-        continue;
-      }
-      if (result != null && result.length == 4) {
-        _pinCode = result;
-        await _verifyPinCode();
-        if (!mounted) return;
-        final session = context.read<SessionController>();
-        if (!session.isLocked) return;
-        errMsg = _errorMessage ?? 'Incorrect PIN, please try again.';
-        IosNativeBridge.haptic('error');
-        continue;
-      }
-      return;
+    } finally {
+      IosNativeBridge.setAppLockPinVerifier(null);
     }
   }
 

@@ -164,6 +164,30 @@ class IosNativeBridge {
     }
   }
 
+  static Future<bool> Function(String pin)? _appLockPinVerifier;
+  static bool _handlerRegistered = false;
+
+  static void setAppLockPinVerifier(Future<bool> Function(String pin)? verifier) {
+    _appLockPinVerifier = verifier;
+    if (!_handlerRegistered && isIos) {
+      _handlerRegistered = true;
+      _channel.setMethodCallHandler((call) async {
+        if (call.method == 'verifyAppLockPin') {
+          final args = call.arguments as Map?;
+          final pin = (args?['pin'] ?? '').toString();
+          final fn = _appLockPinVerifier;
+          if (fn == null) return false;
+          try {
+            return await fn(pin);
+          } catch (_) {
+            return false;
+          }
+        }
+        return null;
+      });
+    }
+  }
+
   static Future<String?> showOnboarding({
     required String appName,
     required String tagline,
