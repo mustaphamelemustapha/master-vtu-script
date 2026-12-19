@@ -167,6 +167,7 @@ class IosNativeBridge {
   static Future<bool> Function(String pin)? _appLockPinVerifier;
   static Future<String?> Function(String phone)? _phoneLookupHandler;
   static Future<dynamic> Function(String phone, String password)? _passwordLoginHandler;
+  static Future<dynamic> Function(Map<String, dynamic> payload)? _signupSubmitHandler;
   static bool _handlerRegistered = false;
 
   static void _ensureHandlerRegistered() {
@@ -203,6 +204,15 @@ class IosNativeBridge {
             } catch (e) {
               return e.toString();
             }
+          case 'submitSignupWizard':
+            final fn = _signupSubmitHandler;
+            if (fn == null) return 'Unable to register right now.';
+            try {
+              final map = args?.map((k, v) => MapEntry(k.toString(), v)) ?? <String, dynamic>{};
+              return await fn(map);
+            } catch (e) {
+              return e.toString();
+            }
         }
         return null;
       });
@@ -224,6 +234,33 @@ class IosNativeBridge {
   ) {
     _passwordLoginHandler = handler;
     _ensureHandlerRegistered();
+  }
+
+  static void setSignupSubmitHandler(
+    Future<dynamic> Function(Map<String, dynamic> payload)? handler,
+  ) {
+    _signupSubmitHandler = handler;
+    _ensureHandlerRegistered();
+  }
+
+  static Future<String?> showSignupWizard({
+    required String phone,
+    required List<String> states,
+    required String primaryHex,
+    String logoAsset = '',
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showSignupWizard', {
+        'phone': phone,
+        'states': states,
+        'primaryHex': primaryHex,
+        'logoAsset': logoAsset,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<String?> showWelcomePhone({

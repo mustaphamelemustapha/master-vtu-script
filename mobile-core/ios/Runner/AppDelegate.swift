@@ -231,6 +231,24 @@ import UIKit
           )
         }
 
+      case "showSignupWizard":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let phone = args["phone"] as? String ?? ""
+        let states = args["states"] as? [String] ?? []
+        let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        let logoAsset = args["logoAsset"] as? String ?? ""
+        DispatchQueue.main.async {
+          self?.presentSwiftUISignupWizard(
+            phone: phone,
+            states: states,
+            primaryHex: primaryHex,
+            logoAsset: logoAsset,
+            completion: { output in
+              result(output)
+            }
+          )
+        }
+
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -663,6 +681,522 @@ import UIKit
     hosting.modalPresentationStyle = .fullScreen
     hosting.isModalInPresentation = true
     root.present(hosting, animated: true)
+  }
+
+  private func presentSwiftUISignupWizard(
+    phone: String,
+    states: [String],
+    primaryHex: String,
+    logoAsset: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] output in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(output)
+      }
+    }
+    let view = NativeSignupWizardView(
+      phone: phone,
+      states: states,
+      accent: Color(hexString: primaryHex),
+      logoImage: loadFlutterLogo(logoAsset: logoAsset),
+      onSubmit: { [weak self] payload, done in
+        guard let ch = self?.nativeChannel else {
+          done("Unable to connect right now.")
+          return
+        }
+        ch.invokeMethod("submitSignupWizard", arguments: payload) { res in
+          DispatchQueue.main.async {
+            if let ok = res as? Bool, ok {
+              UINotificationFeedbackGenerator().notificationOccurred(.success)
+              let name = payload["name"] as? String ?? ""
+              finish("__SIGNED_UP__:\(name)")
+            } else if let err = res as? String, !err.isEmpty {
+              UINotificationFeedbackGenerator().notificationOccurred(.error)
+              done(err)
+            } else {
+              UINotificationFeedbackGenerator().notificationOccurred(.error)
+              done("Registration failed. Please check your details.")
+            }
+          }
+        }
+      },
+      onBackToWelcome: { finish("__BACK_TO_WELCOME__") }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .fullScreen
+    hosting.isModalInPresentation = true
+    root.present(hosting, animated: true)
+  }
+}
+
+private struct NativeSignupWizardView: View {
+  let phone: String
+  let states: [String]
+  let accent: Color
+  let logoImage: UIImage?
+  let onSubmit: ([String: Any], @escaping (String) -> Void) -> Void
+  let onBackToWelcome: () -> Void
+
+  @State private var step = 0 // 0: Name/Email/Referral, 1: State, 2: Password, 3: PIN
+  @State private var fullName = ""
+  @State private var email = ""
+  @State private var referralCode = ""
+  @State private var selectedState = ""
+  @State private var stateQuery = ""
+  @State private var password = ""
+  @State private var obscurePassword = true
+  @State private var pin = ""
+  @State private var confirmPin = ""
+  @State private var confirmingPin = false
+  @State private var errorText = ""
+  @State private var loading = false
+
+  private let popularStates = ["Lagos", "FCT", "Kano", "Borno", "Rivers", "Oyo"]
+
+  private var isEmailValid: Bool {
+    let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    let pattern = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+    return trimmed.range(of: pattern, options: .regularExpression) != nil
+  }
+
+  private var hasLetter: Bool { password.range(of: "[A-Za-z]", options: .regularExpression) != nil }
+  private var hasNumber: Bool { password.range(of: "[0-9]", options: .regularExpression) != nil }
+  private var isPasswordStrong: Bool { password.count >= 8 && hasLetter && hasNumber }
+
+  private var filteredStates: [String] {
+    let q = stateQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    if q.isEmpty { return states }
+    return states.filter { $0.localizedCaseInsensitiveContains(q) }
+  }
+
+  var body: some View {
+    ZStack {
+      Color(.systemGroupedBackground).ignoresSafeArea()
+      Circle()
+        .fill(accent.opacity(0.09))
+        .frame(width: 300, height: 300)
+        .blur(radius: 50)
+        .offset(x: step % 2 == 0 ? 110 : -110, y: -250)
+        .animation(.easeInOut(duration: 0.45), value: step)
+
+      VStack(spacing: 14) {
+        // Header: Back + Step Pill
+        HStack {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            errorText = ""
+            if step == 0 {
+              onBackToWelcome()
+            } else if step == 3 && confirmingPin {
+              confirmingPin = false
+              confirmPin = ""
+            } else {
+              withAnimation(.easeInOut(duration: 0.25)) { step -= 1 }
+            }
+          } label: {
+            Image(systemName: "chevron.left")
+              .font(.body.weight(.bold))
+              .foregroundColor(.primary)
+              .frame(width: 40, height: 40)
+              .background(Color(.secondarySystemGroupedBackground))
+              .clipShape(Circle())
+          }
+
+          Spacer()
+
+          Text("Step \(step + 1) of 4")
+            .font(.caption.weight(.bold))
+            .foregroundColor(accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(accent.opacity(0.12))
+            .clipShape(Capsule())
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 8)
+
+        // 4-Segment Animated Progress Bar
+        HStack(spacing: 6) {
+          ForEach(0..<4, id: \.self) { idx in
+            Capsule()
+              .fill(idx <= step ? accent : Color.primary.opacity(0.12))
+              .frame(height: 4)
+              .animation(.spring(response: 0.3, dampingFraction: 0.75), value: step)
+          }
+        }
+        .padding(.horizontal, 22)
+
+        // Step Body
+        Group {
+          switch step {
+          case 0: nameEmailStep
+          case 1: stateStep
+          case 2: passwordStep
+          default: pinStep
+          }
+        }
+        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.22), value: step)
+      }
+    }
+  }
+
+  private var nameEmailStep: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 6) {
+          Text("What's your name?")
+            .font(.system(size: 28, weight: .heavy, design: .rounded))
+          Text("Enter your full name, email address, and optional referral code.")
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+        }
+
+        inputCard(label: "FULL NAME", icon: "person.fill") {
+          TextField("e.g. Ibrahim Musa", text: $fullName)
+            .textContentType(.name)
+            .font(.body.weight(.medium))
+        }
+
+        inputCard(label: "EMAIL ADDRESS", icon: "envelope.fill") {
+          TextField("you@example.com", text: $email)
+            .keyboardType(.emailAddress)
+            .autocapitalization(.none)
+            .disableAutocorrection(true)
+            .font(.body.weight(.medium))
+        }
+
+        inputCard(label: "REFERRAL CODE (OPTIONAL)", icon: "gift.fill") {
+          TextField("Enter referral code", text: $referralCode)
+            .autocapitalization(.allCharacters)
+            .disableAutocorrection(true)
+            .font(.body.weight(.medium))
+        }
+
+        if !errorText.isEmpty {
+          Text(errorText)
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.red)
+        }
+
+        primaryButton(title: "Continue", enabled: fullName.trimmingCharacters(in: .whitespaces).count >= 2 && isEmailValid) {
+          errorText = ""
+          withAnimation { step = 1 }
+        }
+      }
+      .padding(.horizontal, 22)
+      .padding(.top, 10)
+      .padding(.bottom, 28)
+    }
+  }
+
+  private var stateStep: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Select your state")
+          .font(.system(size: 28, weight: .heavy, design: .rounded))
+        Text("Required for localized telecom bundle routing.")
+          .font(.subheadline)
+          .foregroundColor(.secondary)
+      }
+      .padding(.horizontal, 22)
+
+      // Search Input
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass")
+          .foregroundColor(.secondary)
+        TextField("Search state (e.g. Lagos, Borno, Kano)...", text: $stateQuery)
+          .font(.subheadline.weight(.medium))
+        if !stateQuery.isEmpty {
+          Button { stateQuery = "" } label: {
+            Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
+          }
+        }
+      }
+      .padding(12)
+      .background(Color(.secondarySystemGroupedBackground))
+      .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .padding(.horizontal, 22)
+
+      if stateQuery.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(popularStates, id: \.self) { st in
+              Button {
+                UISelectionFeedbackGenerator().selectionChanged()
+                selectedState = st
+              } label: {
+                Text(st)
+                  .font(.caption.weight(.bold))
+                  .foregroundColor(selectedState == st ? .white : .primary)
+                  .padding(.horizontal, 12)
+                  .padding(.vertical, 7)
+                  .background(selectedState == st ? accent : Color(.secondarySystemGroupedBackground))
+                  .clipShape(Capsule())
+              }
+            }
+          }
+          .padding(.horizontal, 22)
+        }
+      }
+
+      ScrollView {
+        LazyVStack(spacing: 8) {
+          ForEach(filteredStates, id: \.self) { st in
+            Button {
+              UISelectionFeedbackGenerator().selectionChanged()
+              selectedState = st
+            } label: {
+              HStack {
+                Text(st)
+                  .font(.subheadline.weight(selectedState == st ? .bold : .medium))
+                  .foregroundColor(selectedState == st ? accent : .primary)
+                Spacer()
+                if selectedState == st {
+                  Image(systemName: "checkmark.circle.fill")
+                    .foregroundColor(accent)
+                }
+              }
+              .padding(.horizontal, 16)
+              .padding(.vertical, 13)
+              .background(selectedState == st ? accent.opacity(0.10) : Color(.secondarySystemGroupedBackground))
+              .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                  .stroke(selectedState == st ? accent : Color.primary.opacity(0.05), lineWidth: 1)
+              )
+            }
+          }
+        }
+        .padding(.horizontal, 22)
+      }
+
+      primaryButton(title: selectedState.isEmpty ? "Select a State" : "Continue", enabled: !selectedState.isEmpty) {
+        errorText = ""
+        withAnimation { step = 2 }
+      }
+      .padding(.horizontal, 22)
+      .padding(.bottom, 18)
+    }
+  }
+
+  private var passwordStep: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 6) {
+          Text("Create a password")
+            .font(.system(size: 28, weight: .heavy, design: .rounded))
+          Text("Choose a strong password to keep your wallet safe.")
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+        }
+
+        inputCard(label: "PASSWORD", icon: "lock.fill") {
+          HStack {
+            Group {
+              if obscurePassword {
+                SecureField("At least 8 characters", text: $password)
+              } else {
+                TextField("At least 8 characters", text: $password)
+              }
+            }
+            .autocapitalization(.none)
+            .disableAutocorrection(true)
+            .font(.body.weight(.medium))
+
+            Button { obscurePassword.toggle() } label: {
+              Image(systemName: obscurePassword ? "eye.slash.fill" : "eye.fill")
+                .foregroundColor(.secondary)
+            }
+          }
+        }
+
+        HStack(spacing: 8) {
+          requirementPill("8+ chars", met: password.count >= 8)
+          requirementPill("Letter", met: hasLetter)
+          requirementPill("Number", met: hasNumber)
+        }
+
+        primaryButton(title: "Continue", enabled: isPasswordStrong) {
+          errorText = ""
+          pin = ""
+          confirmPin = ""
+          confirmingPin = false
+          withAnimation { step = 3 }
+        }
+      }
+      .padding(.horizontal, 22)
+      .padding(.top, 10)
+    }
+  }
+
+  private var pinStep: some View {
+    let activePin = confirmingPin ? confirmPin : pin
+    return VStack(spacing: 18) {
+      Spacer(minLength: 4)
+
+      VStack(spacing: 6) {
+        Text(confirmingPin ? "Confirm your PIN" : "Create a 4-digit PIN")
+          .font(.system(size: 26, weight: .heavy, design: .rounded))
+        Text(confirmingPin ? "Re-enter your transaction PIN to finish." : "Used to approve purchases and unlock the app.")
+          .font(.subheadline)
+          .foregroundColor(.secondary)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 28)
+      }
+
+      HStack(spacing: 18) {
+        ForEach(0..<4, id: \.self) { idx in
+          let filled = idx < activePin.count
+          Circle()
+            .fill(filled ? accent : Color.primary.opacity(0.15))
+            .frame(width: 16, height: 16)
+            .scaleEffect(filled ? 1.15 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.65), value: activePin.count)
+        }
+      }
+      .padding(.vertical, 6)
+
+      if loading {
+        ProgressView("Creating your account...")
+          .font(.caption.weight(.semibold))
+      } else if !errorText.isEmpty {
+        Text(errorText)
+          .font(.caption.weight(.semibold))
+          .foregroundColor(.red)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 24)
+      }
+
+      Spacer(minLength: 4)
+
+      NativePinKeypad(
+        showBiometric: false,
+        biometricIcon: "faceid",
+        onDigit: { d in
+          guard !loading else { return }
+          errorText = ""
+          if !confirmingPin {
+            guard pin.count < 4 else { return }
+            pin.append(d)
+            if pin.count == 4 {
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                withAnimation { confirmingPin = true }
+              }
+            }
+          } else {
+            guard confirmPin.count < 4 else { return }
+            confirmPin.append(d)
+            if confirmPin.count == 4 {
+              if confirmPin != pin {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                errorText = "PINs do not match. Please try again."
+                confirmPin = ""
+                return
+              }
+              loading = true
+              let payload: [String: Any] = [
+                "phone": phone,
+                "name": fullName.trimmingCharacters(in: .whitespacesAndNewlines),
+                "email": email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                "referralCode": referralCode.trimmingCharacters(in: .whitespacesAndNewlines),
+                "state": selectedState,
+                "password": password,
+                "pin": pin,
+              ]
+              onSubmit(payload) { err in
+                loading = false
+                errorText = err
+                confirmPin = ""
+                if err.lowercased().contains("email") {
+                  withAnimation { step = 0 }
+                }
+              }
+            }
+          }
+        },
+        onBackspace: {
+          guard !loading else { return }
+          if confirmingPin {
+            if !confirmPin.isEmpty { confirmPin.removeLast() }
+          } else {
+            if !pin.isEmpty { pin.removeLast() }
+          }
+        },
+        onBiometric: {}
+      )
+
+      Spacer(minLength: 16)
+    }
+  }
+
+  private func inputCard<Content: View>(label: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(label)
+        .font(.caption2.weight(.bold))
+        .tracking(0.9)
+        .foregroundColor(.secondary)
+      HStack(spacing: 10) {
+        Image(systemName: icon)
+          .foregroundColor(accent)
+          .frame(width: 20)
+        content()
+      }
+      .padding(14)
+      .background(Color(.secondarySystemGroupedBackground))
+      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+      )
+    }
+  }
+
+  private func requirementPill(_ text: String, met: Bool) -> some View {
+    HStack(spacing: 4) {
+      Image(systemName: met ? "checkmark.circle.fill" : "circle")
+        .font(.caption2)
+      Text(text)
+        .font(.caption2.weight(.bold))
+    }
+    .foregroundColor(met ? .green : .secondary)
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .background(met ? Color.green.opacity(0.12) : Color(.secondarySystemGroupedBackground))
+    .clipShape(Capsule())
+  }
+
+  private func primaryButton(title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+      action()
+    } label: {
+      HStack(spacing: 8) {
+        Text(title)
+          .font(.headline.weight(.bold))
+        Image(systemName: "arrow.right")
+          .font(.body.weight(.bold))
+      }
+      .foregroundColor(.white)
+      .frame(maxWidth: .infinity)
+      .frame(height: 54)
+      .background(
+        enabled
+          ? AnyView(LinearGradient(colors: [accent, accent.opacity(0.82)], startPoint: .leading, endPoint: .trailing))
+          : AnyView(Color.primary.opacity(0.18))
+      )
+      .clipShape(Capsule())
+    }
+    .disabled(!enabled)
+    .padding(.top, 6)
   }
 }
 

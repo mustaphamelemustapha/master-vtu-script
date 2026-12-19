@@ -67,6 +67,10 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   @override
   void initState() {
     super.initState();
+    if (IosNativeBridge.isIos) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _launchNativeSignupWizard());
+      return;
+    }
     _passwordFocus.addListener(() => setState(() {}));
     _pinFocus.addListener(() => setState(() {}));
     _confirmPinFocus.addListener(() => setState(() {}));
@@ -74,6 +78,99 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
     _emailFocus.addListener(() => setState(() {}));
     _referralFocus.addListener(() => setState(() {}));
     _stateFocus.addListener(() => setState(() {}));
+  }
+
+  Future<void> _launchNativeSignupWizard() async {
+    if (!mounted) return;
+    final session = context.read<SessionController>();
+
+    IosNativeBridge.setSignupSubmitHandler((payload) async {
+      final cleanName = (payload['name'] ?? '').toString().trim();
+      final cleanEmail = (payload['email'] ?? '').toString().trim().toLowerCase();
+      final cleanPass = (payload['password'] ?? '').toString();
+      final cleanPin = (payload['pin'] ?? '').toString().trim();
+      final cleanReferral = (payload['referralCode'] ?? '').toString().trim();
+      final cleanState = (payload['state'] ?? '').toString().trim();
+
+      final ok = await session.register(
+        cleanName,
+        cleanEmail,
+        widget.phone,
+        cleanPass,
+        referralCode: cleanReferral.isNotEmpty ? cleanReferral : null,
+        state: cleanState.isNotEmpty ? cleanState : null,
+        pin: cleanPin,
+      );
+      if (!ok) {
+        return session.error ?? 'Registration failed. Please check your details.';
+      }
+      if (cleanPin.isNotEmpty && session.token != null) {
+        try {
+          await TransactionPinService(token: session.token!).setup(
+            pin: cleanPin,
+            confirmPin: cleanPin,
+          );
+        } catch (_) {}
+      }
+      if (cleanState.isNotEmpty) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          if (cleanEmail.isNotEmpty) {
+            await prefs.setString('user_state_$cleanEmail', cleanState);
+          }
+          final normPhone = widget.phone.trim().replaceAll(RegExp(r'[^0-9]'), '').toLowerCase();
+          if (normPhone.isNotEmpty) {
+            await prefs.setString('user_state_$normPhone', cleanState);
+          }
+        } catch (_) {}
+      }
+      try {
+        if (Firebase.apps.isNotEmpty) {
+          await FirebaseMessaging.instance.requestPermission(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+        }
+      } catch (_) {}
+      return true;
+    });
+
+    try {
+      final result = await IosNativeBridge.showSignupWizard(
+        phone: widget.phone,
+        states: kNigerianStates,
+        primaryHex: AppConfig.primaryHex,
+        logoAsset: AppConfig.logoAssetPath,
+      );
+      if (!mounted) return;
+      if (result != null && result.startsWith('__SIGNED_UP__:')) {
+        final name = result.substring('__SIGNED_UP__:'.length);
+        Navigator.of(context).pushAndRemoveUntil(
+          PageRouteBuilder(
+            pageBuilder: (context, animation, secondaryAnimation) =>
+                AccountWelcomeScreen(fullName: name),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+                FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 300),
+          ),
+          (_) => false,
+        );
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              WelcomeScreen(initialPhone: widget.phone),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 260),
+        ),
+        (_) => false,
+      );
+    } finally {
+      IosNativeBridge.setSignupSubmitHandler(null);
+    }
   }
 
   @override
@@ -330,6 +427,22 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    if (IosNativeBridge.isIos) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7),
+        body: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              AppConfig.logoAssetPath,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
     final brand = BrandConfig.current;
 
     return Scaffold(
