@@ -956,26 +956,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       whatsapp: session.supportWhatsApp.isNotEmpty
                           ? session.supportWhatsApp
                           : AppConfig.supportWhatsApp,
-                      email: AppConfig.supportEmail,
+                      email: session.supportEmail.isNotEmpty
+                          ? session.supportEmail
+                          : AppConfig.supportEmail,
                       phone: session.supportPhone.isNotEmpty
                           ? session.supportPhone
                           : AppConfig.supportPhone,
                     );
                     break;
                   case 'whatsappChannel':
-                    await launchUrl(Uri.parse(AppConfig.whatsappChannelUrl), mode: LaunchMode.externalApplication);
+                    final url = session.whatsappChannelUrl.isNotEmpty
+                        ? session.whatsappChannelUrl
+                        : AppConfig.whatsappChannelUrl;
+                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                     break;
                   case 'instagram':
-                    await launchUrl(
-                      Uri.parse('https://www.instagram.com/kullomadata.com?igsh=enNtb255MXpuemJ3&utm_source=qr'),
-                      mode: LaunchMode.externalApplication,
-                    );
+                    final url = session.instagramUrl.isNotEmpty
+                        ? session.instagramUrl
+                        : 'https://www.instagram.com/kullomadata.com?igsh=enNtb255MXpuemJ3&utm_source=qr';
+                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                     break;
                   case 'tiktok':
-                    await launchUrl(
-                      Uri.parse('https://www.tiktok.com/@${AppConfig.prefixName}'),
-                      mode: LaunchMode.externalApplication,
-                    );
+                    final url = session.tiktokUrl.isNotEmpty
+                        ? session.tiktokUrl
+                        : 'https://www.tiktok.com/@${AppConfig.prefixName}';
+                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                     break;
                   case 'deleteAccount':
                     _showDeleteAccountSheet();

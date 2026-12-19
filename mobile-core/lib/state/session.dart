@@ -69,6 +69,10 @@ class SessionController extends ChangeNotifier {
   String _releaseNotes = '';
   String _supportPhone = '';
   String _supportWhatsApp = '';
+  String _supportEmail = '';
+  String _whatsappChannelUrl = '';
+  String _instagramUrl = '';
+  String _tiktokUrl = '';
 
   String? get token => _token;
   Map<String, dynamic>? get user => _user;
@@ -86,6 +90,10 @@ class SessionController extends ChangeNotifier {
   String get releaseNotes => _releaseNotes;
   String get supportPhone => _supportPhone;
   String get supportWhatsApp => _supportWhatsApp;
+  String get supportEmail => _supportEmail;
+  String get whatsappChannelUrl => _whatsappChannelUrl;
+  String get instagramUrl => _instagramUrl;
+  String get tiktokUrl => _tiktokUrl;
   bool get isAuthenticated => _token != null && _token!.isNotEmpty;
   bool get isAdmin {
     final role = (_user?['role'] ?? '').toString().toLowerCase();
@@ -421,6 +429,10 @@ class SessionController extends ChangeNotifier {
       _releaseNotes = (config['release_notes'] ?? '').toString();
       _supportPhone = (config['support_phone'] ?? '').toString();
       _supportWhatsApp = (config['support_whatsapp'] ?? '').toString();
+      _supportEmail = (config['support_email'] ?? '').toString();
+      _whatsappChannelUrl = (config['whatsapp_channel_url'] ?? '').toString();
+      _instagramUrl = (config['instagram_url'] ?? '').toString();
+      _tiktokUrl = (config['tiktok_url'] ?? '').toString();
       
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version;
