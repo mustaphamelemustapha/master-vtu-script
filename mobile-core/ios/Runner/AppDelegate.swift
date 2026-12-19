@@ -193,6 +193,44 @@ import UIKit
           )
         }
 
+      case "showWelcomePhone":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let appName = args["appName"] as? String ?? "VTU"
+        let tagline = args["tagline"] as? String ?? "Seamless utilities at your fingertips"
+        let initialPhone = args["initialPhone"] as? String ?? ""
+        let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        let logoAsset = args["logoAsset"] as? String ?? ""
+        DispatchQueue.main.async {
+          self?.presentSwiftUIWelcomePhone(
+            appName: appName,
+            tagline: tagline,
+            initialPhone: initialPhone,
+            primaryHex: primaryHex,
+            logoAsset: logoAsset,
+            completion: { phoneOrAction in
+              result(phoneOrAction)
+            }
+          )
+        }
+
+      case "showPasswordLogin":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let phone = args["phone"] as? String ?? ""
+        let firstName = args["firstName"] as? String ?? ""
+        let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        let logoAsset = args["logoAsset"] as? String ?? ""
+        DispatchQueue.main.async {
+          self?.presentSwiftUIPasswordLogin(
+            phone: phone,
+            firstName: firstName,
+            primaryHex: primaryHex,
+            logoAsset: logoAsset,
+            completion: { action in
+              result(action)
+            }
+          )
+        }
+
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -523,6 +561,500 @@ import UIKit
     hosting.modalPresentationStyle = .fullScreen
     hosting.isModalInPresentation = true
     root.present(hosting, animated: true)
+  }
+
+  private func presentSwiftUIWelcomePhone(
+    appName: String,
+    tagline: String,
+    initialPhone: String,
+    primaryHex: String,
+    logoAsset: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] output in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(output)
+      }
+    }
+    let view = NativeWelcomeView(
+      appName: appName,
+      tagline: tagline,
+      initialPhone: initialPhone,
+      accent: Color(hexString: primaryHex),
+      logoImage: loadFlutterLogo(logoAsset: logoAsset),
+      onContinue: { [weak self] normalizedPhone, done in
+        guard let ch = self?.nativeChannel else {
+          finish(normalizedPhone)
+          return
+        }
+        ch.invokeMethod("lookupPhoneNumber", arguments: ["phone": normalizedPhone]) { res in
+          DispatchQueue.main.async {
+            if let err = res as? String, !err.isEmpty {
+              done(err)
+            } else {
+              finish(normalizedPhone)
+            }
+          }
+        }
+      },
+      onSupport: { finish("__SUPPORT__") }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .fullScreen
+    hosting.isModalInPresentation = true
+    root.present(hosting, animated: true)
+  }
+
+  private func presentSwiftUIPasswordLogin(
+    phone: String,
+    firstName: String,
+    primaryHex: String,
+    logoAsset: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] output in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(output)
+      }
+    }
+    let view = NativePasswordLoginView(
+      phone: phone,
+      firstName: firstName,
+      accent: Color(hexString: primaryHex),
+      logoImage: loadFlutterLogo(logoAsset: logoAsset),
+      onSignIn: { [weak self] password, done in
+        guard let ch = self?.nativeChannel else {
+          done("Unable to connect right now.")
+          return
+        }
+        ch.invokeMethod("verifyPasswordLogin", arguments: ["phone": phone, "password": password]) { res in
+          DispatchQueue.main.async {
+            if let ok = res as? Bool, ok {
+              UINotificationFeedbackGenerator().notificationOccurred(.success)
+              finish("__LOGGED_IN__")
+            } else if let err = res as? String, !err.isEmpty {
+              UINotificationFeedbackGenerator().notificationOccurred(.error)
+              done(err)
+            } else {
+              UINotificationFeedbackGenerator().notificationOccurred(.error)
+              done("Incorrect password. Please try again.")
+            }
+          }
+        }
+      },
+      onChangePhone: { finish("__CHANGE_PHONE__") },
+      onForgotPassword: { finish("__FORGOT_PASSWORD__") }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .fullScreen
+    hosting.isModalInPresentation = true
+    root.present(hosting, animated: true)
+  }
+}
+
+private struct NativeWelcomeView: View {
+  let appName: String
+  let tagline: String
+  let initialPhone: String
+  let accent: Color
+  let logoImage: UIImage?
+  let onContinue: (String, @escaping (String) -> Void) -> Void
+  let onSupport: () -> Void
+
+  @State private var phoneInput = ""
+  @State private var errorText = ""
+  @State private var loading = false
+
+  private var detectedNetwork: (name: String, color: Color)? {
+    var digits = phoneInput.filter { $0.isNumber }
+    if digits.hasPrefix("234") { digits = String(digits.dropFirst(3)) }
+    if !digits.hasPrefix("0") && !digits.isEmpty { digits = "0" + digits }
+    guard digits.count >= 4 else { return nil }
+    let prefix = String(digits.prefix(4))
+    let mtn: Set<String> = ["0803","0806","0703","0706","0813","0816","0810","0814","0903","0906","0913","0916","0704","0702"]
+    let airtel: Set<String> = ["0802","0808","0708","0812","0701","0902","0901","0904","0907","0912"]
+    let glo: Set<String> = ["0805","0807","0705","0815","0811","0905","0915"]
+    let m9: Set<String> = ["0809","0818","0817","0909","0908"]
+    if mtn.contains(prefix) { return ("MTN", Color(red: 0.96, green: 0.76, blue: 0.08)) }
+    if airtel.contains(prefix) { return ("AIRTEL", Color(red: 0.90, green: 0.16, blue: 0.22)) }
+    if glo.contains(prefix) { return ("GLO", Color(red: 0.08, green: 0.64, blue: 0.34)) }
+    if m9.contains(prefix) { return ("9MOBILE", Color(red: 0.05, green: 0.48, blue: 0.38)) }
+    return nil
+  }
+
+  private func normalizedPhone() -> String {
+    var digits = phoneInput.filter { $0.isNumber }
+    if digits.hasPrefix("234") { digits = String(digits.dropFirst(3)) }
+    if digits.hasPrefix("0") { return digits }
+    return digits.isEmpty ? "" : "0" + digits
+  }
+
+  var body: some View {
+    ZStack {
+      Color(.systemGroupedBackground).ignoresSafeArea()
+      Circle()
+        .fill(accent.opacity(0.10))
+        .frame(width: 320, height: 320)
+        .blur(radius: 50)
+        .offset(x: 90, y: -260)
+
+      ScrollView {
+        VStack(spacing: 22) {
+          Spacer(minLength: 48)
+
+          if let logo = logoImage {
+            Image(uiImage: logo)
+              .resizable()
+              .aspectRatio(contentMode: .fit)
+              .frame(width: 82, height: 82)
+              .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+              .shadow(color: accent.opacity(0.22), radius: 18, x: 0, y: 8)
+          }
+
+          VStack(spacing: 6) {
+            Text(appName.uppercased())
+              .font(.system(size: 26, weight: .heavy, design: .rounded))
+              .tracking(0.5)
+            Text(tagline)
+              .font(.subheadline.weight(.medium))
+              .foregroundColor(.secondary)
+            Text("Enter your mobile number to sign in or get started.")
+              .font(.caption)
+              .foregroundColor(.secondary)
+              .padding(.top, 2)
+          }
+          .multilineTextAlignment(.center)
+
+          // Phone Input Card
+          VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+              // Crisp Nigerian Flag Pill
+              HStack(spacing: 6) {
+                HStack(spacing: 0) {
+                  Color(red: 0.0, green: 0.53, blue: 0.32)
+                  Color.white
+                  Color(red: 0.0, green: 0.53, blue: 0.32)
+                }
+                .frame(width: 18, height: 12)
+                .clipShape(RoundedRectangle(cornerRadius: 2.5))
+                Text("+234")
+                  .font(.subheadline.weight(.bold))
+              }
+              .padding(.horizontal, 10)
+              .padding(.vertical, 8)
+              .background(Color(.tertiarySystemGroupedBackground))
+              .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+              TextField("803 000 0000", text: $phoneInput)
+                .keyboardType(.numberPad)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .onChange(of: phoneInput) { newVal in
+                  let digits = newVal.filter { $0.isNumber }
+                  if digits.count > 11 {
+                    phoneInput = String(digits.prefix(11))
+                  } else if digits != newVal {
+                    phoneInput = digits
+                  }
+                  errorText = ""
+                }
+
+              if let net = detectedNetwork {
+                Text(net.name)
+                  .font(.system(size: 10, weight: .heavy))
+                  .foregroundColor(net.color)
+                  .padding(.horizontal, 8)
+                  .padding(.vertical, 4)
+                  .background(net.color.opacity(0.14))
+                  .clipShape(Capsule())
+              }
+
+              if !phoneInput.isEmpty {
+                Button {
+                  phoneInput = ""
+                  errorText = ""
+                } label: {
+                  Image(systemName: "xmark.circle.fill")
+                    .foregroundColor(.secondary)
+                }
+              }
+            }
+            .padding(12)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+              RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(errorText.isEmpty ? Color.primary.opacity(0.08) : Color.red.opacity(0.7), lineWidth: 1.2)
+            )
+
+            if !errorText.isEmpty {
+              Text(errorText)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(.red)
+                .padding(.leading, 6)
+            }
+          }
+          .padding(.top, 8)
+
+          Button {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            let norm = normalizedPhone()
+            guard norm.count == 11 else {
+              errorText = "Please enter a valid 11-digit Nigerian phone number."
+              UINotificationFeedbackGenerator().notificationOccurred(.error)
+              return
+            }
+            loading = true
+            errorText = ""
+            onContinue(norm) { err in
+              loading = false
+              errorText = err
+              UINotificationFeedbackGenerator().notificationOccurred(.error)
+            }
+          } label: {
+            HStack(spacing: 8) {
+              if loading {
+                ProgressView().tint(.white)
+              } else {
+                Text("Continue")
+                  .font(.headline.weight(.bold))
+                Image(systemName: "arrow.right")
+                  .font(.body.weight(.bold))
+              }
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(
+              LinearGradient(
+                colors: [accent, accent.opacity(0.82)],
+                startPoint: .leading,
+                endPoint: .trailing
+              )
+            )
+            .clipShape(Capsule())
+            .shadow(color: accent.opacity(0.32), radius: 14, x: 0, y: 6)
+          }
+          .disabled(loading)
+
+          HStack(spacing: 6) {
+            Image(systemName: "lock.fill")
+              .font(.caption2)
+            Text("Fast, secure & automated delivery")
+              .font(.caption)
+          }
+          .foregroundColor(.secondary)
+          .padding(.top, 4)
+
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onSupport()
+          } label: {
+            HStack(spacing: 6) {
+              Image(systemName: "headphones")
+                .font(.caption.weight(.bold))
+              Text("Need help? Chat with Support")
+                .font(.caption.weight(.bold))
+            }
+            .foregroundColor(accent)
+          }
+          .padding(.top, 2)
+
+          Spacer(minLength: 24)
+        }
+        .padding(.horizontal, 24)
+      }
+    }
+    .onAppear {
+      if phoneInput.isEmpty && !initialPhone.isEmpty {
+        phoneInput = initialPhone.filter { $0.isNumber }
+      }
+    }
+  }
+}
+
+private struct NativePasswordLoginView: View {
+  let phone: String
+  let firstName: String
+  let accent: Color
+  let logoImage: UIImage?
+  let onSignIn: (String, @escaping (String) -> Void) -> Void
+  let onChangePhone: () -> Void
+  let onForgotPassword: () -> Void
+
+  @State private var password = ""
+  @State private var obscure = true
+  @State private var loading = false
+  @State private var errorText = ""
+
+  var body: some View {
+    ZStack {
+      Color(.systemGroupedBackground).ignoresSafeArea()
+      Circle()
+        .fill(accent.opacity(0.10))
+        .frame(width: 300, height: 300)
+        .blur(radius: 50)
+        .offset(x: -90, y: -250)
+
+      VStack(alignment: .leading, spacing: 20) {
+        HStack {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onChangePhone()
+          } label: {
+            Image(systemName: "chevron.left")
+              .font(.body.weight(.bold))
+              .foregroundColor(.primary)
+              .frame(width: 40, height: 40)
+              .background(Color(.secondarySystemGroupedBackground))
+              .clipShape(Circle())
+          }
+          Spacer()
+          if let logo = logoImage {
+            Image(uiImage: logo)
+              .resizable()
+              .aspectRatio(contentMode: .fit)
+              .frame(width: 36, height: 36)
+              .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+          }
+        }
+        .padding(.top, 8)
+
+        VStack(alignment: .leading, spacing: 6) {
+          Text(firstName.isEmpty ? "Welcome back" : "Welcome back, \(firstName)")
+            .font(.system(size: 28, weight: .heavy, design: .rounded))
+          Text("Enter your password to sign in.")
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+        }
+
+        // Phone Pill
+        HStack {
+          Image(systemName: "phone.fill")
+            .font(.caption)
+            .foregroundColor(.secondary)
+          Text(phone)
+            .font(.subheadline.weight(.bold))
+          Spacer()
+          Button("Change") {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onChangePhone()
+          }
+          .font(.subheadline.weight(.bold))
+          .foregroundColor(accent)
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+        // Password Input
+        VStack(alignment: .leading, spacing: 8) {
+          Text("PASSWORD")
+            .font(.caption2.weight(.bold))
+            .tracking(1.0)
+            .foregroundColor(accent)
+
+          HStack {
+            Image(systemName: "lock.fill")
+              .foregroundColor(accent)
+            Group {
+              if obscure {
+                SecureField("Enter your password", text: $password)
+              } else {
+                TextField("Enter your password", text: $password)
+              }
+            }
+            .font(.body)
+            .autocapitalization(.none)
+            .disableAutocorrection(true)
+
+            Button {
+              obscure.toggle()
+            } label: {
+              Image(systemName: obscure ? "eye.slash.fill" : "eye.fill")
+                .foregroundColor(.secondary)
+            }
+          }
+          .padding(14)
+          .background(Color(.secondarySystemGroupedBackground))
+          .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+              .stroke(errorText.isEmpty ? accent.opacity(0.45) : Color.red.opacity(0.75), lineWidth: 1.4)
+          )
+
+          if !errorText.isEmpty {
+            Text(errorText)
+              .font(.caption.weight(.semibold))
+              .foregroundColor(.red)
+          }
+        }
+
+        HStack {
+          Spacer()
+          Button("Forgot password?") {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onForgotPassword()
+          }
+          .font(.subheadline.weight(.bold))
+          .foregroundColor(accent)
+        }
+
+        Button {
+          UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+          guard !password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorText = "Please enter your password."
+            return
+          }
+          loading = true
+          errorText = ""
+          onSignIn(password) { err in
+            loading = false
+            errorText = err
+          }
+        } label: {
+          HStack(spacing: 8) {
+            if loading {
+              ProgressView().tint(.white)
+            } else {
+              Text("Sign In")
+                .font(.headline.weight(.bold))
+              Image(systemName: "arrow.right")
+                .font(.body.weight(.bold))
+            }
+          }
+          .foregroundColor(.white)
+          .frame(maxWidth: .infinity)
+          .frame(height: 54)
+          .background(
+            LinearGradient(
+              colors: [accent, accent.opacity(0.82)],
+              startPoint: .leading,
+              endPoint: .trailing
+            )
+          )
+          .clipShape(Capsule())
+          .shadow(color: accent.opacity(0.32), radius: 14, x: 0, y: 6)
+        }
+        .disabled(loading)
+
+        Spacer()
+      }
+      .padding(.horizontal, 24)
+    }
   }
 }
 

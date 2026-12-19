@@ -54,6 +54,71 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     _phoneFocusNode.addListener(() {
       if (mounted) setState(() {});
     });
+
+    if (IosNativeBridge.isIos) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _launchNativeWelcome());
+    }
+  }
+
+  bool _nativeWelcomeActive = false;
+
+  Future<void> _launchNativeWelcome() async {
+    if (_nativeWelcomeActive || !mounted) return;
+    _nativeWelcomeActive = true;
+    bool exists = false;
+    IosNativeBridge.setPhoneLookupHandler((phone) async {
+      try {
+        final res = await UserLookupService().lookup(phone);
+        exists = res['exists'] == true;
+        return null;
+      } catch (e) {
+        final s = e.toString().toLowerCase();
+        if (s.contains('429')) {
+          return 'Too many attempts. Please wait a moment and try again.';
+        }
+        if (s.contains('timeout')) {
+          return 'Connection timed out. Please tap Continue to retry.';
+        }
+        return 'Unable to verify number right now. Please try again.';
+      }
+    });
+
+    try {
+      while (mounted) {
+        final result = await IosNativeBridge.showWelcomePhone(
+          appName: AppConfig.appName,
+          tagline: AppConfig.tagline,
+          initialPhone: _phoneCtrl.text,
+          primaryHex: AppConfig.primaryHex,
+          logoAsset: AppConfig.logoAssetPath,
+        );
+        if (!mounted) return;
+        if (result == '__SUPPORT__') {
+          await _openSupport();
+          continue;
+        }
+        if (result != null && result.isNotEmpty) {
+          final phone = result;
+          Navigator.of(context).push(
+            PageRouteBuilder(
+              pageBuilder: (context, animation, secondaryAnimation) => exists
+                  ? AuthPasswordScreen(
+                      identifier: phone,
+                      autoPromptBiometrics: false,
+                    )
+                  : SignupWizardScreen(phone: phone),
+              transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+                  FadeTransition(opacity: animation, child: child),
+              transitionDuration: const Duration(milliseconds: 260),
+            ),
+          );
+        }
+        return;
+      }
+    } finally {
+      _nativeWelcomeActive = false;
+      IosNativeBridge.setPhoneLookupHandler(null);
+    }
   }
 
   Future<void> _openSupport() async {
@@ -280,6 +345,23 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final badgeBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final badgeBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final badgeText = isDark ? Colors.white : const Color(0xFF0F172A);
+
+    if (IosNativeBridge.isIos) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7),
+        body: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              AppConfig.logoAssetPath,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,

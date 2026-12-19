@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 import '../services/biometric_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/concentric_circles_bg.dart';
@@ -47,6 +48,10 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
   @override
   void initState() {
     super.initState();
+    if (IosNativeBridge.isIos) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _launchNativePasswordLogin());
+      return;
+    }
     _initBiometrics().then((_) {
       if (mounted && widget.autoPromptBiometrics && _hasBiometrics) {
         _checkAndTriggerBiometrics();
@@ -54,6 +59,63 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
         _passwordFocusNode.requestFocus();
       }
     });
+  }
+
+  Future<void> _launchNativePasswordLogin() async {
+    if (!mounted) return;
+    final session = context.read<SessionController>();
+    final lastUserName = session.lastUser?['full_name'] ?? session.lastUser?['name'];
+    final firstName = (lastUserName != null && lastUserName.toString().trim().isNotEmpty)
+        ? lastUserName.toString().trim().split(' ').first
+        : '';
+
+    IosNativeBridge.setPasswordLoginHandler((phone, password) async {
+      final ok = await session.login(widget.identifier, password);
+      if (ok) return true;
+      return session.error ?? 'Incorrect password. Please try again.';
+    });
+
+    try {
+      final action = await IosNativeBridge.showPasswordLogin(
+        phone: widget.identifier,
+        firstName: firstName,
+        primaryHex: AppConfig.primaryHex,
+        logoAsset: AppConfig.logoAssetPath,
+      );
+      if (!mounted) return;
+      if (action == '__LOGGED_IN__') {
+        Navigator.of(context).pushAndRemoveUntil(
+          PageRouteBuilder(
+            pageBuilder: (context, animation, secondaryAnimation) => const ShellScreen(),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+                FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 280),
+          ),
+          (_) => false,
+        );
+        return;
+      }
+      if (action == '__FORGOT_PASSWORD__') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ForgotPasswordScreen(initialIdentifier: widget.identifier),
+          ),
+        );
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              WelcomeScreen(initialPhone: widget.identifier),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 260),
+        ),
+        (_) => false,
+      );
+    } finally {
+      IosNativeBridge.setPasswordLoginHandler(null);
+    }
   }
 
   Future<void> _initBiometrics() async {
@@ -328,6 +390,23 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
       if (first.isNotEmpty) {
         greeting = 'Welcome back, $first';
       }
+    }
+
+    if (IosNativeBridge.isIos) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7),
+        body: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              AppConfig.logoAssetPath,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
     }
 
     return Scaffold(

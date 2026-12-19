@@ -165,26 +165,106 @@ class IosNativeBridge {
   }
 
   static Future<bool> Function(String pin)? _appLockPinVerifier;
+  static Future<String?> Function(String phone)? _phoneLookupHandler;
+  static Future<dynamic> Function(String phone, String password)? _passwordLoginHandler;
   static bool _handlerRegistered = false;
 
-  static void setAppLockPinVerifier(Future<bool> Function(String pin)? verifier) {
-    _appLockPinVerifier = verifier;
+  static void _ensureHandlerRegistered() {
     if (!_handlerRegistered && isIos) {
       _handlerRegistered = true;
       _channel.setMethodCallHandler((call) async {
-        if (call.method == 'verifyAppLockPin') {
-          final args = call.arguments as Map?;
-          final pin = (args?['pin'] ?? '').toString();
-          final fn = _appLockPinVerifier;
-          if (fn == null) return false;
-          try {
-            return await fn(pin);
-          } catch (_) {
-            return false;
-          }
+        final args = call.arguments as Map?;
+        switch (call.method) {
+          case 'verifyAppLockPin':
+            final pin = (args?['pin'] ?? '').toString();
+            final fn = _appLockPinVerifier;
+            if (fn == null) return false;
+            try {
+              return await fn(pin);
+            } catch (_) {
+              return false;
+            }
+          case 'lookupPhoneNumber':
+            final phone = (args?['phone'] ?? '').toString();
+            final fn = _phoneLookupHandler;
+            if (fn == null) return null;
+            try {
+              return await fn(phone);
+            } catch (e) {
+              return e.toString();
+            }
+          case 'verifyPasswordLogin':
+            final phone = (args?['phone'] ?? '').toString();
+            final password = (args?['password'] ?? '').toString();
+            final fn = _passwordLoginHandler;
+            if (fn == null) return 'Unable to sign in right now.';
+            try {
+              return await fn(phone, password);
+            } catch (e) {
+              return e.toString();
+            }
         }
         return null;
       });
+    }
+  }
+
+  static void setAppLockPinVerifier(Future<bool> Function(String pin)? verifier) {
+    _appLockPinVerifier = verifier;
+    _ensureHandlerRegistered();
+  }
+
+  static void setPhoneLookupHandler(Future<String?> Function(String phone)? handler) {
+    _phoneLookupHandler = handler;
+    _ensureHandlerRegistered();
+  }
+
+  static void setPasswordLoginHandler(
+    Future<dynamic> Function(String phone, String password)? handler,
+  ) {
+    _passwordLoginHandler = handler;
+    _ensureHandlerRegistered();
+  }
+
+  static Future<String?> showWelcomePhone({
+    required String appName,
+    required String tagline,
+    String initialPhone = '',
+    required String primaryHex,
+    String logoAsset = '',
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showWelcomePhone', {
+        'appName': appName,
+        'tagline': tagline,
+        'initialPhone': initialPhone,
+        'primaryHex': primaryHex,
+        'logoAsset': logoAsset,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> showPasswordLogin({
+    required String phone,
+    String firstName = '',
+    required String primaryHex,
+    String logoAsset = '',
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showPasswordLogin', {
+        'phone': phone,
+        'firstName': firstName,
+        'primaryHex': primaryHex,
+        'logoAsset': logoAsset,
+      });
+      return res;
+    } catch (_) {
+      return null;
     }
   }
 
