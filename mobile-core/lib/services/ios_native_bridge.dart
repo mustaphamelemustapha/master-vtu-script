@@ -33,4 +33,84 @@ class IosNativeBridge {
       return false;
     }
   }
+
+  static Future<bool> showFundWalletSheet({
+    required String appName,
+    required String primaryHex,
+    required List<Map<String, dynamic>> accounts,
+  }) async {
+    if (!isIos || accounts.isEmpty) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('showFundWalletSheet', {
+        'appName': appName,
+        'primaryHex': primaryHex,
+        'accounts': accounts,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> showPurchaseConfirmSheet({
+    required String title,
+    required String amount,
+    String subtitle = '',
+    required String primaryHex,
+    List<Map<String, String>> rows = const [],
+    String biometricLabel = '',
+  }) async {
+    if (!isIos) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('showPurchaseConfirmSheet', {
+        'title': title,
+        'amount': amount,
+        'subtitle': subtitle,
+        'primaryHex': primaryHex,
+        'rows': rows,
+        'biometricLabel': biometricLabel,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> showStatePickerSheet({
+    required List<String> states,
+    String? selected,
+    required String primaryHex,
+  }) async {
+    if (!isIos || states.isEmpty) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showStatePickerSheet', {
+        'states': states,
+        'selected': selected,
+        'primaryHex': primaryHex,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<Map<String, bool>?> showSecuritySheet({
+    required bool appLock,
+    required bool txAuth,
+    required String biometricLabel,
+    required String primaryHex,
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMapMethod<String, bool>('showSecuritySheet', {
+        'appLock': appLock,
+        'txAuth': txAuth,
+        'biometricLabel': biometricLabel,
+        'primaryHex': primaryHex,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../config.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/wallet_service.dart';
 import '../state/session.dart';
 
@@ -14,7 +15,19 @@ class FundWalletSheet extends StatefulWidget {
 
   static List<Map<String, dynamic>>? _cachedAccounts;
 
-  static void show(BuildContext context, {List<Map<String, dynamic>>? initialAccounts}) {
+  static Future<void> show(BuildContext context, {List<Map<String, dynamic>>? initialAccounts}) async {
+    final candidateAccounts = (initialAccounts != null && initialAccounts.isNotEmpty)
+        ? initialAccounts
+        : (_cachedAccounts ?? const <Map<String, dynamic>>[]);
+    if (IosNativeBridge.isIos && candidateAccounts.isNotEmpty) {
+      final shown = await IosNativeBridge.showFundWalletSheet(
+        appName: AppConfig.appName,
+        primaryHex: AppConfig.primaryHex,
+        accounts: candidateAccounts,
+      );
+      if (shown) return;
+    }
+    if (!context.mounted) return;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
