@@ -25,6 +25,7 @@ import '../utils/fast_route.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/epic_receipt_modal.dart';
 import '../widgets/fund_wallet_sheet.dart';
+import '../widgets/ios_native_home_view.dart';
 import '../widgets/purchase_result_sheet.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/startup_popup_dialog.dart';
@@ -1663,6 +1664,163 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => _openScreen(const ReferralScreen()),
         ),
     ];
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final accounts = _getCachedBankAccountsList();
+      final rawTx = _cachedTransactionsData ?? const <dynamic>[];
+      final normalizedTx = _normalizeTransactions(rawTx).take(5).toList();
+      final roleBadge = isDeveloper
+          ? 'DEV'
+          : isAgent
+              ? 'AGENT'
+              : isAdmin
+                  ? 'ADMIN'
+                  : '';
+
+      String txCategory(Map<String, dynamic> tx) {
+        final raw = '${tx['type'] ?? ''} ${tx['service'] ?? ''} ${tx['category'] ?? ''} ${_txTitleFor(tx)}'.toLowerCase();
+        if (raw.contains('data')) return 'data';
+        if (raw.contains('airtime') || raw.contains('vtu')) return 'airtime';
+        if (raw.contains('electric') || raw.contains('power') || raw.contains('meter')) return 'electricity';
+        if (raw.contains('cable') || raw.contains('dstv') || raw.contains('gotv') || raw.contains('startimes')) return 'cable';
+        if (raw.contains('exam') || raw.contains('waec') || raw.contains('neco') || raw.contains('jamb')) return 'exam';
+        return 'general';
+      }
+
+      final txList = [
+        for (int i = 0; i < normalizedTx.length; i++)
+          {
+            'id': (normalizedTx[i]['id'] ?? normalizedTx[i]['reference'] ?? i).toString(),
+            'title': _txTitleFor(normalizedTx[i]),
+            'subtitle': _txSubtitleFor(normalizedTx[i]),
+            'amount': _txAmountLabel(normalizedTx[i]),
+            'date': _txDateLabel(normalizedTx[i]).split(' • ').first,
+            'isCredit': _txIsCredit(normalizedTx[i]),
+            'category': txCategory(normalizedTx[i]),
+          },
+      ];
+
+      final payload = <String, dynamic>{
+        'appName': AppConfig.appName,
+        'appVersion': AppConfig.appVersion,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'firstName': name.split(' ').first,
+        'initials': initials.isNotEmpty ? initials : 'U',
+        'profileImageUrl': profileImageUrl ?? '',
+        'roleBadge': roleBadge,
+        'unreadCount': 0,
+        'balanceFormatted': _formatNaira(balance),
+        'hideBalance': _hideBalance,
+        'balanceDiffText': _showBalanceDiff
+            ? '${_balanceDiff >= 0 ? '+' : '-'}${_formatNaira(_balanceDiff.abs())}'
+            : '',
+        'balanceDiffPositive': _balanceDiff >= 0,
+        'isLoadingWallet': _cachedWalletData == null && _walletFuture != null,
+        'accounts': accounts,
+        'enableData': AppConfig.features.enableData,
+        'enableAirtime': AppConfig.features.enableAirtime,
+        'enableElectricity': AppConfig.features.enableElectricity,
+        'enableCableTv': AppConfig.features.enableCableTv,
+        'enableExamPins': AppConfig.features.enableExamPins,
+        'enableReferrals': AppConfig.features.enableReferrals,
+        'referralCode': referralCode,
+        'updateBannerTitle': (session.optionalUpdateAvailable && !_dismissedUpdateBanner)
+            ? 'New Update Available'
+            : '',
+        'updateBannerMessage': (session.optionalUpdateAvailable && !_dismissedUpdateBanner)
+            ? 'Tap to get the latest ${AppConfig.appName} improvements'
+            : '',
+        'isLoadingTx': _cachedTransactionsData == null && _transactionsFuture != null,
+        'transactions': txList,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Container(
+          color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          child: SafeArea(
+            bottom: false,
+            child: IosNativeHomeView(
+              payload: payload,
+              onRefresh: _refresh,
+              onAction: (action, args) async {
+                switch (action) {
+                  case 'openProfile':
+                    widget.onNavigateTab?.call(3);
+                    break;
+                  case 'openNotifications':
+                    _openNotificationsCenter();
+                    break;
+                  case 'toggleHideBalance':
+                    final next = !_hideBalance;
+                    setState(() => _hideBalance = next);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(_hideBalanceKey, next);
+                    break;
+                  case 'openFundWallet':
+                    if (!context.mounted) return;
+                    FundWalletSheet.show(context, initialAccounts: _getCachedBankAccountsList());
+                    break;
+                  case 'activateAccount':
+                    _showAccountActivationDialog();
+                    break;
+                  case 'openTransfer':
+                    _openScreen(const TransferScreen());
+                    break;
+                  case 'openData':
+                    _openScreen(const DataScreen());
+                    break;
+                  case 'openAirtime':
+                    _openScreen(const AirtimeScreen());
+                    break;
+                  case 'openElectricity':
+                    _openScreen(const ElectricityScreen());
+                    break;
+                  case 'openCable':
+                    _openScreen(const CableScreen());
+                    break;
+                  case 'openExam':
+                    _openScreen(const ExamScreen());
+                    break;
+                  case 'viewAllHistory':
+                    widget.onNavigateTab?.call(2);
+                    break;
+                  case 'openReceipt':
+                    final idx = (args['index'] as num?)?.toInt() ?? -1;
+                    if (idx >= 0 && idx < normalizedTx.length) {
+                      _openReceipt(normalizedTx[idx]);
+                    }
+                    break;
+                  case 'openSupport':
+                    _launchSupport();
+                    break;
+                  case 'openUpdate':
+                    final url = session.appStoreUrl;
+                    final uri = Uri.parse(url);
+                    if (await canLaunchUrl(uri)) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                    break;
+                  case 'shareReferral':
+                    final referralLink = "https://${AppConfig.supportDomain}/register?ref=$referralCode";
+                    final shareMessage =
+                        "Hey! Buy cheap data, airtime, and utility top-ups instantly on ${AppConfig.appName}. Register using my link: $referralLink";
+                    try {
+                      await Share.share(shareMessage, subject: "Join ${AppConfig.appName}");
+                    } catch (_) {
+                      await Clipboard.setData(ClipboardData(text: referralLink));
+                    }
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,

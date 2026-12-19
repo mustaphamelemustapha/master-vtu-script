@@ -24,6 +24,10 @@ import UIKit
       binaryMessenger: messenger
     )
     self.nativeChannel = channel
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NativeHomeViewPlugin") {
+      let homeFactory = NativeHomeViewFactory(messenger: registrar.messenger())
+      registrar.register(homeFactory, withId: "com.vtu.native_ios/home_view")
+    }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "haptic":
@@ -2353,7 +2357,7 @@ private struct NativeAppLockView: View {
   }
 }
 
-private struct NativeBankAccount: Identifiable {
+struct NativeBankAccount: Identifiable {
   let id = UUID()
   let bankName: String
   let accountNumber: String
@@ -2746,5 +2750,1042 @@ private struct NativeSupportSheetView: View {
         }
       }
     }
+  }
+}
+
+
+// MARK: - Native SwiftUI Homepage (PlatformView)
+
+struct NativeHomeTransaction: Identifiable {
+  let id: String
+  let index: Int
+  let title: String
+  let subtitle: String
+  let amount: String
+  let date: String
+  let isCredit: Bool
+  let category: String
+}
+
+struct NativeHomeServiceItem: Identifiable {
+  let id: String
+  let label: String
+  let icon: String
+  let iconColor: Color
+  let bgLight: Color
+  let bgDark: Color
+  let action: String
+}
+
+final class NativeHomeState: ObservableObject {
+  @Published var appName: String = "VTU"
+  @Published var appVersion: String = "1.3.0"
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+
+  @Published var firstName: String = "User"
+  @Published var initials: String = "U"
+  @Published var profileImageUrl: String = ""
+  @Published var roleBadge: String = "" // DEV, AGENT, ADMIN, or ""
+  @Published var unreadCount: Int = 0
+
+  @Published var balanceFormatted: String = "₦0.00"
+  @Published var hideBalance: Bool = false
+  @Published var balanceDiffText: String = ""
+  @Published var balanceDiffPositive: Bool = true
+  @Published var isLoadingWallet: Bool = false
+
+  @Published var accounts: [NativeBankAccount] = []
+  @Published var activeAccountIndex: Int = 0
+
+  @Published var enableData: Bool = true
+  @Published var enableAirtime: Bool = true
+  @Published var enableElectricity: Bool = true
+  @Published var enableCableTv: Bool = true
+  @Published var enableExamPins: Bool = false
+  @Published var enableReferrals: Bool = false
+  @Published var referralCode: String = ""
+
+  @Published var updateBannerTitle: String = ""
+  @Published var updateBannerMessage: String = ""
+
+  @Published var isLoadingTx: Bool = false
+  @Published var transactions: [NativeHomeTransaction] = []
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  var activeAccount: NativeBankAccount? {
+    guard !accounts.isEmpty else { return nil }
+    return accounts[activeAccountIndex % accounts.count]
+  }
+
+  var quickServices: [NativeHomeServiceItem] {
+    var items: [NativeHomeServiceItem] = []
+    if enableData {
+      items.append(NativeHomeServiceItem(
+        id: "data",
+        label: "Data",
+        icon: "wifi",
+        iconColor: Color(hexString: "#1D61F2"),
+        bgLight: Color(hexString: "#EFF6FF"),
+        bgDark: Color(hexString: "#1D61F2").opacity(0.20),
+        action: "openData"
+      ))
+    }
+    if enableAirtime {
+      items.append(NativeHomeServiceItem(
+        id: "airtime",
+        label: "Airtime",
+        icon: "iphone",
+        iconColor: Color(hexString: "#16A34A"),
+        bgLight: Color(hexString: "#F0FDF4"),
+        bgDark: Color(hexString: "#16A34A").opacity(0.20),
+        action: "openAirtime"
+      ))
+    }
+    if enableElectricity {
+      items.append(NativeHomeServiceItem(
+        id: "electricity",
+        label: "Electricity",
+        icon: "bolt.fill",
+        iconColor: Color(hexString: "#EA580C"),
+        bgLight: Color(hexString: "#FFF7ED"),
+        bgDark: Color(hexString: "#EA580C").opacity(0.20),
+        action: "openElectricity"
+      ))
+    }
+    if enableCableTv {
+      items.append(NativeHomeServiceItem(
+        id: "cable",
+        label: "Cable TV",
+        icon: "tv.fill",
+        iconColor: Color(hexString: "#7C3AED"),
+        bgLight: Color(hexString: "#F5F3FF"),
+        bgDark: Color(hexString: "#7C3AED").opacity(0.20),
+        action: "openCable"
+      ))
+    }
+    if enableExamPins && items.count < 4 {
+      items.append(NativeHomeServiceItem(
+        id: "exam",
+        label: "Exam PINs",
+        icon: "graduationcap.fill",
+        iconColor: Color(hexString: "#DC2626"),
+        bgLight: Color(hexString: "#FEF2F2"),
+        bgDark: Color(hexString: "#DC2626").opacity(0.20),
+        action: "openExam"
+      ))
+    }
+    return items
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["appName"] as? String { appName = v }
+    if let v = dict["appVersion"] as? String { appVersion = v }
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+
+    if let v = dict["firstName"] as? String, !v.isEmpty { firstName = v }
+    if let v = dict["initials"] as? String, !v.isEmpty { initials = v }
+    if let v = dict["profileImageUrl"] as? String { profileImageUrl = v }
+    if let v = dict["roleBadge"] as? String { roleBadge = v }
+    if let v = dict["unreadCount"] as? Int { unreadCount = v }
+
+    if let v = dict["balanceFormatted"] as? String { balanceFormatted = v }
+    if let v = dict["hideBalance"] as? Bool { hideBalance = v }
+    if let v = dict["balanceDiffText"] as? String { balanceDiffText = v }
+    if let v = dict["balanceDiffPositive"] as? Bool { balanceDiffPositive = v }
+    if let v = dict["isLoadingWallet"] as? Bool { isLoadingWallet = v }
+
+    if let rawAccounts = dict["accounts"] as? [[String: Any]] {
+      accounts = rawAccounts.compactMap { item in
+        let bank = (item["bank_name"] as? String ?? "Bank").trimmingCharacters(in: .whitespacesAndNewlines)
+        let num = (item["account_number"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = (item["account_name"] as? String ?? appName).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !num.isEmpty else { return nil }
+        return NativeBankAccount(bankName: bank, accountNumber: num, accountName: name)
+      }
+      if activeAccountIndex >= accounts.count { activeAccountIndex = 0 }
+    }
+
+    if let v = dict["enableData"] as? Bool { enableData = v }
+    if let v = dict["enableAirtime"] as? Bool { enableAirtime = v }
+    if let v = dict["enableElectricity"] as? Bool { enableElectricity = v }
+    if let v = dict["enableCableTv"] as? Bool { enableCableTv = v }
+    if let v = dict["enableExamPins"] as? Bool { enableExamPins = v }
+    if let v = dict["enableReferrals"] as? Bool { enableReferrals = v }
+    if let v = dict["referralCode"] as? String { referralCode = v }
+
+    if let v = dict["updateBannerTitle"] as? String { updateBannerTitle = v }
+    if let v = dict["updateBannerMessage"] as? String { updateBannerMessage = v }
+
+    if let v = dict["isLoadingTx"] as? Bool { isLoadingTx = v }
+    if let rawTx = dict["transactions"] as? [[String: Any]] {
+      transactions = rawTx.enumerated().map { idx, item in
+        let id = (item["id"] as? String) ?? "\(idx)"
+        return NativeHomeTransaction(
+          id: id,
+          index: idx,
+          title: (item["title"] as? String) ?? "Transaction",
+          subtitle: (item["subtitle"] as? String) ?? "",
+          amount: (item["amount"] as? String) ?? "₦0",
+          date: (item["date"] as? String) ?? "",
+          isCredit: (item["isCredit"] as? Bool) ?? false,
+          category: (item["category"] as? String) ?? "general"
+        )
+      }
+    }
+  }
+}
+
+final class NativeHomeViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect,
+    viewIdentifier viewId: Int64,
+    arguments args: Any?
+  ) -> FlutterPlatformView {
+    return NativeHomePlatformView(
+      frame: frame,
+      viewId: viewId,
+      arguments: args,
+      messenger: messenger
+    )
+  }
+}
+
+final class NativeHomePlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeHomeState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeHomeView>
+
+  init(
+    frame: CGRect,
+    viewId: Int64,
+    arguments args: Any?,
+    messenger: FlutterBinaryMessenger
+  ) {
+    self.channel = FlutterMethodChannel(
+      name: "com.vtu.native_ios/home_view_\(viewId)",
+      binaryMessenger: messenger
+    )
+    if let dict = args as? [String: Any] {
+      self.state.apply(dict)
+    }
+
+    let capturedChannel = self.channel
+    let rootView = NativeHomeView(
+      state: self.state,
+      onAction: { action, extra in
+        var payload = extra
+        payload["name"] = action
+        capturedChannel.invokeMethod("action", arguments: payload)
+      },
+      onRefresh: {
+        await withCheckedContinuation { continuation in
+          capturedChannel.invokeMethod("refresh", arguments: nil) { _ in
+            continuation.resume()
+          }
+        }
+      }
+    )
+
+    self.hostingController = UIHostingController(rootView: rootView)
+    super.init()
+
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.22)) {
+            self?.state.apply(dict)
+          }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView {
+    return hostingController.view
+  }
+}
+
+private struct NativeSpringButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+      .opacity(configuration.isPressed ? 0.92 : 1.0)
+      .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
+  }
+}
+
+struct NativeHomeView: View {
+  @ObservedObject var state: NativeHomeState
+  let onAction: (String, [String: Any]) -> Void
+  let onRefresh: () async -> Void
+
+  @State private var copiedAccount: Bool = false
+
+  private var bgColor: Color {
+    state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7")
+  }
+
+  private var cardBg: Color {
+    state.isDark ? Color(hexString: "#172033") : Color.white
+  }
+
+  private var hairline: Color {
+    state.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
+  }
+
+  private var primaryText: Color {
+    state.isDark ? Color.white : Color(hexString: "#0F172A")
+  }
+
+  private var secondaryText: Color {
+    state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B")
+  }
+
+  var body: some View {
+    ZStack(alignment: .top) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        headerBar
+          .padding(.horizontal, 16)
+          .padding(.top, 8)
+          .padding(.bottom, 10)
+          .background(bgColor.opacity(0.95))
+
+        ScrollView(.vertical, showsIndicators: false) {
+          LazyVStack(spacing: 16) {
+            if !state.updateBannerTitle.isEmpty {
+              updateBannerCard
+            }
+
+            walletHeroCard
+
+            if !state.quickServices.isEmpty {
+              quickServicesCard
+            }
+
+            if state.enableReferrals && !state.referralCode.isEmpty {
+              referralCard
+            }
+
+            recentTransactionsSection
+
+            supportCard
+
+            Text("\(state.appName) v\(state.appVersion) • SECURE & TRUSTED")
+              .font(.system(size: 10, weight: .bold, design: .rounded))
+              .tracking(1.1)
+              .foregroundColor(secondaryText.opacity(0.55))
+              .padding(.top, 4)
+
+            Spacer().frame(height: 104)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+        }
+        .refreshable {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          await onRefresh()
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  // MARK: - Header
+
+  private var headerBar: some View {
+    HStack(spacing: 12) {
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openProfile", [:])
+      } label: {
+        ZStack {
+          Circle()
+            .fill(
+              LinearGradient(
+                colors: [state.accent, state.accent.opacity(0.78)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+              )
+            )
+            .frame(width: 44, height: 44)
+          if let url = URL(string: state.profileImageUrl), !state.profileImageUrl.isEmpty {
+            AsyncImage(url: url) { image in
+              image.resizable().scaledToFill()
+            } placeholder: {
+              Text(state.initials)
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(Circle())
+          } else {
+            Text(state.initials)
+              .font(.system(size: 16, weight: .bold, design: .rounded))
+              .foregroundColor(.white)
+          }
+        }
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Hi, \(state.firstName)")
+          .font(.system(size: 19, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .lineLimit(1)
+
+        HStack(spacing: 4) {
+          Text(roleSubtitle)
+            .font(.system(size: 12, weight: .semibold, design: .rounded))
+            .foregroundColor(secondaryText)
+            .lineLimit(1)
+
+          Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: 11))
+            .foregroundColor(roleColor)
+
+          if !state.roleBadge.isEmpty {
+            Text(state.roleBadge)
+              .font(.system(size: 8.5, weight: .black, design: .rounded))
+              .foregroundColor(roleColor)
+              .padding(.horizontal, 5)
+              .padding(.vertical, 1.5)
+              .background(roleColor.opacity(0.14))
+              .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+          }
+        }
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openNotifications", [:])
+      } label: {
+        ZStack(alignment: .topTrailing) {
+          Circle()
+            .fill(cardBg)
+            .frame(width: 40, height: 40)
+            .overlay(Circle().stroke(hairline, lineWidth: 1))
+            .shadow(color: .black.opacity(state.isDark ? 0.25 : 0.05), radius: 8, y: 2)
+            .overlay(
+              Image(systemName: "bell.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(primaryText)
+            )
+
+          if state.unreadCount > 0 {
+            Text(state.unreadCount > 9 ? "9+" : "\(state.unreadCount)")
+              .font(.system(size: 9.5, weight: .bold))
+              .foregroundColor(.white)
+              .padding(.horizontal, 4.5)
+              .padding(.vertical, 1.5)
+              .background(Color.red)
+              .clipShape(Capsule())
+              .offset(x: 3, y: -3)
+          }
+        }
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  private var roleSubtitle: String {
+    switch state.roleBadge {
+    case "DEV": return "\(state.appName) Developer"
+    case "AGENT": return "\(state.appName) Agent"
+    case "ADMIN": return "\(state.appName) Admin"
+    default: return state.appName
+    }
+  }
+
+  private var roleColor: Color {
+    switch state.roleBadge {
+    case "AGENT": return Color(hexString: "#F59E0B")
+    case "ADMIN": return Color(hexString: "#8B5CF6")
+    default: return state.accent
+    }
+  }
+
+  // MARK: - Optional Update Banner
+
+  private var updateBannerCard: some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      onAction("openUpdate", [:])
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: "sparkles")
+          .font(.system(size: 16, weight: .bold))
+          .foregroundColor(.white)
+          .frame(width: 34, height: 34)
+          .background(state.accent)
+          .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        VStack(alignment: .leading, spacing: 2) {
+          Text(state.updateBannerTitle)
+            .font(.system(size: 13.5, weight: .bold, design: .rounded))
+            .foregroundColor(primaryText)
+          if !state.updateBannerMessage.isEmpty {
+            Text(state.updateBannerMessage)
+              .font(.system(size: 11.5))
+              .foregroundColor(secondaryText)
+              .lineLimit(1)
+          }
+        }
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.system(size: 12, weight: .bold))
+          .foregroundColor(secondaryText)
+      }
+      .padding(14)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(state.accent.opacity(0.22), lineWidth: 1))
+    }
+    .buttonStyle(NativeSpringButtonStyle())
+  }
+
+  // MARK: - Wallet Hero Card
+
+  private var walletHeroCard: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 6) {
+          HStack(spacing: 6) {
+            Text("AVAILABLE BALANCE")
+              .font(.system(size: 10.5, weight: .bold, design: .rounded))
+              .tracking(0.8)
+              .foregroundColor(secondaryText)
+
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("toggleHideBalance", [:])
+            } label: {
+              Image(systemName: state.hideBalance ? "eye.slash.fill" : "eye.fill")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundColor(secondaryText)
+            }
+          }
+
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(state.hideBalance ? "••••••" : state.balanceFormatted)
+              .font(.system(size: 31, weight: .heavy, design: .rounded))
+              .monospacedDigit()
+              .foregroundColor(primaryText)
+              .minimumScaleFactor(0.7)
+              .lineLimit(1)
+
+            if !state.balanceDiffText.isEmpty && !state.hideBalance {
+              Text(state.balanceDiffText)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundColor(state.balanceDiffPositive ? .green : .red)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background((state.balanceDiffPositive ? Color.green : Color.red).opacity(0.14))
+                .clipShape(Capsule())
+                .transition(.scale.combined(with: .opacity))
+            }
+          }
+        }
+
+        Spacer()
+
+        if state.isLoadingWallet {
+          ProgressView()
+            .scaleEffect(0.8)
+        }
+      }
+
+      if let acc = state.activeAccount {
+        virtualAccountCard(acc)
+      } else {
+        activateAccountCard
+      }
+
+      HStack(spacing: 12) {
+        Button {
+          UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+          onAction("openFundWallet", [:])
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "plus")
+              .font(.system(size: 14, weight: .bold))
+            Text("Add Money")
+              .font(.system(size: 14, weight: .bold, design: .rounded))
+          }
+          .foregroundColor(.white)
+          .frame(maxWidth: .infinity)
+          .frame(height: 46)
+          .background(
+            LinearGradient(
+              colors: [state.accent, state.accent.opacity(0.85)],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            )
+          )
+          .clipShape(Capsule())
+          .shadow(color: state.accent.opacity(0.28), radius: 10, y: 4)
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction("openTransfer", [:])
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "paperplane.fill")
+              .font(.system(size: 13, weight: .semibold))
+            Text("Transfer")
+              .font(.system(size: 14, weight: .bold, design: .rounded))
+          }
+          .foregroundColor(state.accent)
+          .frame(maxWidth: .infinity)
+          .frame(height: 46)
+          .background(state.accent.opacity(state.isDark ? 0.18 : 0.10))
+          .clipShape(Capsule())
+          .overlay(Capsule().stroke(state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+    }
+    .padding(18)
+    .background(cardBg)
+    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(hairline, lineWidth: 1))
+    .shadow(color: .black.opacity(state.isDark ? 0.30 : 0.045), radius: 16, y: 6)
+  }
+
+  private func bankBadgeColors(for bankName: String) -> (String, Color, Color) {
+    let lower = bankName.lowercased()
+    if lower.contains("palmpay") {
+      return ("PalmPay", Color(hexString: "#7E22CE"), Color(hexString: "#F3E8FF"))
+    } else if lower.contains("moniepoint") || lower.contains("monnify") {
+      return ("Moniepoint", Color(hexString: "#1D4ED8"), Color(hexString: "#EFF6FF"))
+    } else if lower.contains("safehaven") || lower.contains("safe haven") {
+      return ("Safe Haven", Color(hexString: "#047857"), Color(hexString: "#ECFDF5"))
+    } else if lower.contains("9psb") || lower.contains("9 payment") {
+      return ("9PSB", Color(hexString: "#BE123C"), Color(hexString: "#FFF1F2"))
+    } else if lower.contains("titan") || lower.contains("paystack") {
+      return ("Paystack Titan", Color(hexString: "#0284C7"), Color(hexString: "#F0F9FF"))
+    }
+    let short = bankName.split(separator: " ").first.map(String.init) ?? bankName
+    return (short, Color(hexString: "#475569"), Color(hexString: "#F1F5F9"))
+  }
+
+  private func formatAccountNumber(_ num: String) -> String {
+    let digits = num.filter { $0.isNumber }
+    if digits.count == 10 {
+      let a = digits.prefix(3)
+      let b = digits.dropFirst(3).prefix(3)
+      let c = digits.dropFirst(6)
+      return "\(a) \(b) \(c)"
+    }
+    return num
+  }
+
+  private func virtualAccountCard(_ acc: NativeBankAccount) -> some View {
+    let (shortName, fg, bgLight) = bankBadgeColors(for: acc.bankName)
+    let badgeBg = state.isDark ? fg.opacity(0.24) : bgLight
+    let badgeFg = state.isDark ? fg.opacity(0.95) : fg
+
+    return VStack(alignment: .leading, spacing: 10) {
+      HStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: 3) {
+          Text("VIRTUAL ACCOUNT NUMBER")
+            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+            .tracking(0.8)
+            .foregroundColor(secondaryText)
+
+          HStack(spacing: 8) {
+            Text(formatAccountNumber(acc.accountNumber))
+              .font(.system(size: 18.5, weight: .heavy, design: .monospaced))
+              .foregroundColor(primaryText)
+
+            Button {
+              UIPasteboard.general.string = acc.accountNumber
+              UINotificationFeedbackGenerator().notificationOccurred(.success)
+              withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                copiedAccount = true
+              }
+              DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                withAnimation { copiedAccount = false }
+              }
+              onAction("copiedAccount", ["accountNumber": acc.accountNumber])
+            } label: {
+              Image(systemName: copiedAccount ? "checkmark.circle.fill" : "doc.on.doc")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(copiedAccount ? .green : state.accent)
+            }
+          }
+        }
+
+        Spacer()
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          if state.accounts.count > 1 {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+              state.activeAccountIndex = (state.activeAccountIndex + 1) % state.accounts.count
+            }
+          } else {
+            onAction("openFundWallet", [:])
+          }
+        } label: {
+          HStack(spacing: 5) {
+            Circle()
+              .fill(badgeFg)
+              .frame(width: 6.5, height: 6.5)
+            Text(shortName)
+              .font(.system(size: 11.5, weight: .bold, design: .rounded))
+              .foregroundColor(badgeFg)
+            if state.accounts.count > 1 {
+              Image(systemName: "arrow.left.arrow.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(badgeFg)
+            }
+          }
+          .padding(.horizontal, 10)
+          .padding(.vertical, 6)
+          .background(badgeBg)
+          .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+
+      Divider().opacity(0.45)
+
+      HStack {
+        Text("BANK: ")
+          .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+          .foregroundColor(secondaryText)
+        + Text(acc.bankName)
+          .font(.system(size: 10.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+
+        Spacer()
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction("openFundWallet", [:])
+        } label: {
+          HStack(spacing: 3) {
+            Text(state.accounts.count > 1 ? "All banks (\(state.accounts.count))" : "Instant credit")
+              .font(.system(size: 10.5, weight: .bold, design: .rounded))
+            Image(systemName: "arrow.right")
+              .font(.system(size: 9.5, weight: .bold))
+          }
+          .foregroundColor(state.accent)
+        }
+      }
+      .lineLimit(1)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .background(state.isDark ? Color(hexString: "#0F172A").opacity(0.65) : Color(hexString: "#F8FAFC"))
+    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(hairline, lineWidth: 1))
+  }
+
+  private var activateAccountCard: some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      onAction("activateAccount", [:])
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: "building.columns.fill")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(Color(hexString: "#D97706"))
+          .frame(width: 38, height: 38)
+          .background(Color(hexString: "#F59E0B").opacity(0.15))
+          .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Activate Virtual Account")
+            .font(.system(size: 13.5, weight: .bold, design: .rounded))
+            .foregroundColor(primaryText)
+          Text("Tap to link BVN/NIN for automated funding")
+            .font(.system(size: 11))
+            .foregroundColor(secondaryText)
+        }
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.system(size: 12, weight: .bold))
+          .foregroundColor(secondaryText)
+      }
+      .padding(12)
+      .background(state.isDark ? Color(hexString: "#0F172A").opacity(0.6) : Color(hexString: "#F1F5F9"))
+      .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+    }
+    .buttonStyle(NativeSpringButtonStyle())
+  }
+
+  // MARK: - Quick Services
+
+  private var quickServicesCard: some View {
+    HStack(spacing: 8) {
+      ForEach(state.quickServices) { item in
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction(item.action, [:])
+        } label: {
+          VStack(spacing: 8) {
+            ZStack {
+              RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(state.isDark ? item.bgDark : item.bgLight)
+                .frame(width: 52, height: 52)
+              Image(systemName: item.icon)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundColor(item.iconColor)
+            }
+            Text(item.label)
+              .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+              .foregroundColor(primaryText)
+              .lineLimit(1)
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 6)
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+    }
+    .padding(.vertical, 10)
+    .padding(.horizontal, 10)
+    .background(cardBg)
+    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(hairline, lineWidth: 1))
+    .shadow(color: .black.opacity(state.isDark ? 0.25 : 0.035), radius: 12, y: 4)
+  }
+
+  // MARK: - Referral Banner
+
+  private var referralCard: some View {
+    HStack(spacing: 12) {
+      ZStack {
+        Circle()
+          .fill(state.accent.opacity(0.12))
+          .frame(width: 38, height: 38)
+        Image(systemName: "person.2.fill")
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundColor(state.accent)
+      }
+
+      Text("Invite friends & earn bonus")
+        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+        .foregroundColor(primaryText)
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("shareReferral", [:])
+      } label: {
+        Text("Share Link")
+          .font(.system(size: 12, weight: .bold, design: .rounded))
+          .foregroundColor(.white)
+          .padding(.horizontal, 14)
+          .frame(height: 34)
+          .background(state.accent)
+          .clipShape(Capsule())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+    .padding(14)
+    .background(cardBg)
+    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(hairline, lineWidth: 1))
+    .shadow(color: .black.opacity(state.isDark ? 0.2 : 0.03), radius: 10, y: 3)
+  }
+
+  // MARK: - Purchase History
+
+  private var recentTransactionsSection: some View {
+    VStack(spacing: 10) {
+      HStack {
+        Text("Purchase History")
+          .font(.system(size: 16.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+        Spacer()
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction("viewAllHistory", [:])
+        } label: {
+          Text("View All")
+            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+            .foregroundColor(state.accent)
+        }
+      }
+      .padding(.horizontal, 4)
+
+      if state.transactions.isEmpty {
+        VStack(spacing: 10) {
+          if state.isLoadingTx {
+            ProgressView()
+          } else {
+            Image(systemName: "clock.arrow.circlepath")
+              .font(.system(size: 26))
+              .foregroundColor(secondaryText.opacity(0.6))
+            Text("No transactions yet")
+              .font(.system(size: 13.5, weight: .medium, design: .rounded))
+              .foregroundColor(secondaryText)
+          }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 30)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(hairline, lineWidth: 1))
+      } else {
+        VStack(spacing: 0) {
+          ForEach(Array(state.transactions.prefix(5).enumerated()), id: \.element.id) { idx, tx in
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("openReceipt", ["index": tx.index])
+            } label: {
+              HStack(spacing: 12) {
+                txIconBadge(for: tx)
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                  Text(tx.title)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                  Text(tx.subtitle.isEmpty ? tx.date : "\(tx.subtitle) • \(tx.date)")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                Text(tx.amount)
+                  .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(tx.isCredit ? Color(hexString: "#16A34A") : primaryText)
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 12)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if idx < min(state.transactions.count, 5) - 1 {
+              Divider()
+                .padding(.leading, 64)
+                .padding(.trailing, 14)
+                .opacity(state.isDark ? 0.25 : 0.6)
+            }
+          }
+        }
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(state.isDark ? 0.2 : 0.03), radius: 12, y: 4)
+      }
+    }
+  }
+
+  private func txIconBadge(for tx: NativeHomeTransaction) -> some View {
+    let icon: String
+    let tint: Color
+    if tx.isCredit {
+      icon = "arrow.down.left"
+      tint = Color(hexString: "#16A34A")
+    } else {
+      switch tx.category {
+      case "data":
+        icon = "wifi"
+        tint = Color(hexString: "#2563EB")
+      case "airtime":
+        icon = "iphone"
+        tint = Color(hexString: "#059669")
+      case "electricity":
+        icon = "bolt.fill"
+        tint = Color(hexString: "#EA580C")
+      case "cable":
+        icon = "tv.fill"
+        tint = Color(hexString: "#7C3AED")
+      case "exam":
+        icon = "graduationcap.fill"
+        tint = Color(hexString: "#DC2626")
+      default:
+        icon = "arrow.up.right"
+        tint = Color(hexString: "#64748B")
+      }
+    }
+    return ZStack {
+      Circle()
+        .fill(tint.opacity(state.isDark ? 0.20 : 0.12))
+        .frame(width: 40, height: 40)
+      Image(systemName: icon)
+        .font(.system(size: 15, weight: .bold))
+        .foregroundColor(tint)
+    }
+  }
+
+  // MARK: - Support Card
+
+  private var supportCard: some View {
+    HStack(spacing: 14) {
+      ZStack {
+        Circle()
+          .fill(Color(hexString: "#0EA5E9"))
+          .frame(width: 44, height: 44)
+        Image(systemName: "headphones")
+          .font(.system(size: 18, weight: .bold))
+          .foregroundColor(.white)
+      }
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Need any help?")
+          .font(.system(size: 14.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+        Text("We are here for you 24/7")
+          .font(.system(size: 12))
+          .foregroundColor(secondaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openSupport", [:])
+      } label: {
+        Text("Chat now")
+          .font(.system(size: 12.5, weight: .bold, design: .rounded))
+          .foregroundColor(state.accent)
+          .padding(.horizontal, 14)
+          .frame(height: 36)
+          .background(state.accent.opacity(0.12))
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+    .padding(16)
+    .background(state.isDark ? Color.white.opacity(0.04) : cardBg.opacity(0.85))
+    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(hairline, lineWidth: 1))
   }
 }
