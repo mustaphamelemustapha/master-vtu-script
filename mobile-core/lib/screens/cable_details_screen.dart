@@ -420,32 +420,22 @@ class _CableDetailsScreenState extends State<CableDetailsScreen> {
     final smartcard = _smartcardCtrl.text.trim();
     final providerColor = _getProviderColor(widget.provider.id);
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => EpicPurchaseSummary(
-        title: 'Confirm Cable TV',
-        subtitle: 'Review your cable subscription details',
-        amount: amount.toStringAsFixed(2),
-        primaryColor: providerColor,
-        headerIcon: Icons.tv_rounded,
-        items: [
-          SummaryItem(label: 'Provider', value: widget.provider.name, icon: Icons.live_tv_rounded),
-          SummaryItem(label: 'Smartcard / IUC', value: smartcard, icon: Icons.credit_card_rounded),
-          if (_verifiedCustomerName.isNotEmpty)
-            SummaryItem(label: 'Customer Name', value: _verifiedCustomerName, icon: Icons.person_rounded),
-          SummaryItem(label: 'Package', value: _selectedPackageName, icon: Icons.subscriptions_rounded),
-        ],
-        onProceedPin: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodPin);
-        },
-        onProceedBiometric: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodBiometric);
-        },
-      ),
+    EpicPurchaseSummary.show(
+      context,
+      title: 'Confirm Cable TV',
+      subtitle: 'Review your cable subscription details',
+      amount: '₦${amount.toStringAsFixed(2)}',
+      primaryColor: providerColor,
+      headerIcon: Icons.tv_rounded,
+      items: [
+        SummaryItem(label: 'Provider', value: widget.provider.name, icon: Icons.live_tv_rounded),
+        SummaryItem(label: 'Smartcard / IUC', value: smartcard, icon: Icons.credit_card_rounded),
+        if (_verifiedCustomerName.isNotEmpty)
+          SummaryItem(label: 'Customer Name', value: _verifiedCustomerName, icon: Icons.person_rounded),
+        SummaryItem(label: 'Package', value: _selectedPackageName, icon: Icons.subscriptions_rounded),
+      ],
+      onProceedPin: () => _submit(authMethod: PurchaseAuthService.methodPin),
+      onProceedBiometric: () => _submit(authMethod: PurchaseAuthService.methodBiometric),
     );
   }
 

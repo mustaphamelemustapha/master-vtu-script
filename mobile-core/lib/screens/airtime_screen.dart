@@ -982,30 +982,20 @@ class _AirtimeAmountScreenState extends State<AirtimeAmountScreen> {
 
     FocusScope.of(context).unfocus();
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => EpicPurchaseSummary(
-        title: 'Confirm Airtime',
-        subtitle: 'Please review your airtime purchase details below',
-        amount: '₦${amount.toStringAsFixed(2)}',
-        primaryColor: _getNetworkColor(widget.network, context),
-        headerIcon: Icons.phone_in_talk_rounded,
-        items: [
-          SummaryItem(label: 'Network', value: widget.network.toUpperCase(), icon: Icons.cell_tower_rounded),
-          SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
-          SummaryItem(label: 'Recharge Type', value: 'Airtime', icon: Icons.attach_money_rounded),
-        ],
-        onProceedPin: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodPin);
-        },
-        onProceedBiometric: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodBiometric);
-        },
-      ),
+    EpicPurchaseSummary.show(
+      context,
+      title: 'Confirm Airtime',
+      subtitle: 'Please review your airtime purchase details below',
+      amount: '₦${amount.toStringAsFixed(2)}',
+      primaryColor: _getNetworkColor(widget.network, context),
+      headerIcon: Icons.phone_in_talk_rounded,
+      items: [
+        SummaryItem(label: 'Network', value: widget.network.toUpperCase(), icon: Icons.cell_tower_rounded),
+        SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
+        SummaryItem(label: 'Recharge Type', value: 'Airtime', icon: Icons.attach_money_rounded),
+      ],
+      onProceedPin: () => _submit(authMethod: PurchaseAuthService.methodPin),
+      onProceedBiometric: () => _submit(authMethod: PurchaseAuthService.methodBiometric),
     );
   }
 

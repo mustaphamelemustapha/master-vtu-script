@@ -424,38 +424,28 @@ class _ExamScreenState extends State<ExamScreen> {
     final unitPrice = _getPackageUnitAmount(_selectedPackage);
     final total = unitPrice * _quantity;
     
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) => EpicPurchaseSummary(
-        title: 'Confirm Exam PIN',
-        subtitle: 'Please review your exam PIN request below',
-        amount: (_selectedPackage != null && _packages.isNotEmpty)
-            ? _formatCurrency(total)
-            : '$_quantity PIN(s)',
-        primaryColor: _getExamColor(_exam),
-        headerIcon: Icons.school_rounded,
-        items: [
-          SummaryItem(label: 'Exam Board', value: _exam.toUpperCase(), icon: Icons.assignment_rounded),
-          if (_selectedPackage != null && _packages.isNotEmpty)
-            SummaryItem(
-              label: 'Package',
-              value: _packages.firstWhere((p) => p['code'].toString() == _selectedPackage, orElse: () => {'name': _selectedPackage})['name'].toString(),
-              icon: Icons.confirmation_num_rounded,
-            ),
-          SummaryItem(label: 'Quantity', value: '$_quantity', icon: Icons.numbers_rounded),
-          if (phone.isNotEmpty) SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
-        ],
-        onProceedPin: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodPin);
-        },
-        onProceedBiometric: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodBiometric);
-        },
-      ),
+    EpicPurchaseSummary.show(
+      context,
+      title: 'Confirm Exam PIN',
+      subtitle: 'Please review your exam PIN request below',
+      amount: (_selectedPackage != null && _packages.isNotEmpty)
+          ? _formatCurrency(total)
+          : '$_quantity PIN(s)',
+      primaryColor: _getExamColor(_exam),
+      headerIcon: Icons.school_rounded,
+      items: [
+        SummaryItem(label: 'Exam Board', value: _exam.toUpperCase(), icon: Icons.assignment_rounded),
+        if (_selectedPackage != null && _packages.isNotEmpty)
+          SummaryItem(
+            label: 'Package',
+            value: _packages.firstWhere((p) => p['code'].toString() == _selectedPackage, orElse: () => {'name': _selectedPackage})['name'].toString(),
+            icon: Icons.confirmation_num_rounded,
+          ),
+        SummaryItem(label: 'Quantity', value: '$_quantity', icon: Icons.numbers_rounded),
+        if (phone.isNotEmpty) SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
+      ],
+      onProceedPin: () => _submit(authMethod: PurchaseAuthService.methodPin),
+      onProceedBiometric: () => _submit(authMethod: PurchaseAuthService.methodBiometric),
     );
   }
 

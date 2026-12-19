@@ -77,15 +77,21 @@ class EpicPurchaseSummary extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => EpicPurchaseSummary(
+      builder: (sheetCtx) => EpicPurchaseSummary(
         title: title,
         subtitle: subtitle,
         amount: amount,
         primaryColor: primaryColor,
         headerIcon: headerIcon,
         items: items,
-        onProceedPin: onProceedPin,
-        onProceedBiometric: onProceedBiometric,
+        onProceedPin: () {
+          Navigator.pop(sheetCtx);
+          return onProceedPin();
+        },
+        onProceedBiometric: () {
+          Navigator.pop(sheetCtx);
+          return onProceedBiometric();
+        },
       ),
     );
   }

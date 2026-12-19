@@ -82,5 +82,13 @@
 	<string>This app requires access to your camera to let you take a profile picture.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app requires microphone access when capturing videos.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+		<string>tel</string>
+		<string>mailto</string>
+		<string>https</string>
+		<string>http</string>
+	</array>
 </dict>
 </plist>

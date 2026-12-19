@@ -255,32 +255,22 @@ class _ElectricityAmountScreenState extends State<ElectricityAmountScreen> {
 
     FocusScope.of(context).unfocus();
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => EpicPurchaseSummary(
-        title: 'Confirm Electricity',
-        subtitle: 'Please review your electricity purchase details below',
-        amount: '₦${amount.toStringAsFixed(2)}',
-        primaryColor: Theme.of(context).primaryColor,
-        headerIcon: Icons.electrical_services,
-        items: [
-          SummaryItem(label: 'Provider', value: widget.provider.name, icon: Icons.business),
-          SummaryItem(label: 'Meter Number', value: widget.meterNumber, icon: Icons.speed),
-          SummaryItem(label: 'Customer', value: widget.customerName, icon: Icons.person),
-          SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
-          SummaryItem(label: 'Amount', value: '₦${amount.toStringAsFixed(2)}', icon: Icons.attach_money),
-        ],
-        onProceedPin: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodPin);
-        },
-        onProceedBiometric: () {
-          Navigator.pop(context);
-          _submit(authMethod: PurchaseAuthService.methodBiometric);
-        },
-      ),
+    EpicPurchaseSummary.show(
+      context,
+      title: 'Confirm Electricity',
+      subtitle: 'Please review your electricity purchase details below',
+      amount: '₦${amount.toStringAsFixed(2)}',
+      primaryColor: Theme.of(context).primaryColor,
+      headerIcon: Icons.electrical_services,
+      items: [
+        SummaryItem(label: 'Provider', value: widget.provider.name, icon: Icons.business),
+        SummaryItem(label: 'Meter Number', value: widget.meterNumber, icon: Icons.speed),
+        SummaryItem(label: 'Customer', value: widget.customerName, icon: Icons.person),
+        SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
+        SummaryItem(label: 'Amount', value: '₦${amount.toStringAsFixed(2)}', icon: Icons.attach_money),
+      ],
+      onProceedPin: () => _submit(authMethod: PurchaseAuthService.methodPin),
+      onProceedBiometric: () => _submit(authMethod: PurchaseAuthService.methodBiometric),
     );
   }
 

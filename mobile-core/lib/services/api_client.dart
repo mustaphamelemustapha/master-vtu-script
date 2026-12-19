@@ -194,7 +194,15 @@ class ApiClient {
             .timeout(timeout ?? _timeout),
       );
       _log('API RESP [$path]: ${resp.statusCode}');
-      return _decode(resp, path);
+      final decoded = _decode(resp, path);
+      if (path.contains('/data/') ||
+          path.contains('/airtime') ||
+          path.contains('/services/') ||
+          path.contains('/wallet/')) {
+        invalidate('/wallet/me');
+        invalidate('/transactions/me');
+      }
+      return decoded;
     } on TimeoutException catch (e) {
       _log('API ERR [$path]: Timeout - $e');
       throw ApiException(
@@ -235,7 +243,15 @@ class ApiClient {
             .timeout(_timeout),
       );
       _log('API RESP [$path]: ${resp.statusCode}');
-      return _decode(resp, path);
+      final decoded = _decode(resp, path);
+      if (path.contains('/data/') ||
+          path.contains('/airtime') ||
+          path.contains('/services/') ||
+          path.contains('/wallet/')) {
+        invalidate('/wallet/me');
+        invalidate('/transactions/me');
+      }
+      return decoded;
     } on TimeoutException catch (e) {
       _log('API ERR [$path]: Timeout - $e');
       throw ApiException(
@@ -276,7 +292,15 @@ class ApiClient {
             .timeout(_timeout),
       );
       _log('API RESP [$path]: ${resp.statusCode}');
-      return _decode(resp, path);
+      final decoded = _decode(resp, path);
+      if (path.contains('/data/') ||
+          path.contains('/airtime') ||
+          path.contains('/services/') ||
+          path.contains('/wallet/')) {
+        invalidate('/wallet/me');
+        invalidate('/transactions/me');
+      }
+      return decoded;
     } on TimeoutException catch (e) {
       _log('API ERR [$path]: Timeout - $e');
       throw ApiException(
@@ -314,7 +338,15 @@ class ApiClient {
             .timeout(_timeout),
       );
       _log('API RESP [$path]: ${resp.statusCode}');
-      return _decode(resp, path);
+      final decoded = _decode(resp, path);
+      if (path.contains('/data/') ||
+          path.contains('/airtime') ||
+          path.contains('/services/') ||
+          path.contains('/wallet/')) {
+        invalidate('/wallet/me');
+        invalidate('/transactions/me');
+      }
+      return decoded;
     } on TimeoutException catch (e) {
       _log('API ERR [$path]: Timeout - $e');
       throw ApiException(
@@ -368,7 +400,15 @@ class ApiClient {
       final resp = await http.Response.fromStream(streamedResponse);
       
       _log('API RESP [$path]: ${resp.statusCode}');
-      return _decode(resp, path);
+      final decoded = _decode(resp, path);
+      if (path.contains('/data/') ||
+          path.contains('/airtime') ||
+          path.contains('/services/') ||
+          path.contains('/wallet/')) {
+        invalidate('/wallet/me');
+        invalidate('/transactions/me');
+      }
+      return decoded;
     } on TimeoutException catch (e) {
       _log('API ERR [$path]: Timeout - $e');
       throw ApiException(

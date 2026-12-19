@@ -770,31 +770,21 @@ class _DataScreenState extends State<DataScreen> {
 
     final price = _planPrice(plan);
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => EpicPurchaseSummary(
-        title: 'Confirm Data',
-        subtitle: 'Review your data purchase details',
-        amount: '₦$price',
-        primaryColor: _getNetworkColor(_network),
-        headerIcon: Icons.wifi,
-        items: [
-          SummaryItem(label: 'Network', value: _network.toUpperCase(), icon: Icons.cell_tower_rounded),
-          SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
-          SummaryItem(label: 'Data Plan', value: _planCapacity(plan), icon: Icons.data_usage_rounded),
-          SummaryItem(label: 'Validity', value: _planValidity(plan), icon: Icons.schedule_rounded),
-        ],
-        onProceedPin: () {
-          Navigator.pop(context);
-          _buy(authMethod: PurchaseAuthService.methodPin);
-        },
-        onProceedBiometric: () {
-          Navigator.pop(context);
-          _buy(authMethod: PurchaseAuthService.methodBiometric);
-        },
-      ),
+    EpicPurchaseSummary.show(
+      context,
+      title: 'Confirm Data',
+      subtitle: 'Review your data purchase details',
+      amount: '₦$price',
+      primaryColor: _getNetworkColor(_network),
+      headerIcon: Icons.wifi,
+      items: [
+        SummaryItem(label: 'Network', value: _network.toUpperCase(), icon: Icons.cell_tower_rounded),
+        SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
+        SummaryItem(label: 'Data Plan', value: _planCapacity(plan), icon: Icons.data_usage_rounded),
+        SummaryItem(label: 'Validity', value: _planValidity(plan), icon: Icons.schedule_rounded),
+      ],
+      onProceedPin: () => _buy(authMethod: PurchaseAuthService.methodPin),
+      onProceedBiometric: () => _buy(authMethod: PurchaseAuthService.methodBiometric),
     );
   }
 

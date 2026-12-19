@@ -108,29 +108,23 @@ class _TransferScreenState extends State<TransferScreen> {
 
     final primary = Theme.of(context).colorScheme.primary;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => EpicPurchaseSummary(
-        title: 'Confirm Transfer',
-        subtitle: 'Review transfer details',
-        amount: '₦$amountStr',
-        primaryColor: primary,
-        headerIcon: Icons.send_rounded,
-        items: [
-          SummaryItem(label: 'Recipient', value: _verifiedName!, icon: Icons.person),
-          SummaryItem(label: 'Amount', value: '₦$amountStr', icon: Icons.account_balance_wallet),
-        ],
-        onProceedPin: () {
-          Navigator.pop(context);
-          if (mounted) _executeTransfer(PurchaseAuthService.methodPin);
-        },
-        onProceedBiometric: () {
-          Navigator.pop(context);
-          if (mounted) _executeTransfer(PurchaseAuthService.methodBiometric);
-        },
-      ),
+    EpicPurchaseSummary.show(
+      context,
+      title: 'Confirm Transfer',
+      subtitle: 'Review transfer details',
+      amount: '₦$amountStr',
+      primaryColor: primary,
+      headerIcon: Icons.send_rounded,
+      items: [
+        SummaryItem(label: 'Recipient', value: _verifiedName!, icon: Icons.person),
+        SummaryItem(label: 'Amount', value: '₦$amountStr', icon: Icons.account_balance_wallet),
+      ],
+      onProceedPin: () {
+        if (mounted) _executeTransfer(PurchaseAuthService.methodPin);
+      },
+      onProceedBiometric: () {
+        if (mounted) _executeTransfer(PurchaseAuthService.methodBiometric);
+      },
     );
   }
 
