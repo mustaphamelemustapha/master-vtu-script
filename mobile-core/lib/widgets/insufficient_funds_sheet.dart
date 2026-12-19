@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/ios_native_bridge.dart';
 import '../theme/axis_tokens.dart';
 import '../widgets/fund_wallet_sheet.dart';
 
@@ -10,6 +11,24 @@ class InsufficientFundsSheet extends StatelessWidget {
 
   static void show(BuildContext context, {required double shortfall}) {
     HapticFeedback.heavyImpact();
+    if (IosNativeBridge.isIos) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final parts = shortfall.toStringAsFixed(2).split('.');
+      final intPart = parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+      final formatted = '₦$intPart.${parts[1]}';
+      IosNativeBridge.showInsufficientFundsSheet(
+        shortfallFormatted: formatted,
+        primaryHex: primaryHex,
+        isDark: isDark,
+      ).then((shouldFund) {
+        if (shouldFund && context.mounted) {
+          FundWalletSheet.show(context);
+        }
+      });
+      return;
+    }
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,

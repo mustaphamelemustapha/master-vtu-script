@@ -311,6 +311,24 @@ class IosNativeBridge {
     }
   }
 
+  static Future<bool> showInsufficientFundsSheet({
+    required String shortfallFormatted,
+    required String primaryHex,
+    bool isDark = false,
+  }) async {
+    if (!isIos) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('showInsufficientFundsSheet', {
+        'shortfallFormatted': shortfallFormatted,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> showProcessingOverlay({
     required String title,
     required String primaryHex,

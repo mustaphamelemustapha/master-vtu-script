@@ -271,6 +271,22 @@ import UIKit
           )
         }
 
+      case "showInsufficientFundsSheet":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let shortfallFormatted = args["shortfallFormatted"] as? String ?? "₦0.00"
+        let primaryHex = args["primaryHex"] as? String ?? "#1E64F8"
+        let isDark = args["isDark"] as? Bool ?? false
+        DispatchQueue.main.async {
+          self?.presentSwiftUIInsufficientFundsSheet(
+            shortfallFormatted: shortfallFormatted,
+            primaryHex: primaryHex,
+            isDark: isDark,
+            completion: { shouldFund in
+              result(shouldFund)
+            }
+          )
+        }
+
       case "showProcessingOverlay":
         let args = call.arguments as? [String: Any] ?? [:]
         let title = args["title"] as? String ?? "Processing order"
@@ -317,6 +333,40 @@ import UIKit
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private func presentSwiftUIInsufficientFundsSheet(
+    shortfallFormatted: String,
+    primaryHex: String,
+    isDark: Bool,
+    completion: @escaping (Bool) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(false)
+      return
+    }
+    var finished = false
+    let finish: (Bool) -> Void = { [weak root] shouldFund in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(shouldFund)
+      }
+    }
+    let view = NativeInsufficientFundsSheetView(
+      shortfallFormatted: shortfallFormatted,
+      accent: Color(hexString: primaryHex),
+      isDark: isDark,
+      onFund: { finish(true) },
+      onCancel: { finish(false) }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .pageSheet
+    if #available(iOS 15.0, *), let sheet = hosting.sheetPresentationController {
+      sheet.detents = [.medium()]
+      sheet.prefersGrabberVisible = true
+    }
+    root.present(hosting, animated: true)
   }
 
   private func presentNativeProcessingOverlay(title: String, primaryHex: String, isDark: Bool) {
@@ -7233,6 +7283,104 @@ struct NativeCableView: View {
               .foregroundColor(Color(hexString: "#7C3AED"))
           )
       }
+    }
+  }
+}
+
+
+// MARK: - Native SwiftUI Insufficient Balance Sheet
+
+private struct NativeInsufficientFundsSheetView: View {
+  let shortfallFormatted: String
+  let accent: Color
+  let isDark: Bool
+  let onFund: () -> Void
+  let onCancel: () -> Void
+
+  @State private var animateIcon = false
+
+  var body: some View {
+    VStack(spacing: 20) {
+      Spacer(minLength: 6)
+
+      ZStack {
+        Circle()
+          .fill(Color(hexString: "#EF4444").opacity(isDark ? 0.20 : 0.11))
+          .frame(width: 82, height: 82)
+          .scaleEffect(animateIcon ? 1.0 : 0.78)
+        Circle()
+          .stroke(Color(hexString: "#EF4444").opacity(0.24), lineWidth: 1.5)
+          .frame(width: 82, height: 82)
+        Image(systemName: "wallet.pass.fill")
+          .font(.system(size: 34, weight: .semibold))
+          .foregroundColor(Color(hexString: "#EF4444"))
+          .scaleEffect(animateIcon ? 1.0 : 0.72)
+      }
+      .animation(.spring(response: 0.42, dampingFraction: 0.68), value: animateIcon)
+
+      VStack(spacing: 8) {
+        Text("Insufficient Balance")
+          .font(.system(size: 22, weight: .bold, design: .rounded))
+          .foregroundColor(isDark ? .white : Color(hexString: "#0F172A"))
+
+        Text("You need an extra \(shortfallFormatted) to complete this transaction.")
+          .font(.system(size: 14.5, weight: .regular, design: .rounded))
+          .foregroundColor(isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B"))
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 12)
+      }
+
+      Text("Shortfall: \(shortfallFormatted)")
+        .font(.system(size: 13, weight: .bold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(Color(hexString: "#EF4444"))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(Color(hexString: "#EF4444").opacity(isDark ? 0.18 : 0.10))
+        .clipShape(Capsule())
+
+      VStack(spacing: 10) {
+        Button {
+          UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+          onFund()
+        } label: {
+          HStack(spacing: 7) {
+            Image(systemName: "plus")
+              .font(.system(size: 14, weight: .bold))
+            Text("Fund Wallet Now")
+              .font(.system(size: 15.5, weight: .bold, design: .rounded))
+          }
+          .foregroundColor(.white)
+          .frame(maxWidth: .infinity)
+          .frame(height: 52)
+          .background(accent)
+          .clipShape(Capsule())
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onCancel()
+        } label: {
+          Text("Cancel")
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .foregroundColor(isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B"))
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+        }
+      }
+      .padding(.top, 4)
+
+      Spacer(minLength: 4)
+    }
+    .padding(.horizontal, 24)
+    .padding(.vertical, 16)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(isDark ? Color(hexString: "#0B1120") : Color(.systemBackground))
+    .preferredColorScheme(isDark ? .dark : .light)
+    .onAppear {
+      animateIcon = true
+      UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
   }
 }
