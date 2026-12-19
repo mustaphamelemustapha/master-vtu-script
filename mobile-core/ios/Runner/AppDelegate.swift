@@ -36,6 +36,8 @@ import UIKit
       registrar.register(airtimeFactory, withId: "com.vtu.native_ios/airtime_view")
       let electricityFactory = NativeElectricityViewFactory(messenger: registrar.messenger())
       registrar.register(electricityFactory, withId: "com.vtu.native_ios/electricity_view")
+      let cableFactory = NativeCableViewFactory(messenger: registrar.messenger())
+      registrar.register(cableFactory, withId: "com.vtu.native_ios/cable_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -6609,6 +6611,627 @@ private struct NativeProcessingOverlayView: View {
     .onReceive(timer) { _ in
       withAnimation(.easeInOut(duration: 0.3)) {
         stepIndex = (stepIndex + 1) % steps.count
+      }
+    }
+  }
+}
+
+
+// MARK: - Native SwiftUI Cable TV Flow (PlatformView)
+
+struct NativeCableProviderItem: Identifiable {
+  let id: String
+  let name: String
+  let imagePath: String
+}
+
+struct NativeCablePackageItem: Identifiable {
+  let id: String
+  let code: String
+  let name: String
+  let price: String
+}
+
+final class NativeCableState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var walletBalance: String = "₦0.00"
+
+  @Published var step: Int = 0 // 0 = Provider, 1 = Smartcard/Verify, 2 = Packages & Pay
+  @Published var providers: [NativeCableProviderItem] = []
+
+  @Published var selectedProviderId: String = ""
+  @Published var selectedProviderName: String = ""
+  @Published var selectedProviderImage: String = ""
+
+  @Published var smartcardNumber: String = ""
+  @Published var verifying: Bool = false
+  @Published var customerName: String = ""
+
+  @Published var loadingPackages: Bool = false
+  @Published var packages: [NativeCablePackageItem] = []
+  @Published var selectedPackageCode: String = ""
+  @Published var phone: String = ""
+  @Published var submitting: Bool = false
+  @Published var errorMessage: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  var selectedPackage: NativeCablePackageItem? {
+    guard !selectedPackageCode.isEmpty else { return packages.first }
+    return packages.first(where: { $0.code == selectedPackageCode }) ?? packages.first
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["walletBalance"] as? String { walletBalance = v }
+    if let v = dict["step"] as? Int { step = v }
+
+    if let raw = dict["providers"] as? [[String: Any]] {
+      providers = raw.compactMap { item in
+        let id = (item["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { return nil }
+        return NativeCableProviderItem(
+          id: id,
+          name: (item["name"] as? String) ?? id.uppercased(),
+          imagePath: (item["imagePath"] as? String) ?? ""
+        )
+      }
+    }
+
+    if let v = dict["selectedProviderId"] as? String { selectedProviderId = v }
+    if let v = dict["selectedProviderName"] as? String { selectedProviderName = v }
+    if let v = dict["selectedProviderImage"] as? String { selectedProviderImage = v }
+
+    if let v = dict["smartcardNumber"] as? String, v != smartcardNumber { smartcardNumber = v }
+    if let v = dict["verifying"] as? Bool { verifying = v }
+    if let v = dict["customerName"] as? String { customerName = v }
+
+    if let v = dict["loadingPackages"] as? Bool { loadingPackages = v }
+    if let rawPkgs = dict["packages"] as? [[String: Any]] {
+      packages = rawPkgs.compactMap { item in
+        let code = (item["code"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !code.isEmpty else { return nil }
+        return NativeCablePackageItem(
+          id: code,
+          code: code,
+          name: (item["name"] as? String) ?? code,
+          price: (item["price"] as? String) ?? "₦0"
+        )
+      }
+    }
+    if let v = dict["selectedPackageCode"] as? String { selectedPackageCode = v }
+    if let v = dict["phone"] as? String, v != phone { phone = v }
+    if let v = dict["submitting"] as? Bool { submitting = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+  }
+}
+
+final class NativeCableViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect,
+    viewIdentifier viewId: Int64,
+    arguments args: Any?
+  ) -> FlutterPlatformView {
+    return NativeCablePlatformView(
+      frame: frame,
+      viewId: viewId,
+      arguments: args,
+      messenger: messenger
+    )
+  }
+}
+
+final class NativeCablePlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeCableState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeCableView>
+
+  init(
+    frame: CGRect,
+    viewId: Int64,
+    arguments args: Any?,
+    messenger: FlutterBinaryMessenger
+  ) {
+    self.channel = FlutterMethodChannel(
+      name: "com.vtu.native_ios/cable_view_\(viewId)",
+      binaryMessenger: messenger
+    )
+    if let dict = args as? [String: Any] {
+      self.state.apply(dict)
+    }
+
+    let capturedChannel = self.channel
+    let rootView = NativeCableView(state: self.state) { action, extra in
+      var payload = extra
+      payload["name"] = action
+      capturedChannel.invokeMethod("action", arguments: payload)
+    }
+    self.hostingController = UIHostingController(rootView: rootView)
+    super.init()
+
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.24)) {
+            self?.state.apply(dict)
+          }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView {
+    return hostingController.view
+  }
+}
+
+struct NativeCableView: View {
+  @ObservedObject var state: NativeCableState
+  let onAction: (String, [String: Any]) -> Void
+
+  @FocusState private var activeField: Field?
+  private enum Field { case smartcard, phone }
+
+  private static var cableLogoCache: [String: UIImage] = [:]
+
+  private func cableLogo(for path: String) -> UIImage? {
+    guard !path.isEmpty else { return nil }
+    if let cached = Self.cableLogoCache[path] { return cached }
+    let key = FlutterDartProject.lookupKey(forAsset: path)
+    if let fullPath = Bundle.main.path(forResource: key, ofType: nil),
+       let img = UIImage(contentsOfFile: fullPath) {
+      Self.cableLogoCache[path] = img
+      return img
+    }
+    return nil
+  }
+
+  private var bgColor: Color {
+    state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7")
+  }
+
+  private var cardBg: Color {
+    state.isDark ? Color(hexString: "#172033") : Color.white
+  }
+
+  private var subtleStroke: Color {
+    state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
+  }
+
+  private var primaryText: Color {
+    state.isDark ? Color.white : Color(hexString: "#0F172A")
+  }
+
+  private var secondaryText: Color {
+    state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B")
+  }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        headerBar
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+          .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          Group {
+            if state.step == 0 {
+              providerGridStep
+            } else if state.step == 1 {
+              smartcardStep
+            } else {
+              packagesStep
+            }
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 2)
+          .padding(.bottom, state.step == 2 ? 116 : 36)
+        }
+        .onTapGesture { activeField = nil }
+      }
+
+      if state.step == 2, let pkg = state.selectedPackage {
+        stickyPayBar(pkg: pkg)
+          .transition(.move(edge: .bottom).combined(with: .opacity))
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private var headerTitle: String {
+    switch state.step {
+    case 1: return state.selectedProviderName.isEmpty ? "Smartcard" : state.selectedProviderName
+    case 2: return state.selectedProviderName.isEmpty ? "Packages" : state.selectedProviderName
+    default: return "Cable TV"
+    }
+  }
+
+  private var headerBar: some View {
+    HStack {
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        activeField = nil
+        if state.step > 0 {
+          onAction("stepBack", [:])
+        } else {
+          onAction("back", [:])
+        }
+      } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+
+      Spacer()
+
+      VStack(spacing: 1) {
+        Text(headerTitle)
+          .font(.system(size: 17.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .lineLimit(1)
+        Text("Balance \(state.walletBalance)")
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(secondaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openHistory", [:])
+      } label: {
+        Image(systemName: "clock")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  private var providerGridStep: some View {
+    let columns = [
+      GridItem(.flexible(), spacing: 12),
+      GridItem(.flexible(), spacing: 12),
+    ]
+    return LazyVGrid(columns: columns, spacing: 12) {
+      ForEach(state.providers) { provider in
+        Button {
+          UISelectionFeedbackGenerator().selectionChanged()
+          onAction("selectProvider", [
+            "id": provider.id,
+            "name": provider.name,
+            "imagePath": provider.imagePath,
+          ])
+        } label: {
+          VStack(spacing: 12) {
+            providerAvatar(path: provider.imagePath, size: 58)
+            Text(provider.name)
+              .font(.system(size: 15, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+              .lineLimit(1)
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 24)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+    }
+    .padding(.top, 4)
+  }
+
+  private var smartcardStep: some View {
+    let isShowmax = state.selectedProviderId.lowercased() == "showmax"
+    return VStack(spacing: 18) {
+      VStack(spacing: 10) {
+        providerAvatar(path: state.selectedProviderImage, size: 64)
+        Text(state.selectedProviderName)
+          .font(.system(size: 17, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+      }
+      .padding(.top, 8)
+
+      VStack(alignment: .leading, spacing: 8) {
+        Text(isShowmax ? "Phone Number" : "Smartcard / IUC Number")
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+
+        TextField(isShowmax ? "Enter phone number" : "Enter smartcard number", text: Binding(
+          get: { state.smartcardNumber },
+          set: { newVal in
+            let digits = newVal.filter { $0.isNumber }
+            state.smartcardNumber = digits
+            onAction("smartcardChanged", ["smartcard": digits])
+          }
+        ))
+        .keyboardType(.numberPad)
+        .font(.system(size: 21, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .focused($activeField, equals: .smartcard)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .stroke(activeField == .smartcard ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .smartcard ? 1.5 : 1)
+        )
+      }
+
+      if !state.errorMessage.isEmpty {
+        Text(state.errorMessage)
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(.red)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, 4)
+      }
+
+      Button {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        activeField = nil
+        onAction("verifySmartcard", [:])
+      } label: {
+        HStack(spacing: 8) {
+          if state.verifying {
+            ProgressView().tint(.white)
+          } else {
+            Text(isShowmax ? "Continue" : "Verify Smartcard")
+              .font(.system(size: 16, weight: .semibold, design: .rounded))
+            Image(systemName: isShowmax ? "arrow.right" : "checkmark.shield")
+              .font(.system(size: 15, weight: .semibold))
+          }
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .background(state.smartcardNumber.count >= 5 ? state.accent : state.accent.opacity(0.45))
+        .clipShape(Capsule())
+      }
+      .disabled(state.verifying || state.smartcardNumber.count < 5)
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  private var packagesStep: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      HStack(spacing: 12) {
+        providerAvatar(path: state.selectedProviderImage, size: 42)
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 5) {
+            Text(state.customerName.isEmpty ? state.selectedProviderName : state.customerName)
+              .font(.system(size: 14.5, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+              .lineLimit(1)
+            if !state.customerName.isEmpty {
+              Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 13))
+                .foregroundColor(Color(hexString: "#10B981"))
+            }
+          }
+          Text(state.smartcardNumber)
+            .font(.system(size: 12))
+            .monospacedDigit()
+            .foregroundColor(secondaryText)
+        }
+        Spacer()
+      }
+      .padding(14)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+          .stroke(
+            state.customerName.isEmpty ? subtleStroke : Color(hexString: "#10B981").opacity(0.32),
+            lineWidth: 1.2
+          )
+      )
+
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Select Bouquet")
+          .font(.system(size: 15, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .padding(.horizontal, 2)
+
+        if state.loadingPackages && state.packages.isEmpty {
+          VStack(spacing: 10) {
+            ProgressView()
+            Text("Loading packages...")
+              .font(.system(size: 13, design: .rounded))
+              .foregroundColor(secondaryText)
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 36)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else {
+          VStack(spacing: 0) {
+            ForEach(Array(state.packages.enumerated()), id: \.element.id) { idx, pkg in
+              let isSelected = state.selectedPackage?.code == pkg.code
+              Button {
+                UISelectionFeedbackGenerator().selectionChanged()
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
+                  state.selectedPackageCode = pkg.code
+                }
+                onAction("selectPackage", ["code": pkg.code])
+              } label: {
+                HStack(spacing: 12) {
+                  Text(pkg.name)
+                    .font(.system(size: 14.5, weight: isSelected ? .bold : .medium, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                  Spacer(minLength: 8)
+
+                  Text(pkg.price)
+                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(isSelected ? state.accent : primaryText)
+
+                  if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                      .font(.system(size: 18))
+                      .foregroundColor(state.accent)
+                  }
+                }
+                .padding(.horizontal, 15)
+                .padding(.vertical, 14)
+                .background(isSelected ? state.accent.opacity(state.isDark ? 0.14 : 0.06) : Color.clear)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+
+              if idx < state.packages.count - 1 {
+                Divider()
+                  .padding(.horizontal, 15)
+                  .opacity(state.isDark ? 0.25 : 0.55)
+              }
+            }
+          }
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+        }
+      }
+
+      VStack(alignment: .leading, spacing: 7) {
+        Text("Phone Number")
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+        TextField("0803 123 4567", text: Binding(
+          get: { state.phone },
+          set: { newVal in
+            state.phone = newVal
+            onAction("phoneChanged", ["phone": newVal])
+          }
+        ))
+        .keyboardType(.phonePad)
+        .font(.system(size: 17, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .focused($activeField, equals: .phone)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .stroke(activeField == .phone ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .phone ? 1.5 : 1)
+        )
+      }
+
+      if !state.errorMessage.isEmpty {
+        Text(state.errorMessage)
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(.red)
+          .padding(.horizontal, 4)
+      }
+    }
+  }
+
+  private func stickyPayBar(pkg: NativeCablePackageItem) -> some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text(pkg.name)
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+          .lineLimit(1)
+        Text(pkg.price)
+          .font(.system(size: 19, weight: .bold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(primaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        activeField = nil
+        onAction("buy", [:])
+      } label: {
+        HStack(spacing: 6) {
+          if state.submitting {
+            ProgressView().tint(.white)
+          } else {
+            Text("Pay Now")
+              .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+            Image(systemName: "arrow.right")
+              .font(.system(size: 12.5, weight: .bold))
+          }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 24)
+        .frame(height: 48)
+        .background(state.accent)
+        .clipShape(Capsule())
+      }
+      .disabled(state.submitting)
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 13)
+    .background(
+      Rectangle()
+        .fill(.ultraThinMaterial)
+        .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.80)))
+        .ignoresSafeArea(edges: .bottom)
+    )
+    .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+  }
+
+  private func providerAvatar(path: String, size: CGFloat) -> some View {
+    Group {
+      if let img = cableLogo(for: path) {
+        Image(uiImage: img)
+          .resizable()
+          .scaledToFill()
+          .frame(width: size, height: size)
+          .background(Color.white)
+          .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+      } else {
+        RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+          .fill(Color(hexString: "#7C3AED").opacity(0.14))
+          .frame(width: size, height: size)
+          .overlay(
+            Image(systemName: "tv.fill")
+              .font(.system(size: size * 0.42, weight: .bold))
+              .foregroundColor(Color(hexString: "#7C3AED"))
+          )
       }
     }
   }

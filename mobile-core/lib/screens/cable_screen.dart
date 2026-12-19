@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../config.dart';
+import '../services/api_client.dart';
+import '../services/ios_native_bridge.dart';
+import '../services/purchase_auth_service.dart';
+import '../services/request_id.dart';
 import '../services/services_service.dart';
 import '../state/session.dart';
+import '../utils/balance_util.dart';
+import '../widgets/ios_native_cable_view.dart';
+import '../widgets/purchase_loading_overlay.dart';
 import 'cable_details_screen.dart';
+import 'history_screen.dart';
 import '../widgets/dynamic_brand_loader.dart';
 
 
@@ -30,9 +40,43 @@ class _CableScreenState extends State<CableScreen> {
   ];
   String _searchQuery = '';
 
+  // iOS unified SwiftUI flow state
+  int _iosStep = 0;
+  CableProvider? _iosSelectedProvider;
+  String _iosSmartcard = '';
+  bool _iosVerifying = false;
+  String _iosCustomerName = '';
+  bool _iosLoadingPackages = false;
+  List<Map<String, dynamic>> _iosPackages = [];
+  String _iosSelectedPackageCode = '';
+  String _iosPhone = '';
+  bool _iosSubmitting = false;
+  String _iosError = '';
+  String? _iosRequestId;
+
+  String _cableImagePath(String id) {
+    switch (id.toLowerCase()) {
+      case 'dstv': return 'assets/images/dstv.png';
+      case 'gotv': return 'assets/images/gotv.png';
+      case 'startimes': return 'assets/images/startimes.png';
+      case 'showmax': return 'assets/images/showmax.png';
+      default: return '';
+    }
+  }
+
+  String _formatNaira(dynamic value) {
+    final parsed = double.tryParse(value?.toString() ?? '') ?? 0;
+    final parts = parsed.toStringAsFixed(2).split('.');
+    final intPart = parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+    return '₦$intPart.${parts[1]}';
+  }
+
   @override
   void initState() {
     super.initState();
+    final user = context.read<SessionController>().user;
+    final phone = (user?['phone_number'] ?? user?['phone'] ?? '').toString().trim();
+    if (phone.isNotEmpty) _iosPhone = phone;
     _loadCatalog();
   }
 
@@ -83,9 +127,298 @@ class _CableScreenState extends State<CableScreen> {
     return const Icon(Icons.live_tv_rounded, color: Colors.blueAccent);
   }
 
+  Future<void> _iosLoadPackages(String providerId) async {
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+    setState(() => _iosLoadingPackages = true);
+    try {
+      final data = await ServicesService(token: token).getCablePackages(provider: providerId);
+      final raw = data['packages'];
+      final list = <Map<String, dynamic>>[];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is Map) {
+            list.add(item.map((k, v) => MapEntry(k.toString(), v)));
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _iosPackages = list;
+        if (list.isNotEmpty) {
+          _iosSelectedPackageCode = (list.first['code'] ?? '').toString();
+        }
+      });
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _iosLoadingPackages = false);
+    }
+  }
+
+  Future<void> _iosVerifySmartcard() async {
+    final provider = _iosSelectedProvider;
+    if (provider == null || _iosVerifying) return;
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+
+    final smartcard = _iosSmartcard.trim();
+    if (smartcard.length < 5) {
+      setState(() => _iosError = 'Enter a valid number to continue.');
+      return;
+    }
+
+    if (provider.id.toLowerCase() == 'showmax') {
+      setState(() {
+        _iosCustomerName = '';
+        _iosError = '';
+        _iosStep = 2;
+      });
+      await _iosLoadPackages(provider.id);
+      return;
+    }
+
+    setState(() {
+      _iosVerifying = true;
+      _iosError = '';
+    });
+
+    try {
+      final res = await ServicesService(token: token).verifyCable(
+        provider: provider.id,
+        smartcardNumber: smartcard,
+      );
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        setState(() {
+          _iosCustomerName = (res['customer_name'] ?? '').toString().trim();
+          _iosError = '';
+          _iosStep = 2;
+        });
+        await _iosLoadPackages(provider.id);
+      } else {
+        setState(() => _iosError = (res['message'] ?? 'Unable to verify smartcard.').toString());
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _iosError = e is ApiException ? e.message : e.toString());
+    } finally {
+      if (mounted) setState(() => _iosVerifying = false);
+    }
+  }
+
+  Future<void> _iosPurchaseCable() async {
+    final provider = _iosSelectedProvider;
+    if (provider == null || _iosSubmitting) return;
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+
+    final pkg = _iosPackages.firstWhere(
+      (p) => (p['code'] ?? '').toString() == _iosSelectedPackageCode,
+      orElse: () => _iosPackages.isNotEmpty ? _iosPackages.first : <String, dynamic>{},
+    );
+    if (pkg.isEmpty) {
+      setState(() => _iosError = 'Please select a package.');
+      return;
+    }
+    final packageCode = (pkg['code'] ?? '').toString();
+    final packageName = (pkg['name'] ?? packageCode).toString();
+    final amount = double.tryParse((pkg['price'] ?? pkg['amount'] ?? 0).toString()) ?? 0;
+    final phone = _iosPhone.replaceAll(RegExp(r'\D'), '').trim();
+    if (phone.length < 10) {
+      setState(() => _iosError = 'Enter a valid phone number.');
+      return;
+    }
+
+    final authorized = await PurchaseAuthService.authorizePin(
+      context: context,
+      reason: 'cable TV subscription',
+      preferredMethod: PurchaseAuthService.methodAuto,
+    );
+    if (!mounted || !authorized) return;
+
+    setState(() {
+      _iosSubmitting = true;
+      _iosError = '';
+    });
+    PurchaseLoadingOverlay.show(context, title: 'Processing order');
+
+    try {
+      _iosRequestId ??= buildRequestId('cable');
+      final res = await ServicesService(token: token).purchaseCable(
+        provider: provider.id,
+        smartcardNumber: _iosSmartcard,
+        phoneNumber: phone,
+        packageCode: packageCode,
+        amount: amount,
+        customerName: _iosCustomerName.isNotEmpty ? _iosCustomerName : null,
+        clientRequestId: _iosRequestId,
+      );
+      if (!mounted) return;
+      PurchaseLoadingOverlay.hide();
+
+      final rawStatus = (res['status'] ?? 'failed').toString().toLowerCase();
+      final status = (rawStatus == 'success' || rawStatus == 'completed' || rawStatus == 'delivered')
+          ? 'success'
+          : ((rawStatus == 'pending' || rawStatus == 'processing') ? 'pending' : 'failed');
+      final ref = (res['reference'] ?? _iosRequestId ?? '—').toString();
+
+      if (status != 'failed') {
+        ApiClient.invalidate('/transactions/me');
+        ApiClient.invalidate('/wallet/me');
+        context.read<SessionController>().refreshBalance();
+        _iosRequestId = null;
+      }
+
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final userName = (context.read<SessionController>().user?['full_name'] ?? 'User').toString();
+
+      await IosNativeBridge.showReceiptSheet(
+        appName: AppConfig.appName,
+        title: status == 'success'
+            ? 'Subscription Renewed'
+            : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+        subtitle: status == 'success'
+            ? '${provider.name} bouquet renewed successfully.'
+            : (res['message'] ?? 'Transaction could not be completed.').toString(),
+        amount: _formatNaira(amount),
+        status: status,
+        primaryHex: primaryHex,
+        logoAsset: AppConfig.logoAssetPath,
+        rows: [
+          {'label': 'Provider', 'value': provider.name},
+          {'label': 'Bouquet', 'value': packageName},
+          {'label': 'Smartcard', 'value': _iosSmartcard},
+          if (_iosCustomerName.isNotEmpty) {'label': 'Customer', 'value': _iosCustomerName},
+          {'label': 'Sender', 'value': userName},
+          {'label': 'Phone', 'value': phone},
+          {'label': 'Reference', 'value': ref},
+        ],
+      );
+      if (status != 'failed' && mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      PurchaseLoadingOverlay.hide();
+      setState(() => _iosError = e is ApiException ? e.message : e.toString());
+    } finally {
+      PurchaseLoadingOverlay.hide();
+      if (mounted) setState(() => _iosSubmitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final walletBal = _formatNaira(getUserBalance(context));
+
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'walletBalance': walletBal,
+        'step': _iosStep,
+        'providers': _providers
+            .map((p) => {
+                  'id': p.id,
+                  'name': p.name,
+                  'imagePath': _cableImagePath(p.id),
+                })
+            .toList(),
+        'selectedProviderId': _iosSelectedProvider?.id ?? '',
+        'selectedProviderName': _iosSelectedProvider?.name ?? '',
+        'selectedProviderImage': _iosSelectedProvider != null ? _cableImagePath(_iosSelectedProvider!.id) : '',
+        'smartcardNumber': _iosSmartcard,
+        'verifying': _iosVerifying,
+        'customerName': _iosCustomerName,
+        'loadingPackages': _iosLoadingPackages,
+        'packages': _iosPackages
+            .map((p) => {
+                  'code': (p['code'] ?? '').toString(),
+                  'name': (p['name'] ?? p['code'] ?? '').toString(),
+                  'price': _formatNaira(p['price'] ?? p['amount'] ?? 0),
+                })
+            .toList(),
+        'selectedPackageCode': _iosSelectedPackageCode,
+        'phone': _iosPhone,
+        'submitting': _iosSubmitting,
+        'errorMessage': _iosError,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeCableView(
+              payload: payload,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'stepBack':
+                    setState(() {
+                      _iosError = '';
+                      _iosStep = (_iosStep - 1).clamp(0, 2);
+                    });
+                    break;
+                  case 'openHistory':
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+                    );
+                    break;
+                  case 'selectProvider':
+                    final id = (args['id'] ?? '').toString();
+                    final match = _providers.where((p) => p.id == id).toList();
+                    if (match.isNotEmpty) {
+                      setState(() {
+                        _iosSelectedProvider = match.first;
+                        _iosError = '';
+                        _iosCustomerName = '';
+                        _iosPackages = [];
+                        _iosSelectedPackageCode = '';
+                        _iosStep = 1;
+                      });
+                    }
+                    break;
+                  case 'smartcardChanged':
+                    setState(() {
+                      _iosSmartcard = (args['smartcard'] ?? '').toString();
+                      _iosError = '';
+                    });
+                    break;
+                  case 'verifySmartcard':
+                    _iosVerifySmartcard();
+                    break;
+                  case 'selectPackage':
+                    setState(() {
+                      _iosSelectedPackageCode = (args['code'] ?? '').toString();
+                    });
+                    break;
+                  case 'phoneChanged':
+                    setState(() {
+                      _iosPhone = (args['phone'] ?? '').toString();
+                      _iosError = '';
+                    });
+                    break;
+                  case 'buy':
+                    _iosPurchaseCable();
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
     final filtered = _providers
         .where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList();
