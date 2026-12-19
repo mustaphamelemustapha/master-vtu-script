@@ -98,6 +98,18 @@ import UIKit
         NativeSetPinFactory(messenger: registrar.messenger()),
         withId: "com.vtu.native_ios/set_pin_view"
       )
+      registrar.register(
+        NativeAdminPromoFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/admin_promo_view"
+      )
+      registrar.register(
+        NativeAdminAnnouncementsFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/admin_announcements_view"
+      )
+      registrar.register(
+        NativeAdminAgentsFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/admin_agents_view"
+      )
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -12391,5 +12403,742 @@ struct NativeSetPinView: View {
       }
     }
     .padding(16)
+  }
+}
+
+
+// MARK: - Native Admin Create Promo View
+
+final class NativeAdminPromoState: ObservableObject {
+  @Published var isDark: Bool = false
+  @Published var accent: Color = Color(hexString: "#0B4FD2")
+  @Published var saving: Bool = false
+  @Published var errorMessage: String = ""
+
+  func apply(_ d: [String: Any]) {
+    isDark = (d["isDark"] as? Bool) ?? isDark
+    if let h = d["primaryHex"] as? String, !h.isEmpty { accent = Color(hexString: h) }
+    if let s = d["saving"] as? Bool { saving = s }
+    if let e = d["errorMessage"] as? String { errorMessage = e }
+  }
+}
+
+final class NativeAdminPromoFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeAdminPromoController(frame: frame, viewId: viewId, args: args, messenger: messenger)
+  }
+}
+
+final class NativeAdminPromoController: NSObject, FlutterPlatformView {
+  private let state = NativeAdminPromoState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeAdminPromoView>
+  init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
+    let ch = FlutterMethodChannel(name: "com.vtu.native_ios/admin_promo_view_\(viewId)", binaryMessenger: messenger)
+    self.channel = ch
+    if let d = args as? [String: Any] { state.apply(d) }
+    self.host = UIHostingController(rootView: NativeAdminPromoView(state: state, onAction: { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    }))
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeAdminPromoView: View {
+  @ObservedObject var state: NativeAdminPromoState
+  let onAction: (String, [String: Any]) -> Void
+
+  @State private var code = ""
+  @State private var desc = ""
+  @State private var discount = ""
+  @State private var isPercentage = false
+  @State private var isFixedPrice = false
+  @State private var maxUsesUser = "1"
+  @State private var maxUsesTotal = "100"
+  @State private var network = "ALL"
+  @State private var planSize = "ALL"
+  @State private var audience = "ALL"
+  @State private var isActive = true
+
+  private let networks = ["ALL", "MTN", "GLO", "AIRTEL", "9MOBILE"]
+  private let audiences = [("ALL", "All Users"), ("NEW_USERS", "New Users Only")]
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Create Promo Code", isDark: state.isDark) { onAction("back", [:]) }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 16) {
+            VStack(spacing: 0) {
+              fieldRow(label: "PROMO CODE", placeholder: "LAUNCH20", text: $code, caps: true)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              fieldRow(label: "DESCRIPTION", placeholder: "Optional note", text: $desc, caps: false)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              fieldRow(label: "DISCOUNT AMOUNT", placeholder: "e.g. 50 or 10", text: $discount, keyboard: .decimalPad)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            VStack(spacing: 0) {
+              toggleRow("Percentage discount", isOn: $isPercentage)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              toggleRow("Fixed price override", isOn: $isFixedPrice)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              toggleRow("Active immediately", isOn: $isActive)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            VStack(spacing: 0) {
+              fieldRow(label: "MAX USES PER USER", placeholder: "1", text: $maxUsesUser, keyboard: .numberPad)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              fieldRow(label: "TOTAL MAX USES", placeholder: "100", text: $maxUsesTotal, keyboard: .numberPad)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              fieldRow(label: "PLAN SIZE", placeholder: "ALL or 1GB", text: $planSize, caps: true)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            VStack(spacing: 0) {
+              HStack {
+                Text("Network")
+                  .font(.system(size: 15, weight: .medium, design: .rounded))
+                  .foregroundColor(primaryText)
+                Spacer()
+                Picker("Network", selection: $network) {
+                  ForEach(networks, id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .tint(state.accent)
+              }
+              .padding(16)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              HStack {
+                Text("Audience")
+                  .font(.system(size: 15, weight: .medium, design: .rounded))
+                  .foregroundColor(primaryText)
+                Spacer()
+                Picker("Audience", selection: $audience) {
+                  ForEach(audiences, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .pickerStyle(.menu)
+                .tint(state.accent)
+              }
+              .padding(16)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            if !state.errorMessage.isEmpty {
+              Text(state.errorMessage)
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+            }
+
+            Button {
+              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+              onAction("submit", [
+                "code": code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                "description": desc.trimmingCharacters(in: .whitespacesAndNewlines),
+                "discount": discount.trimmingCharacters(in: .whitespacesAndNewlines),
+                "isPercentage": isPercentage,
+                "isFixedPrice": isFixedPrice,
+                "maxUsesUser": maxUsesUser.trimmingCharacters(in: .whitespacesAndNewlines),
+                "maxUsesTotal": maxUsesTotal.trimmingCharacters(in: .whitespacesAndNewlines),
+                "network": network,
+                "planSize": planSize.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                "audience": audience,
+                "isActive": isActive,
+              ])
+            } label: {
+              HStack(spacing: 8) {
+                if state.saving { ProgressView().tint(.white) }
+                Text(state.saving ? "Creating..." : "Create Promo")
+                  .font(.system(size: 16, weight: .bold, design: .rounded))
+              }
+              .foregroundColor(.white)
+              .frame(maxWidth: .infinity)
+              .frame(height: 52)
+              .background(state.accent)
+              .clipShape(Capsule())
+            }
+            .disabled(state.saving)
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 32)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func fieldRow(label: String, placeholder: String, text: Binding<String>, caps: Bool = false, keyboard: UIKeyboardType = .default) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Text(label)
+        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+        .tracking(0.8)
+        .foregroundColor(secondaryText)
+      TextField(placeholder, text: text)
+        .keyboardType(keyboard)
+        .textInputAutocapitalization(caps ? .characters : .sentences)
+        .autocorrectionDisabled(caps)
+        .font(.system(size: 15.5, weight: .semibold, design: .rounded))
+        .foregroundColor(primaryText)
+    }
+    .padding(16)
+  }
+
+  private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
+    Toggle(isOn: isOn) {
+      Text(title)
+        .font(.system(size: 15, weight: .medium, design: .rounded))
+        .foregroundColor(primaryText)
+    }
+    .tint(state.accent)
+    .padding(.horizontal, 16)
+    .padding(.vertical, 12)
+  }
+}
+
+// MARK: - Native Admin Announcements View
+
+final class NativeAdminAnnouncementsState: ObservableObject {
+  @Published var isDark: Bool = false
+  @Published var accent: Color = Color(hexString: "#0B4FD2")
+  @Published var loading: Bool = false
+  @Published var errorMessage: String = ""
+  @Published var items: [[String: Any]] = []
+
+  func apply(_ d: [String: Any]) {
+    isDark = (d["isDark"] as? Bool) ?? isDark
+    if let h = d["primaryHex"] as? String, !h.isEmpty { accent = Color(hexString: h) }
+    if let l = d["loading"] as? Bool { loading = l }
+    if let e = d["errorMessage"] as? String { errorMessage = e }
+    if let list = d["items"] as? [[String: Any]] { items = list }
+  }
+}
+
+final class NativeAdminAnnouncementsFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeAdminAnnouncementsController(frame: frame, viewId: viewId, args: args, messenger: messenger)
+  }
+}
+
+final class NativeAdminAnnouncementsController: NSObject, FlutterPlatformView {
+  private let state = NativeAdminAnnouncementsState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeAdminAnnouncementsView>
+  init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
+    let ch = FlutterMethodChannel(name: "com.vtu.native_ios/admin_announcements_view_\(viewId)", binaryMessenger: messenger)
+    self.channel = ch
+    if let d = args as? [String: Any] { state.apply(d) }
+    self.host = UIHostingController(rootView: NativeAdminAnnouncementsView(state: state, onAction: { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    }, onRefresh: {
+      ch.invokeMethod("refresh", arguments: nil)
+    }))
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeAdminAnnouncementsView: View {
+  @ObservedObject var state: NativeAdminAnnouncementsState
+  let onAction: (String, [String: Any]) -> Void
+  let onRefresh: () -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack(alignment: .bottomTrailing) {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Announcements", isDark: state.isDark) { onAction("back", [:]) }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          if !state.errorMessage.isEmpty {
+            Text(state.errorMessage)
+              .font(.system(size: 13, weight: .medium, design: .rounded))
+              .foregroundColor(.red)
+              .padding(16)
+          }
+          if state.loading && state.items.isEmpty {
+            ProgressView().padding(.top, 90)
+          } else if state.items.isEmpty {
+            VStack(spacing: 10) {
+              Image(systemName: "megaphone")
+                .font(.system(size: 36, weight: .light))
+                .foregroundColor(secondaryText.opacity(0.55))
+              Text("No announcements yet")
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+              Text("Tap + New to publish your first announcement.")
+                .font(.system(size: 13.5, design: .rounded))
+                .foregroundColor(secondaryText)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 90)
+          } else {
+            LazyVStack(spacing: 12) {
+              ForEach(Array(state.items.enumerated()), id: \.offset) { _, a in
+                let id = (a["id"] as? Int) ?? 0
+                let title = (a["title"] as? String) ?? "Untitled"
+                let message = (a["message"] as? String) ?? ""
+                let type = (a["type"] as? String) ?? "banner"
+                let isActive = (a["isActive"] as? Bool) ?? false
+                let dateLabel = (a["dateLabel"] as? String) ?? ""
+                let updating = (a["updating"] as? Bool) ?? false
+
+                VStack(alignment: .leading, spacing: 10) {
+                  HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                      Text(title)
+                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                        .foregroundColor(primaryText)
+                      Text(type.uppercased())
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundColor(state.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(state.accent.opacity(0.12))
+                        .clipShape(Capsule())
+                    }
+                    Spacer()
+                    if updating {
+                      ProgressView().scaleEffect(0.85)
+                    } else {
+                      Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onAction("toggle", ["id": id, "current": isActive])
+                      } label: {
+                        Text(isActive ? "Active" : "Paused")
+                          .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                          .foregroundColor(isActive ? Color(hexString: "#10B981") : secondaryText)
+                          .padding(.horizontal, 10)
+                          .padding(.vertical, 5)
+                          .background((isActive ? Color(hexString: "#10B981") : secondaryText).opacity(0.13))
+                          .clipShape(Capsule())
+                      }
+                      .buttonStyle(.plain)
+                    }
+                  }
+
+                  if !message.isEmpty {
+                    Text(message)
+                      .font(.system(size: 13.5, design: .rounded))
+                      .foregroundColor(secondaryText)
+                      .lineLimit(3)
+                  }
+
+                  HStack {
+                    if !dateLabel.isEmpty {
+                      Text(dateLabel)
+                        .font(.system(size: 11.5, design: .rounded))
+                        .foregroundColor(secondaryText.opacity(0.75))
+                    }
+                    Spacer()
+                    Button {
+                      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                      onAction("edit", ["id": id])
+                    } label: {
+                      Label("Edit", systemImage: "pencil")
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(state.accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(state.accent.opacity(0.11))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(NativeSpringButtonStyle())
+                  }
+                }
+                .padding(16)
+                .background(cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+              }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 96)
+          }
+        }
+        .refreshable {
+          onRefresh()
+          try? await Task.sleep(nanoseconds: 550_000_000)
+        }
+      }
+
+      Button {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        onAction("create", [:])
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: "plus")
+            .font(.system(size: 14, weight: .bold))
+          Text("New")
+            .font(.system(size: 15, weight: .bold, design: .rounded))
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 20)
+        .frame(height: 48)
+        .background(state.accent)
+        .clipShape(Capsule())
+        .shadow(color: state.accent.opacity(0.32), radius: 12, y: 5)
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+      .padding(.trailing, 20)
+      .padding(.bottom, 26)
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+// MARK: - Native Admin Agents View
+
+final class NativeAdminAgentsState: ObservableObject {
+  @Published var isDark: Bool = false
+  @Published var accent: Color = Color(hexString: "#0B4FD2")
+  @Published var tab: Int = 0
+  @Published var campaignsLoading: Bool = false
+  @Published var agentsLoading: Bool = false
+  @Published var campaignsError: String = ""
+  @Published var agentsError: String = ""
+  @Published var campaigns: [[String: Any]] = []
+  @Published var agents: [[String: Any]] = []
+
+  func apply(_ d: [String: Any]) {
+    isDark = (d["isDark"] as? Bool) ?? isDark
+    if let h = d["primaryHex"] as? String, !h.isEmpty { accent = Color(hexString: h) }
+    if let t = d["tab"] as? Int { tab = t }
+    if let cl = d["campaignsLoading"] as? Bool { campaignsLoading = cl }
+    if let al = d["agentsLoading"] as? Bool { agentsLoading = al }
+    if let ce = d["campaignsError"] as? String { campaignsError = ce }
+    if let ae = d["agentsError"] as? String { agentsError = ae }
+    if let list = d["campaigns"] as? [[String: Any]] { campaigns = list }
+    if let list = d["agents"] as? [[String: Any]] { agents = list }
+  }
+}
+
+final class NativeAdminAgentsFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeAdminAgentsController(frame: frame, viewId: viewId, args: args, messenger: messenger)
+  }
+}
+
+final class NativeAdminAgentsController: NSObject, FlutterPlatformView {
+  private let state = NativeAdminAgentsState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeAdminAgentsView>
+  init(frame: CGRect, viewId: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
+    let ch = FlutterMethodChannel(name: "com.vtu.native_ios/admin_agents_view_\(viewId)", binaryMessenger: messenger)
+    self.channel = ch
+    if let d = args as? [String: Any] { state.apply(d) }
+    self.host = UIHostingController(rootView: NativeAdminAgentsView(state: state, onAction: { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    }, onRefresh: {
+      ch.invokeMethod("refresh", arguments: nil)
+    }))
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeAdminAgentsView: View {
+  @ObservedObject var state: NativeAdminAgentsState
+  let onAction: (String, [String: Any]) -> Void
+  let onRefresh: () -> Void
+
+  @State private var searchQuery = ""
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack(alignment: .bottomTrailing) {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Manage Agents", isDark: state.isDark) { onAction("back", [:]) }
+
+        Picker("Section", selection: Binding(
+          get: { state.tab },
+          set: { onAction("tab", ["tab": $0]) }
+        )) {
+          Text("Campaigns").tag(0)
+          Text("Agents").tag(1)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+
+        if state.tab == 1 {
+          HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+              .foregroundColor(secondaryText)
+            TextField("Search agents by name or email...", text: $searchQuery)
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+              .font(.system(size: 14.5, design: .rounded))
+              .foregroundColor(primaryText)
+              .onSubmit { onAction("search", ["query": searchQuery]) }
+            if !searchQuery.isEmpty {
+              Button {
+                searchQuery = ""
+                onAction("search", ["query": ""])
+              } label: {
+                Image(systemName: "xmark.circle.fill").foregroundColor(secondaryText)
+              }
+            }
+          }
+          .padding(.horizontal, 14)
+          .frame(height: 42)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+          .padding(.horizontal, 16)
+          .padding(.bottom, 10)
+        }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          if state.tab == 0 {
+            campaignsSection
+          } else {
+            agentsSection
+          }
+        }
+        .refreshable {
+          onRefresh()
+          try? await Task.sleep(nanoseconds: 550_000_000)
+        }
+      }
+
+      if state.tab == 0 {
+        Button {
+          UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+          onAction("createCampaign", [:])
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "plus").font(.system(size: 14, weight: .bold))
+            Text("Campaign").font(.system(size: 15, weight: .bold, design: .rounded))
+          }
+          .foregroundColor(.white)
+          .padding(.horizontal, 20)
+          .frame(height: 48)
+          .background(state.accent)
+          .clipShape(Capsule())
+          .shadow(color: state.accent.opacity(0.32), radius: 12, y: 5)
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+        .padding(.trailing, 20)
+        .padding(.bottom, 26)
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  @ViewBuilder
+  private var campaignsSection: some View {
+    if !state.campaignsError.isEmpty {
+      Text(state.campaignsError).font(.system(size: 13)).foregroundColor(.red).padding(16)
+    }
+    if state.campaignsLoading && state.campaigns.isEmpty {
+      ProgressView().padding(.top, 90)
+    } else if state.campaigns.isEmpty {
+      Text("No campaigns yet.")
+        .font(.system(size: 15, design: .rounded))
+        .foregroundColor(secondaryText)
+        .padding(.top, 80)
+    } else {
+      LazyVStack(spacing: 12) {
+        ForEach(Array(state.campaigns.enumerated()), id: \.offset) { _, c in
+          let id = (c["id"] as? Int) ?? 0
+          let title = (c["title"] as? String) ?? "Campaign"
+          let metric = (c["targetLabel"] as? String) ?? ""
+          let reward = (c["rewardLabel"] as? String) ?? ""
+          let isActive = (c["isActive"] as? Bool) ?? false
+
+          VStack(alignment: .leading, spacing: 10) {
+            HStack {
+              Text(title)
+                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+              Spacer()
+              Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onAction("toggleCampaign", ["id": id])
+              } label: {
+                Text(isActive ? "Active" : "Paused")
+                  .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                  .foregroundColor(isActive ? Color(hexString: "#10B981") : secondaryText)
+                  .padding(.horizontal, 10)
+                  .padding(.vertical, 5)
+                  .background((isActive ? Color(hexString: "#10B981") : secondaryText).opacity(0.13))
+                  .clipShape(Capsule())
+              }
+              .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 10) {
+              Text("Target: \(metric)")
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(secondaryText)
+              Text("•")
+                .foregroundColor(secondaryText.opacity(0.5))
+              Text("Reward: \(reward)")
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                .foregroundColor(state.accent)
+            }
+
+            HStack(spacing: 8) {
+              Spacer()
+              Button {
+                onAction("editCampaign", ["id": id])
+              } label: {
+                Label("Edit", systemImage: "pencil")
+                  .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                  .foregroundColor(state.accent)
+                  .padding(.horizontal, 12)
+                  .padding(.vertical, 6)
+                  .background(state.accent.opacity(0.11))
+                  .clipShape(Capsule())
+              }
+              Button {
+                onAction("deleteCampaign", ["id": id])
+              } label: {
+                Label("Delete", systemImage: "trash")
+                  .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                  .foregroundColor(.red)
+                  .padding(.horizontal, 12)
+                  .padding(.vertical, 6)
+                  .background(Color.red.opacity(0.1))
+                  .clipShape(Capsule())
+              }
+            }
+          }
+          .padding(16)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+        }
+      }
+      .padding(.horizontal, 16)
+      .padding(.bottom, 96)
+    }
+  }
+
+  @ViewBuilder
+  private var agentsSection: some View {
+    if !state.agentsError.isEmpty {
+      Text(state.agentsError).font(.system(size: 13)).foregroundColor(.red).padding(16)
+    }
+    if state.agentsLoading && state.agents.isEmpty {
+      ProgressView().padding(.top, 90)
+    } else if state.agents.isEmpty {
+      Text("No agents found.")
+        .font(.system(size: 15, design: .rounded))
+        .foregroundColor(secondaryText)
+        .padding(.top, 80)
+    } else {
+      LazyVStack(spacing: 12) {
+        ForEach(Array(state.agents.enumerated()), id: \.offset) { _, a in
+          let id = (a["id"] as? Int) ?? 0
+          let name = (a["name"] as? String) ?? "Agent"
+          let email = (a["email"] as? String) ?? ""
+          let statsLabel = (a["statsLabel"] as? String) ?? ""
+
+          VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+              Text(name)
+                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+              Text(email)
+                .font(.system(size: 12.5, design: .rounded))
+                .foregroundColor(secondaryText)
+            }
+
+            Text(statsLabel)
+              .font(.system(size: 12.5, weight: .medium, design: .rounded))
+              .foregroundColor(state.accent)
+
+            HStack(spacing: 8) {
+              agentPill("Override", icon: "slider.horizontal.3") { onAction("overrideAgent", ["id": id]) }
+              agentPill("Reward", icon: "gift.fill") { onAction("rewardAgent", ["id": id]) }
+              agentPill("History", icon: "clock") { onAction("historyAgent", ["id": id]) }
+            }
+          }
+          .padding(16)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+        }
+      }
+      .padding(.horizontal, 16)
+      .padding(.bottom, 32)
+    }
+  }
+
+  private func agentPill(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      action()
+    } label: {
+      Label(label, systemImage: icon)
+        .font(.system(size: 12, weight: .semibold, design: .rounded))
+        .foregroundColor(primaryText)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(state.isDark ? Color.white.opacity(0.08) : Color(hexString: "#F1F5F9"))
+        .clipShape(Capsule())
+    }
+    .buttonStyle(NativeSpringButtonStyle())
   }
 }

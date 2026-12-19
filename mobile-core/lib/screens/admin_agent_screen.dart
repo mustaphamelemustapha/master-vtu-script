@@ -1,10 +1,13 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../config/brand_config.dart';
 import '../services/admin_service.dart';
 import '../models/agent_models.dart';
 import '../state/session.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 import 'agent_dashboard_screen.dart' show SkeletonBlock;
 
@@ -264,6 +267,8 @@ class _AdminAgentScreenState extends State<AdminAgentScreen> with SingleTickerPr
     );
   }
 
+  int _iosTab = 0;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -271,6 +276,93 @@ class _AdminAgentScreenState extends State<AdminAgentScreen> with SingleTickerPr
     final textMain = isDark ? Colors.white : const Color(0xFF0F172A);
     final textDim = isDark ? Colors.white70 : const Color(0xFF64748B);
     final primaryColor = Theme.of(context).colorScheme.primary;
+
+    if (Platform.isIOS) {
+      final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      final campaignItems = _campaigns.map((c) => <String, dynamic>{
+        'id': c.id,
+        'title': c.title,
+        'targetLabel': '${c.targetValue.toStringAsFixed(0)} ${c.targetMetric}',
+        'rewardLabel': '₦${c.rewardAmount.toStringAsFixed(0)}',
+        'isActive': c.isActive,
+      }).toList();
+      final agentItems = _agents.map((a) {
+        final gb = (a.totalDataMb / 1024).toStringAsFixed(1);
+        return <String, dynamic>{
+          'id': a.id,
+          'name': a.agentFullName.isEmpty ? 'Agent #${a.agentId}' : a.agentFullName,
+          'email': a.agentEmail,
+          'statsLabel': '$gb GB data · ₦${a.totalAirtimeAmount.toStringAsFixed(0)} airtime · ${a.totalTransactions} tx',
+        };
+      }).toList();
+
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: IosNativeSubpage(
+          viewType: 'com.vtu.native_ios/admin_agents_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': hex,
+            'tab': _iosTab,
+            'campaignsLoading': _campaignsLoading,
+            'agentsLoading': _agentsLoading,
+            'campaignsError': _campaignsError ?? '',
+            'agentsError': _agentsError ?? '',
+            'campaigns': campaignItems,
+            'agents': agentItems,
+          },
+          onRefresh: () async {
+            await Future.wait([
+              _loadCampaigns(),
+              _loadAgents(query: _searchCtrl.text),
+            ]);
+          },
+          onAction: (action, args) {
+            final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
+            switch (action) {
+              case 'back':
+                Navigator.of(context).maybePop();
+                break;
+              case 'tab':
+                setState(() => _iosTab = (args['tab'] is int) ? args['tab'] as int : 0);
+                break;
+              case 'search':
+                final q = (args['query'] ?? '').toString();
+                _searchCtrl.text = q;
+                _loadAgents(query: q);
+                break;
+              case 'createCampaign':
+                _openCreateCampaignSheet();
+                break;
+              case 'toggleCampaign':
+                final c = _campaigns.where((x) => x.id == id).toList();
+                if (c.isNotEmpty) _toggleCampaignActive(c.first);
+                break;
+              case 'editCampaign':
+                final c = _campaigns.where((x) => x.id == id).toList();
+                if (c.isNotEmpty) _openEditCampaignSheet(c.first);
+                break;
+              case 'deleteCampaign':
+                final c = _campaigns.where((x) => x.id == id).toList();
+                if (c.isNotEmpty) _deleteCampaign(c.first);
+                break;
+              case 'overrideAgent':
+                final a = _agents.where((x) => x.id == id).toList();
+                if (a.isNotEmpty) _openOverrideStatsSheet(a.first);
+                break;
+              case 'rewardAgent':
+                final a = _agents.where((x) => x.id == id).toList();
+                if (a.isNotEmpty) _openManualRewardSheet(a.first);
+                break;
+              case 'historyAgent':
+                final a = _agents.where((x) => x.id == id).toList();
+                if (a.isNotEmpty) _openRewardsHistorySheet(a.first);
+                break;
+            }
+          },
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: surface,

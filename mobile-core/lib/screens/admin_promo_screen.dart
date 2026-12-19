@@ -1,7 +1,10 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../config/brand_config.dart';
 import '../services/admin_service.dart';
 import '../state/session.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 
 class AdminPromoScreen extends StatefulWidget {
@@ -38,6 +41,47 @@ class _AdminPromoScreenState extends State<AdminPromoScreen> {
     _maxUsesTotalCtrl.dispose();
     _applicablePlanSizeCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _createPromoDirect() async {
+    if (_codeCtrl.text.trim().isEmpty || _discountCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Promo code and discount amount are required'), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final token = context.read<SessionController>().token;
+      if (token == null) throw Exception("Not authenticated");
+      await AdminService(token: token).createPromo({
+        'code': _codeCtrl.text.trim().toUpperCase(),
+        'description': _descCtrl.text.trim(),
+        'discount_amount': double.parse(_discountCtrl.text.trim()),
+        'is_percentage': _isPercentage,
+        'is_fixed_price': _isFixedPrice,
+        'max_uses_per_user': int.tryParse(_maxUsesUserCtrl.text.trim()) ?? 1,
+        'max_total_uses': int.tryParse(_maxUsesTotalCtrl.text.trim()) ?? 100,
+        'is_active': _isActive,
+        'applicable_network': _applicableNetwork,
+        'applicable_plan_size': _applicablePlanSizeCtrl.text.trim().isEmpty ? 'ALL' : _applicablePlanSizeCtrl.text.trim(),
+        'target_audience': _targetAudience,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Promo Code created successfully'), backgroundColor: Colors.green),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.redAccent),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _createPromo() async {
@@ -84,6 +128,43 @@ class _AdminPromoScreenState extends State<AdminPromoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (Platform.isIOS) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: IosNativeSubpage(
+          viewType: 'com.vtu.native_ios/admin_promo_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': hex,
+            'saving': _isLoading,
+            'errorMessage': '',
+          },
+          onAction: (action, args) {
+            if (action == 'back') {
+              Navigator.of(context).maybePop();
+              return;
+            }
+            if (action == 'submit') {
+              _codeCtrl.text = (args['code'] ?? '').toString();
+              _descCtrl.text = (args['description'] ?? '').toString();
+              _discountCtrl.text = (args['discount'] ?? '').toString();
+              _isPercentage = args['isPercentage'] == true;
+              _isFixedPrice = args['isFixedPrice'] == true;
+              _maxUsesUserCtrl.text = (args['maxUsesUser'] ?? '1').toString();
+              _maxUsesTotalCtrl.text = (args['maxUsesTotal'] ?? '100').toString();
+              _applicableNetwork = (args['network'] ?? 'ALL').toString();
+              _applicablePlanSizeCtrl.text = (args['planSize'] ?? 'ALL').toString();
+              _targetAudience = (args['audience'] ?? 'ALL').toString();
+              _isActive = args['isActive'] != false;
+              _createPromoDirect();
+            }
+          },
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Create Promo Code')),
       body: SingleChildScrollView(

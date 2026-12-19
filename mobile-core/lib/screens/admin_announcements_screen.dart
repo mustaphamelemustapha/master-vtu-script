@@ -7,10 +7,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../config/brand_config.dart';
 import '../services/admin_service.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 class AdminAnnouncementsScreen extends StatefulWidget {
   const AdminAnnouncementsScreen({super.key});
@@ -182,6 +184,63 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
     final surface = isDark ? const Color(0xFF0F172A) : Colors.white;
     final textMain = isDark ? Colors.white : const Color(0xFF0F172A);
     final textDim = isDark ? Colors.white70 : const Color(0xFF64748B);
+
+    if (Platform.isIOS) {
+      final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      final items = _announcements.whereType<Map>().map((raw) {
+        final m = raw.map((k, v) => MapEntry(k.toString(), v));
+        final id = (m['id'] is int) ? m['id'] as int : int.tryParse('${m['id']}') ?? 0;
+        return <String, dynamic>{
+          'id': id,
+          'title': (m['title'] ?? 'Untitled').toString(),
+          'message': (m['message'] ?? m['body'] ?? '').toString(),
+          'type': (m['announcement_type'] ?? m['type'] ?? 'banner').toString(),
+          'isActive': m['is_active'] == true,
+          'dateLabel': _formatDateTime(m['created_at']?.toString()),
+          'updating': _updatingIds.contains(id),
+        };
+      }).toList();
+
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: IosNativeSubpage(
+          viewType: 'com.vtu.native_ios/admin_announcements_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': hex,
+            'loading': _isLoading,
+            'errorMessage': _error ?? '',
+            'items': items,
+          },
+          onRefresh: _loadAnnouncements,
+          onAction: (action, args) {
+            switch (action) {
+              case 'back':
+                Navigator.of(context).maybePop();
+                break;
+              case 'create':
+                _openCreateAnnouncementSheet();
+                break;
+              case 'toggle':
+                final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
+                final current = args['current'] == true;
+                if (id > 0) _toggleActive(id, current);
+                break;
+              case 'edit':
+                final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
+                final match = _announcements.whereType<Map>().firstWhere(
+                  (m) => (m['id'] is int ? m['id'] : int.tryParse('${m['id']}')) == id,
+                  orElse: () => <dynamic, dynamic>{},
+                );
+                if (match.isNotEmpty) {
+                  _openEditAnnouncementSheet(match.map((k, v) => MapEntry(k.toString(), v)));
+                }
+                break;
+            }
+          },
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: surface,
