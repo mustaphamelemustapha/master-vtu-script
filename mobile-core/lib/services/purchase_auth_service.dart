@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../state/session.dart';
 import '../widgets/pin_entry_sheet.dart';
 import '../widgets/purchase_loading_overlay.dart';
@@ -364,7 +365,31 @@ class PurchaseAuthService {
     required int pinLength,
     VoidCallback? onForgotPin,
     Future<String?> Function(String pin)? onSubmit,
-  }) {
+  }) async {
+    if (IosNativeBridge.isIos) {
+      String errMsg = '';
+      while (context.mounted) {
+        final entered = await IosNativeBridge.showPinEntrySheet(
+          title: title,
+          subtitle: subtitle,
+          pinLength: pinLength,
+          showForgot: onForgotPin != null,
+          errorMessage: errMsg,
+          primaryHex: AppConfig.primaryHex,
+        );
+        if (entered == null) return null;
+        if (entered == '__FORGOT_PIN__') {
+          onForgotPin?.call();
+          return null;
+        }
+        if (onSubmit == null) return entered;
+        final validationErr = await onSubmit(entered);
+        if (validationErr == null) return entered;
+        errMsg = validationErr;
+        IosNativeBridge.haptic('error');
+      }
+      return null;
+    }
     return PinEntrySheet.show(
       context,
       title: title,

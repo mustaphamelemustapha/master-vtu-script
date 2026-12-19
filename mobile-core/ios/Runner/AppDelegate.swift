@@ -1,4 +1,5 @@
 import Flutter
+import LocalAuthentication
 import SwiftUI
 import UIKit
 
@@ -121,6 +122,48 @@ import UIKit
             primaryHex: primaryHex,
             completion: { updated in
               result(updated)
+            }
+          )
+        }
+
+      case "showPinEntrySheet":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let title = args["title"] as? String ?? "Enter Purchase PIN"
+        let subtitle = args["subtitle"] as? String ?? ""
+        let pinLength = args["pinLength"] as? Int ?? 4
+        let showForgot = args["showForgot"] as? Bool ?? false
+        let errorMessage = args["errorMessage"] as? String ?? ""
+        let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        DispatchQueue.main.async {
+          self?.presentSwiftUIPinEntrySheet(
+            title: title,
+            subtitle: subtitle,
+            pinLength: pinLength,
+            showForgot: showForgot,
+            errorMessage: errorMessage,
+            primaryHex: primaryHex,
+            completion: { pin in
+              result(pin)
+            }
+          )
+        }
+
+      case "showAppLock":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let appName = args["appName"] as? String ?? "App"
+        let hasBiometrics = args["hasBiometrics"] as? Bool ?? false
+        let biometricLabel = args["biometricLabel"] as? String ?? "Face ID"
+        let errorMessage = args["errorMessage"] as? String ?? ""
+        let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        DispatchQueue.main.async {
+          self?.presentSwiftUIAppLock(
+            appName: appName,
+            hasBiometrics: hasBiometrics,
+            biometricLabel: biometricLabel,
+            errorMessage: errorMessage,
+            primaryHex: primaryHex,
+            completion: { output in
+              result(output)
             }
           )
         }
@@ -316,6 +359,378 @@ import UIKit
       sheet.prefersGrabberVisible = true
     }
     root.present(hosting, animated: true)
+  }
+
+  private func presentSwiftUIPinEntrySheet(
+    title: String,
+    subtitle: String,
+    pinLength: Int,
+    showForgot: Bool,
+    errorMessage: String,
+    primaryHex: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] output in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(output)
+      }
+    }
+    let view = NativePinEntrySheetView(
+      title: title,
+      subtitle: subtitle,
+      pinLength: max(4, pinLength),
+      showForgot: showForgot,
+      initialError: errorMessage,
+      accent: Color(hexString: primaryHex),
+      onComplete: { pin in finish(pin) },
+      onForgot: { finish("__FORGOT_PIN__") },
+      onCancel: { finish(nil) }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .pageSheet
+    if #available(iOS 15.0, *), let sheet = hosting.sheetPresentationController {
+      sheet.detents = [.large()]
+      sheet.prefersGrabberVisible = true
+    }
+    root.present(hosting, animated: true)
+  }
+
+  private func presentSwiftUIAppLock(
+    appName: String,
+    hasBiometrics: Bool,
+    biometricLabel: String,
+    errorMessage: String,
+    primaryHex: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] output in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(output)
+      }
+    }
+    let view = NativeAppLockView(
+      appName: appName,
+      hasBiometrics: hasBiometrics,
+      biometricLabel: biometricLabel,
+      initialError: errorMessage,
+      accent: Color(hexString: primaryHex),
+      onCompletePin: { pin in finish(pin) },
+      onBiometricSuccess: { finish("__BIOMETRIC_OK__") },
+      onSignOut: { finish("__SIGN_OUT__") }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .fullScreen
+    hosting.isModalInPresentation = true
+    root.present(hosting, animated: true)
+  }
+}
+
+private struct NativePinKeypad: View {
+  let showBiometric: Bool
+  let biometricIcon: String
+  let onDigit: (String) -> Void
+  let onBackspace: () -> Void
+  let onBiometric: () -> Void
+
+  private let rows: [[String]] = [
+    ["1", "2", "3"],
+    ["4", "5", "6"],
+    ["7", "8", "9"],
+  ]
+
+  var body: some View {
+    VStack(spacing: 14) {
+      ForEach(rows, id: \.self) { row in
+        HStack(spacing: 28) {
+          ForEach(row, id: \.self) { digit in
+            keyButton(label: digit)
+          }
+        }
+      }
+      HStack(spacing: 28) {
+        if showBiometric {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onBiometric()
+          } label: {
+            Image(systemName: biometricIcon)
+              .font(.system(size: 24, weight: .semibold))
+              .foregroundColor(.primary)
+              .frame(width: 72, height: 72)
+              .background(Color(.secondarySystemGroupedBackground))
+              .clipShape(Circle())
+          }
+        } else {
+          Color.clear.frame(width: 72, height: 72)
+        }
+
+        keyButton(label: "0")
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onBackspace()
+        } label: {
+          Image(systemName: "delete.left.fill")
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundColor(.secondary)
+            .frame(width: 72, height: 72)
+        }
+      }
+    }
+  }
+
+  private func keyButton(label: String) -> some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      onDigit(label)
+    } label: {
+      Text(label)
+        .font(.system(size: 28, weight: .semibold, design: .rounded))
+        .foregroundColor(.primary)
+        .frame(width: 72, height: 72)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(Circle())
+        .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 2)
+    }
+  }
+}
+
+private struct NativePinEntrySheetView: View {
+  let title: String
+  let subtitle: String
+  let pinLength: Int
+  let showForgot: Bool
+  let initialError: String
+  let accent: Color
+  let onComplete: (String) -> Void
+  let onForgot: () -> Void
+  let onCancel: () -> Void
+
+  @State private var pin = ""
+
+  var body: some View {
+    NavigationView {
+      VStack(spacing: 22) {
+        Spacer(minLength: 8)
+
+        ZStack {
+          Circle()
+            .fill(accent.opacity(0.14))
+            .frame(width: 68, height: 68)
+          Image(systemName: "lock.shield.fill")
+            .font(.system(size: 30, weight: .semibold))
+            .foregroundColor(accent)
+        }
+
+        VStack(spacing: 6) {
+          Text(title)
+            .font(.title3.weight(.bold))
+          if !subtitle.isEmpty {
+            Text(subtitle)
+              .font(.subheadline)
+              .foregroundColor(.secondary)
+              .multilineTextAlignment(.center)
+              .padding(.horizontal, 24)
+          }
+        }
+
+        HStack(spacing: 16) {
+          ForEach(0..<pinLength, id: \.self) { idx in
+            let filled = idx < pin.count
+            Circle()
+              .fill(filled ? accent : Color.primary.opacity(0.14))
+              .frame(width: 16, height: 16)
+              .scaleEffect(filled ? 1.15 : 1.0)
+              .animation(.spring(response: 0.22, dampingFraction: 0.65), value: pin.count)
+          }
+        }
+        .padding(.vertical, 6)
+
+        if !initialError.isEmpty {
+          Text(initialError)
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.red)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+        }
+
+        Spacer(minLength: 4)
+
+        NativePinKeypad(
+          showBiometric: false,
+          biometricIcon: "faceid",
+          onDigit: { d in
+            guard pin.count < pinLength else { return }
+            pin.append(d)
+            if pin.count == pinLength {
+              let submitted = pin
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                onComplete(submitted)
+              }
+            }
+          },
+          onBackspace: {
+            if !pin.isEmpty { pin.removeLast() }
+          },
+          onBiometric: {}
+        )
+
+        if showForgot {
+          Button("Forgot PIN?", action: onForgot)
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(accent)
+            .padding(.top, 4)
+        }
+
+        Spacer(minLength: 10)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color(.systemGroupedBackground).ignoresSafeArea())
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel", action: onCancel)
+        }
+      }
+    }
+  }
+}
+
+private struct NativeAppLockView: View {
+  let appName: String
+  let hasBiometrics: Bool
+  let biometricLabel: String
+  let initialError: String
+  let accent: Color
+  let onCompletePin: (String) -> Void
+  let onBiometricSuccess: () -> Void
+  let onSignOut: () -> Void
+
+  @State private var pin = ""
+  @State private var errorText = ""
+  @State private var attemptedAutoBio = false
+
+  private var biometricIcon: String {
+    biometricLabel.lowercased().contains("face") ? "faceid" : "touchid"
+  }
+
+  var body: some View {
+    VStack(spacing: 22) {
+      Spacer(minLength: 24)
+
+      ZStack {
+        Circle()
+          .fill(accent.opacity(0.14))
+          .frame(width: 78, height: 78)
+        Image(systemName: "lock.fill")
+          .font(.system(size: 32, weight: .bold))
+          .foregroundColor(accent)
+      }
+
+      VStack(spacing: 6) {
+        Text("\(appName) is locked")
+          .font(.title2.weight(.bold))
+        Text("Enter your 4-digit PIN to unlock.")
+          .font(.subheadline)
+          .foregroundColor(.secondary)
+      }
+
+      HStack(spacing: 18) {
+        ForEach(0..<4, id: \.self) { idx in
+          let filled = idx < pin.count
+          Circle()
+            .fill(filled ? accent : Color.primary.opacity(0.15))
+            .frame(width: 16, height: 16)
+            .scaleEffect(filled ? 1.15 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.65), value: pin.count)
+        }
+      }
+      .padding(.vertical, 8)
+
+      if !errorText.isEmpty {
+        Text(errorText)
+          .font(.caption.weight(.semibold))
+          .foregroundColor(.red)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 28)
+      }
+
+      Spacer(minLength: 8)
+
+      NativePinKeypad(
+        showBiometric: hasBiometrics,
+        biometricIcon: biometricIcon,
+        onDigit: { d in
+          errorText = ""
+          guard pin.count < 4 else { return }
+          pin.append(d)
+          if pin.count == 4 {
+            let submitted = pin
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+              onCompletePin(submitted)
+            }
+          }
+        },
+        onBackspace: {
+          if !pin.isEmpty { pin.removeLast() }
+        },
+        onBiometric: {
+          triggerBiometric()
+        }
+      )
+
+      Button("Sign out instead", action: onSignOut)
+        .font(.subheadline.weight(.semibold))
+        .foregroundColor(.secondary)
+        .padding(.top, 10)
+        .padding(.bottom, 18)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color(.systemGroupedBackground).ignoresSafeArea())
+    .onAppear {
+      errorText = initialError
+      if hasBiometrics && !attemptedAutoBio {
+        attemptedAutoBio = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+          triggerBiometric()
+        }
+      }
+    }
+  }
+
+  private func triggerBiometric() {
+    let context = LAContext()
+    var err: NSError?
+    guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) else {
+      return
+    }
+    context.evaluatePolicy(
+      .deviceOwnerAuthenticationWithBiometrics,
+      localizedReason: "Unlock \(appName)"
+    ) { success, _ in
+      DispatchQueue.main.async {
+        if success {
+          UINotificationFeedbackGenerator().notificationOccurred(.success)
+          onBiometricSuccess()
+        } else {
+          UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        }
+      }
+    }
   }
 }
 

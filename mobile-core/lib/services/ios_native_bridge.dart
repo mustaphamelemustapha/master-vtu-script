@@ -113,4 +113,50 @@ class IosNativeBridge {
       return null;
     }
   }
+
+  static Future<String?> showPinEntrySheet({
+    required String title,
+    String subtitle = '',
+    int pinLength = 4,
+    bool showForgot = false,
+    String errorMessage = '',
+    required String primaryHex,
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showPinEntrySheet', {
+        'title': title,
+        'subtitle': subtitle,
+        'pinLength': pinLength,
+        'showForgot': showForgot,
+        'errorMessage': errorMessage,
+        'primaryHex': primaryHex,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> showAppLock({
+    required String appName,
+    required bool hasBiometrics,
+    required String biometricLabel,
+    String errorMessage = '',
+    required String primaryHex,
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showAppLock', {
+        'appName': appName,
+        'hasBiometrics': hasBiometrics,
+        'biometricLabel': biometricLabel,
+        'errorMessage': errorMessage,
+        'primaryHex': primaryHex,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
 }

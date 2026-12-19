@@ -55,16 +55,72 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     if (_hasAutoTriggeredBiometrics) return;
     final bioEnabled = await BiometricService.isAppLockEnabled;
     final availability = await BiometricService.getAvailability();
-    if (bioEnabled && availability.ready) {
-      if (mounted) {
-        setState(() {
-          _hasBiometrics = true;
-          _hasAutoTriggeredBiometrics = true;
-        });
-      }
+    final canUseBio = bioEnabled && availability.ready;
+    if (mounted) {
+      setState(() {
+        _hasBiometrics = canUseBio;
+        _hasAutoTriggeredBiometrics = true;
+      });
+    }
+    if (IosNativeBridge.isIos) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _presentNativeIosLock(canUseBio, availability.label);
+      });
+      return;
+    }
+    if (canUseBio) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _triggerBiometrics();
       });
+    }
+  }
+
+  Future<void> _presentNativeIosLock(bool canUseBio, String bioLabel) async {
+    String errMsg = '';
+    while (mounted) {
+      final result = await IosNativeBridge.showAppLock(
+        appName: AppConfig.appName,
+        hasBiometrics: canUseBio,
+        biometricLabel: bioLabel,
+        errorMessage: errMsg,
+        primaryHex: AppConfig.primaryHex,
+      );
+      if (!mounted) return;
+      if (result == '__SIGN_OUT__') {
+        await context.read<SessionController>().logout();
+        return;
+      }
+      if (result == '__BIOMETRIC_OK__') {
+        BiometricService.lastSuccessfulAuthAt = DateTime.now();
+        final session = context.read<SessionController>();
+        if (session.isAuthenticated && !session.tokenNeedsRefresh) {
+          session.unlock();
+          return;
+        }
+        final refreshed = await session.refreshAccessToken();
+        if (mounted && refreshed) {
+          session.unlock();
+          return;
+        }
+        final ok = await session.loginWithBiometrics();
+        if (mounted && ok) {
+          session.unlock();
+          return;
+        }
+        errMsg = 'Please enter your 4-digit PIN to continue.';
+        continue;
+      }
+      if (result != null && result.length == 4) {
+        _pinCode = result;
+        await _verifyPinCode();
+        if (!mounted) return;
+        final session = context.read<SessionController>();
+        if (!session.isLocked) return;
+        errMsg = _errorMessage ?? 'Incorrect PIN, please try again.';
+        IosNativeBridge.haptic('error');
+        continue;
+      }
+      return;
     }
   }
 
