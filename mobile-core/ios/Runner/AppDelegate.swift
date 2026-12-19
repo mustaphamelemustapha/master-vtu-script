@@ -12082,7 +12082,6 @@ struct NativeForgotPasswordView: View {
                   .keyboardType(.numberPad)
                   .multilineTextAlignment(.center)
                   .font(.system(size: 30, weight: .bold, design: .monospaced))
-                  .tracking(10)
                   .foregroundColor(primaryText)
                   .padding(.vertical, 16)
                   .onChange(of: otp) { val in
