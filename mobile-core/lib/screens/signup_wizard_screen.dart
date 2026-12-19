@@ -14,8 +14,8 @@ import '../services/transaction_pin_service.dart';
 import '../state/session.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/state_select_sheet.dart';
+import 'account_welcome_screen.dart';
 import 'auth_password_screen.dart';
-import 'shell_screen.dart';
 import 'welcome_screen.dart';
 import '../widgets/concentric_circles_bg.dart';
 
@@ -235,7 +235,8 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
         IosNativeBridge.haptic('success');
         Navigator.of(context).pushAndRemoveUntil(
           PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) => const ShellScreen(),
+            pageBuilder: (context, animation, secondaryAnimation) =>
+                AccountWelcomeScreen(fullName: cleanName),
             transitionsBuilder: (context, animation, secondaryAnimation, child) {
               return FadeTransition(
                 opacity: CurvedAnimation(
@@ -1455,9 +1456,11 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   // Step 4: Select State
   // ----------------------------------------------------
   Widget _buildStep4State(bool isDark) {
+    final primary = Theme.of(context).colorScheme.primary;
     final filtered = _stateSearchQuery.isEmpty
         ? kNigerianStates
         : kNigerianStates.where((s) => s.toLowerCase().contains(_stateSearchQuery.toLowerCase())).toList();
+    const popularStates = ['Lagos', 'FCT - Abuja', 'Kano', 'Borno', 'Rivers', 'Oyo'];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1497,7 +1500,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: _stateFocus.hasFocus
-                        ? const Color(0xFF0B4FD2)
+                        ? primary
                         : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
                     width: _stateFocus.hasFocus ? 1.5 : 1.2,
                   ),
@@ -1515,7 +1518,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                       Icons.search_rounded,
                       size: 20,
                       color: _stateFocus.hasFocus
-                          ? const Color(0xFF0B4FD2)
+                          ? primary
                           : (isDark ? Colors.white54 : const Color(0xFF64748B)),
                     ),
                     const SizedBox(width: 8),
@@ -1528,7 +1531,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                         ),
-                        cursorColor: const Color(0xFF0B4FD2),
+                        cursorColor: primary,
                         decoration: InputDecoration(
                           hintText: 'Search state (e.g. Lagos, Borno, Kano)...',
                           hintStyle: GoogleFonts.plusJakartaSans(
@@ -1563,6 +1566,55 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
         ),
         const SizedBox(height: 12),
 
+        if (_stateSearchQuery.isEmpty)
+          SizedBox(
+            height: 36,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              itemCount: popularStates.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, idx) {
+                final chipState = popularStates[idx];
+                final selected = _selectedState == chipState;
+                return GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    IosNativeBridge.haptic('selection');
+                    setState(() => _selectedState = chipState);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? primary
+                          : (isDark ? const Color(0xFF131B2E) : Colors.white),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: selected
+                            ? primary
+                            : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    child: Text(
+                      chipState,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? Colors.white
+                            : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+        if (_stateSearchQuery.isEmpty) const SizedBox(height: 10),
+
         // State List
         Expanded(
           child: ListView.builder(
@@ -1574,20 +1626,22 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
               return InkWell(
                 onTap: () {
                   HapticFeedback.selectionClick();
+                  IosNativeBridge.haptic('selection');
                   setState(() => _selectedState = stateName);
                 },
                 borderRadius: BorderRadius.circular(14),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? const Color(0xFF0B4FD2).withValues(alpha: isDark ? 0.22 : 0.08)
+                        ? primary.withValues(alpha: isDark ? 0.22 : 0.08)
                         : (isDark ? const Color(0xFF131B2E) : Colors.white),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: isSelected
-                          ? const Color(0xFF0B4FD2)
+                          ? primary
                           : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)),
                       width: isSelected ? 1.5 : 1.0,
                     ),
@@ -1610,12 +1664,12 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
                           fontSize: 15,
                           fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                           color: isSelected
-                              ? (isDark ? Colors.white : const Color(0xFF0B4FD2))
+                              ? (isDark ? Colors.white : primary)
                               : (isDark ? Colors.white70 : const Color(0xFF334155)),
                         ),
                       ),
                       if (isSelected)
-                        const Icon(Icons.check_circle_rounded, color: Color(0xFF0B4FD2), size: 20),
+                        Icon(Icons.check_circle_rounded, color: primary, size: 20),
                     ],
                   ),
                 ),

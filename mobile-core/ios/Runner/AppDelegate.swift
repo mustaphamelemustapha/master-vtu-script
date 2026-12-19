@@ -46,14 +46,14 @@ import UIKit
         let email = args["email"] as? String ?? ""
         let phone = args["phone"] as? String ?? ""
         DispatchQueue.main.async {
-          self?.presentSwiftUISupportSheet(
+          let shown = self?.presentSwiftUISupportSheet(
             appName: appName,
             whatsapp: whatsapp,
             email: email,
             phone: phone
-          )
+          ) ?? false
+          result(shown)
         }
-        result(true)
 
       default:
         result(FlutterMethodNotImplemented)
@@ -61,13 +61,26 @@ import UIKit
     }
   }
 
+  private func activeViewController() -> UIViewController? {
+    let sceneRoot = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first(where: { $0.isKeyWindow })?
+      .rootViewController
+    var top = sceneRoot ?? window?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    return top
+  }
+
   private func presentSwiftUISupportSheet(
     appName: String,
     whatsapp: String,
     email: String,
     phone: String
-  ) {
-    guard let root = window?.rootViewController else { return }
+  ) -> Bool {
+    guard let root = activeViewController() else { return false }
     let view = NativeSupportSheetView(
       appName: appName,
       whatsapp: whatsapp,
@@ -84,6 +97,7 @@ import UIKit
       sheet.prefersGrabberVisible = true
     }
     root.present(hosting, animated: true)
+    return true
   }
 }
 
