@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../config.dart';
+import '../services/ios_native_bridge.dart';
+import '../widgets/ios_native_services_view.dart';
 import 'data_screen.dart';
 import 'airtime_screen.dart';
 import 'electricity_screen.dart';
@@ -18,6 +20,70 @@ class ServicesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final f = AppConfig.features;
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'enableData': f.enableData,
+        'enableAirtime': f.enableAirtime,
+        'enableElectricity': f.enableElectricity,
+        'enableWalletTransfer': f.enableWalletTransfer,
+        'enableCableTv': f.enableCableTv,
+        'enableExamPins': f.enableExamPins,
+        'enableLeaderboard': f.enableLeaderboard,
+        'enableReferrals': f.enableReferrals,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Container(
+          color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          child: SafeArea(
+            bottom: false,
+            child: IosNativeServicesView(
+              payload: payload,
+              onAction: (action, _) async {
+                switch (action) {
+                  case 'openData':
+                    _openScreen(context, const DataScreen());
+                    break;
+                  case 'openAirtime':
+                    _openScreen(context, const AirtimeScreen());
+                    break;
+                  case 'openElectricity':
+                    _openScreen(context, const ElectricityScreen());
+                    break;
+                  case 'openTransfer':
+                    _openScreen(context, const TransferScreen());
+                    break;
+                  case 'openCable':
+                    _openScreen(context, const CableScreen());
+                    break;
+                  case 'openExam':
+                    _openScreen(context, const ExamScreen());
+                    break;
+                  case 'openLeaderboard':
+                    _openScreen(context, const SeniorMenBoardScreen());
+                    break;
+                  case 'openReferrals':
+                    _openScreen(context, const ReferralScreen());
+                    break;
+                  case 'openSupport':
+                    final cleanPhone = AppConfig.supportWhatsApp.replaceAll(RegExp(r'[^0-9]'), '');
+                    final url = Uri.parse('https://wa.me/$cleanPhone');
+                    await launchUrl(url, mode: LaunchMode.externalApplication);
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
     
     return ConcentricCirclesBg(
       child: Column(

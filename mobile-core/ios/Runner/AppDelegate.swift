@@ -44,6 +44,8 @@ import UIKit
       registrar.register(examFactory, withId: "com.vtu.native_ios/exam_view")
       let leaderboardFactory = NativeLeaderboardViewFactory(messenger: registrar.messenger())
       registrar.register(leaderboardFactory, withId: "com.vtu.native_ios/leaderboard_view")
+      let servicesFactory = NativeServicesViewFactory(messenger: registrar.messenger())
+      registrar.register(servicesFactory, withId: "com.vtu.native_ios/services_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -8603,5 +8605,279 @@ struct NativeLeaderboardView: View {
       }
     }
     .overlay(Circle().stroke(ringColor, lineWidth: size >= 50 ? 2.5 : 1.2))
+  }
+}
+
+
+// MARK: - Native SwiftUI Services Hub (PlatformView)
+
+struct NativeServiceTileItem: Identifiable {
+  let id: String
+  let label: String
+  let icon: String
+  let colorHex: String
+  let action: String
+}
+
+final class NativeServicesState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var enableData: Bool = true
+  @Published var enableAirtime: Bool = true
+  @Published var enableElectricity: Bool = true
+  @Published var enableWalletTransfer: Bool = true
+  @Published var enableCableTv: Bool = true
+  @Published var enableExamPins: Bool = true
+  @Published var enableLeaderboard: Bool = true
+  @Published var enableReferrals: Bool = true
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  var items: [NativeServiceTileItem] {
+    var list: [NativeServiceTileItem] = []
+    if enableData {
+      list.append(NativeServiceTileItem(id: "data", label: "Buy Data", icon: "wifi", colorHex: "#2457F5", action: "openData"))
+    }
+    if enableAirtime {
+      list.append(NativeServiceTileItem(id: "airtime", label: "Airtime", icon: "iphone", colorHex: "#10B981", action: "openAirtime"))
+    }
+    if enableElectricity {
+      list.append(NativeServiceTileItem(id: "electricity", label: "Electricity", icon: "bolt.fill", colorHex: "#F59E0B", action: "openElectricity"))
+    }
+    if enableWalletTransfer {
+      list.append(NativeServiceTileItem(id: "transfer", label: "Transfer", icon: "paperplane.fill", colorHex: "#14B8A6", action: "openTransfer"))
+    }
+    if enableCableTv {
+      list.append(NativeServiceTileItem(id: "cable", label: "Cable TV", icon: "tv.fill", colorHex: "#8B5CF6", action: "openCable"))
+    }
+    if enableExamPins {
+      list.append(NativeServiceTileItem(id: "exam", label: "Exam PINs", icon: "graduationcap.fill", colorHex: "#EF4444", action: "openExam"))
+    }
+    if enableLeaderboard {
+      list.append(NativeServiceTileItem(id: "leaderboard", label: "Senior Men", icon: "trophy.fill", colorHex: "#EA580C", action: "openLeaderboard"))
+    }
+    return list
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["enableData"] as? Bool { enableData = v }
+    if let v = dict["enableAirtime"] as? Bool { enableAirtime = v }
+    if let v = dict["enableElectricity"] as? Bool { enableElectricity = v }
+    if let v = dict["enableWalletTransfer"] as? Bool { enableWalletTransfer = v }
+    if let v = dict["enableCableTv"] as? Bool { enableCableTv = v }
+    if let v = dict["enableExamPins"] as? Bool { enableExamPins = v }
+    if let v = dict["enableLeaderboard"] as? Bool { enableLeaderboard = v }
+    if let v = dict["enableReferrals"] as? Bool { enableReferrals = v }
+  }
+}
+
+final class NativeServicesViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    return NativeServicesPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeServicesPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeServicesState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeServicesView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    self.channel = FlutterMethodChannel(name: "com.vtu.native_ios/services_view_\(viewId)", binaryMessenger: messenger)
+    if let dict = args as? [String: Any] { self.state.apply(dict) }
+    let captured = self.channel
+    self.hostingController = UIHostingController(rootView: NativeServicesView(state: self.state) { action in
+      captured.invokeMethod("action", arguments: ["name": action])
+    })
+    super.init()
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(dict) }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView { hostingController.view }
+}
+
+struct NativeServicesView: View {
+  @ObservedObject var state: NativeServicesState
+  let onAction: (String) -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+
+      ScrollView(.vertical, showsIndicators: false) {
+        VStack(alignment: .leading, spacing: 20) {
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Services")
+              .font(.system(size: 30, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+            Text("Everything you need, all in one place")
+              .font(.system(size: 13.5, weight: .medium, design: .rounded))
+              .foregroundColor(secondaryText)
+          }
+          .padding(.top, 10)
+          .padding(.horizontal, 4)
+
+          let columns = [
+            GridItem(.flexible(), spacing: 12),
+            GridItem(.flexible(), spacing: 12),
+            GridItem(.flexible(), spacing: 12),
+          ]
+          LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(state.items) { item in
+              let tint = Color(hexString: item.colorHex)
+              Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onAction(item.action)
+              } label: {
+                VStack(spacing: 11) {
+                  ZStack {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                      .fill(tint.opacity(state.isDark ? 0.20 : 0.11))
+                      .frame(width: 50, height: 50)
+                    Image(systemName: item.icon)
+                      .font(.system(size: 21, weight: .semibold))
+                      .foregroundColor(tint)
+                  }
+
+                  Text(item.label)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .background(cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+              }
+              .buttonStyle(NativeSpringButtonStyle())
+            }
+          }
+
+          if state.enableReferrals {
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("openReferrals")
+            } label: {
+              HStack(spacing: 14) {
+                ZStack {
+                  Circle()
+                    .fill(Color.white.opacity(0.22))
+                    .frame(width: 46, height: 46)
+                  Image(systemName: "gift.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(.white)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                  Text("Invite & Earn")
+                    .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                  Text("Get rewarded for every friend you invite.")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(.white.opacity(0.9))
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                  .font(.system(size: 13.5, weight: .bold))
+                  .foregroundColor(.white.opacity(0.9))
+              }
+              .padding(18)
+              .background(
+                LinearGradient(
+                  colors: [Color(hexString: "#EC4899"), Color(hexString: "#BE185D")],
+                  startPoint: .topLeading,
+                  endPoint: .bottomTrailing
+                )
+              )
+              .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+              .shadow(color: Color(hexString: "#EC4899").opacity(0.24), radius: 14, y: 6)
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+
+          // 24/7 Support Card
+          VStack(spacing: 12) {
+            ZStack {
+              Circle()
+                .fill(state.accent.opacity(state.isDark ? 0.22 : 0.11))
+                .frame(width: 52, height: 52)
+              Image(systemName: "headphones")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundColor(state.accent)
+            }
+
+            VStack(spacing: 4) {
+              Text("Need assistance?")
+                .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+              Text("Our support team is available 24/7 to help with any issue.")
+                .font(.system(size: 13))
+                .foregroundColor(secondaryText)
+                .multilineTextAlignment(.center)
+            }
+
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("openSupport")
+            } label: {
+              HStack(spacing: 7) {
+                Image(systemName: "message.fill")
+                  .font(.system(size: 13.5, weight: .semibold))
+                Text("Chat on WhatsApp")
+                  .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+              }
+              .foregroundColor(.white)
+              .frame(maxWidth: .infinity)
+              .frame(height: 46)
+              .background(state.accent)
+              .clipShape(Capsule())
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+          .padding(20)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+          Spacer().frame(height: 100)
+        }
+        .padding(.horizontal, 16)
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
   }
 }
