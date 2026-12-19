@@ -17,6 +17,7 @@ class ApiClient {
   // Fast memory cache for 0ms loading
   static final Map<String, dynamic> _memoryCache = {};
   static final Map<String, DateTime> _cacheTimestamps = {};
+  static final Map<String, Future<Map<String, dynamic>>> _inFlightGets = {};
   
   static final StreamController<int> onUnauthorizedError = StreamController<int>.broadcast();
   static Future<String?> Function()? onRefreshToken;
@@ -133,6 +134,31 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> _fetchAndCache(
+    Uri uri,
+    String path,
+    String cacheKey, {
+    Duration? timeout,
+  }) async {
+    final existing = _inFlightGets[cacheKey];
+    if (existing != null) {
+      return await existing;
+    }
+
+    final future = _executeFetchAndCache(
+      uri,
+      path,
+      cacheKey,
+      timeout: timeout,
+    );
+    _inFlightGets[cacheKey] = future;
+    try {
+      return await future;
+    } finally {
+      _inFlightGets.remove(cacheKey);
+    }
+  }
+
+  Future<Map<String, dynamic>> _executeFetchAndCache(
     Uri uri,
     String path,
     String cacheKey, {

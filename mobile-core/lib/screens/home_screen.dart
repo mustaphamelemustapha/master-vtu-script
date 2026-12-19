@@ -101,7 +101,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _refreshTimer?.cancel();
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (!mounted) return;
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
       final session = context.read<SessionController>();
+      if (session.isLocked) return;
       final token = (session.token ?? '').trim();
       final dashboardKey =
           DashboardSnapshotCache.identityFromUser(session.user) ?? token;
