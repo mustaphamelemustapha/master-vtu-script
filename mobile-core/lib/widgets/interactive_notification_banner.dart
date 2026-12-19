@@ -22,6 +22,9 @@ class InteractiveNotificationBanner extends StatefulWidget {
   final String? imageUrl;
   final VoidCallback onDismiss;
 
+  static final AudioPlayer _soundPlayer = AudioPlayer();
+  static DateTime? _lastSoundAt;
+
   static void show(
     BuildContext context, {
     required String title,
@@ -38,13 +41,17 @@ class InteractiveNotificationBanner extends StatefulWidget {
       HapticFeedback.mediumImpact();
     });
     
-    // Play the custom notification sound if requested
+    // Play the custom notification sound if requested (debounced to prevent double chimes)
     if (soundType == 'balance_success') {
-      try {
-        final player = AudioPlayer();
-        player.play(AssetSource('sounds/balance_success.wav'));
-      } catch (e) {
-        debugPrint("Could not play notification sound: $e");
+      final now = DateTime.now();
+      if (_lastSoundAt == null || now.difference(_lastSoundAt!).inMilliseconds > 1800) {
+        _lastSoundAt = now;
+        try {
+          _soundPlayer.stop();
+          _soundPlayer.play(AssetSource('sounds/balance_success.wav'));
+        } catch (e) {
+          debugPrint("Could not play notification sound: $e");
+        }
       }
     }
 

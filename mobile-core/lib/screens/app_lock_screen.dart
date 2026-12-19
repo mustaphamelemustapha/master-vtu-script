@@ -109,6 +109,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     } finally {
       if (mounted) {
         setState(() {
+          _pinCode = '';
           _checkingBiometrics = false;
         });
       }

@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
 import '../services/auth_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
 
 const List<String> kNigerianStates = [
@@ -54,13 +56,48 @@ class StateSelectBottomSheet extends StatefulWidget {
     this.onCompleted,
   });
 
-  static Future<void> show(BuildContext context, {VoidCallback? onCompleted}) {
+  static Future<void> show(BuildContext context, {VoidCallback? onCompleted}) async {
+    if (IosNativeBridge.isIos) {
+      final picked = await IosNativeBridge.showStatePickerSheet(
+        states: kNigerianStates,
+        primaryHex: AppConfig.primaryHex,
+      );
+      if (picked != null && picked.isNotEmpty && context.mounted) {
+        await _persistSelectedState(context, picked);
+        onCompleted?.call();
+      }
+      if (picked != null) return;
+    }
+    if (!context.mounted) return;
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => StateSelectBottomSheet(onCompleted: onCompleted),
     );
+  }
+
+  static Future<void> _persistSelectedState(BuildContext context, String stateName) async {
+    try {
+      final session = context.read<SessionController>();
+      final prefs = await SharedPreferences.getInstance();
+      final userIdent = (session.user?['email']?.toString() ??
+              session.user?['phone_number']?.toString() ??
+              session.user?['phone']?.toString() ??
+              prefs.getString(SessionController.lastIdentifierKey) ??
+              '')
+          .trim()
+          .toLowerCase();
+      if (userIdent.isNotEmpty) {
+        await prefs.setString('user_state_$userIdent', stateName);
+      }
+      if (session.token != null) {
+        try {
+          await AuthService(token: session.token).updateProfile(state: stateName);
+        } catch (_) {}
+        await session.updateUserField('state', stateName);
+      }
+    } catch (_) {}
   }
 
   @override

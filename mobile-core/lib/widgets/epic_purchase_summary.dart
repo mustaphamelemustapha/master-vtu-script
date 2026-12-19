@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../config.dart';
 import '../services/biometric_service.dart';
+import '../services/ios_native_bridge.dart';
 
 class SummaryItem {
   final String label;
@@ -38,6 +40,56 @@ class EpicPurchaseSummary extends StatefulWidget {
     required this.onProceedBiometric,
   });
 
+  static Future<void> show(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required String amount,
+    required Color primaryColor,
+    required IconData headerIcon,
+    required List<SummaryItem> items,
+    required FutureOr<void> Function() onProceedPin,
+    required FutureOr<void> Function() onProceedBiometric,
+  }) async {
+    if (IosNativeBridge.isIos) {
+      final bioEnabled = await BiometricService.isTransactionAuthEnabled;
+      final avail = await BiometricService.getAvailability();
+      final bioLabel = (bioEnabled && avail.ready) ? avail.label : '';
+      final confirmed = await IosNativeBridge.showPurchaseConfirmSheet(
+        title: title,
+        amount: amount,
+        subtitle: subtitle,
+        primaryHex: AppConfig.primaryHex,
+        rows: items.map((e) => {'label': e.label, 'value': e.value}).toList(),
+        biometricLabel: bioLabel,
+      );
+      if (confirmed) {
+        if (bioLabel.isNotEmpty) {
+          await onProceedBiometric();
+        } else {
+          await onProceedPin();
+        }
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EpicPurchaseSummary(
+        title: title,
+        subtitle: subtitle,
+        amount: amount,
+        primaryColor: primaryColor,
+        headerIcon: headerIcon,
+        items: items,
+        onProceedPin: onProceedPin,
+        onProceedBiometric: onProceedBiometric,
+      ),
+    );
+  }
+
   @override
   State<EpicPurchaseSummary> createState() => _EpicPurchaseSummaryState();
 }
@@ -59,7 +111,7 @@ class _EpicPurchaseSummaryState extends State<EpicPurchaseSummary> {
       if (mounted) setState(() => _bioAvailable = false);
       return;
     }
-    final enabled = await BiometricService.isAppLockEnabled;
+    final enabled = await BiometricService.isTransactionAuthEnabled;
     final availability = await BiometricService.getAvailability();
     if (mounted) {
       setState(() {

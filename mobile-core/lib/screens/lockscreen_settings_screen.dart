@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../state/session.dart';
 import '../services/biometric_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
 
@@ -25,6 +26,7 @@ class LockscreenSettingsScreen extends StatefulWidget {
 
 class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
   bool _biometricEnabled = false;
+  bool _txAuthEnabled = false;
   bool _biometricBusy = false;
   String _biometricLabel = 'Biometrics';
 
@@ -36,12 +38,33 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
 
   Future<void> _loadBiometricState() async {
     final bioEnabled = await BiometricService.isAppLockEnabled;
+    final txEnabled = await BiometricService.isTransactionAuthEnabled;
     final label = await BiometricService.getBiometricLabel();
     if (!mounted) return;
     setState(() {
       _biometricEnabled = bioEnabled;
+      _txAuthEnabled = txEnabled;
       _biometricLabel = label;
     });
+  }
+
+  Future<void> _openSwiftUISecuritySheet() async {
+    final res = await IosNativeBridge.showSecuritySheet(
+      appLock: _biometricEnabled,
+      txAuth: _txAuthEnabled,
+      biometricLabel: _biometricLabel,
+      primaryHex: AppConfig.primaryHex,
+    );
+    if (res == null || !mounted) return;
+    final nextAppLock = res['appLock'] ?? _biometricEnabled;
+    final nextTxAuth = res['txAuth'] ?? _txAuthEnabled;
+    if (nextAppLock != _biometricEnabled) {
+      await _toggleBiometric(nextAppLock);
+    }
+    await BiometricService.setTransactionAuthEnabled(nextTxAuth);
+    if (mounted) {
+      setState(() => _txAuthEnabled = nextTxAuth);
+    }
   }
 
   Future<void> _toggleBiometric(bool value) async {
@@ -327,7 +350,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(left: 12, right: 12, top: 12),
+                      padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 24),
                       child: Text(
                         'Use $_biometricLabel to unlock instantly instead of typing your 4-digit PIN.',
                         style: TextStyle(
@@ -337,6 +360,65 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
                         ),
                       ),
                     ),
+
+                    // Setting Card 3 (Pay with Biometrics)
+                    GlassCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Pay with $_biometricLabel',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : Colors.black87,
+                              ),
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: _txAuthEnabled,
+                            onChanged: _biometricBusy
+                                ? null
+                                : (val) async {
+                                    if (val && !_biometricEnabled) {
+                                      await _toggleBiometric(true);
+                                    }
+                                    await BiometricService.setTransactionAuthEnabled(val);
+                                    if (mounted) {
+                                      setState(() => _txAuthEnabled = val);
+                                    }
+                                  },
+                            activeColor: primaryColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, right: 12, top: 12),
+                      child: Text(
+                        'Confirm data, airtime, and bill purchases directly with $_biometricLabel.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
+                        ),
+                      ),
+                    ),
+                    if (IosNativeBridge.isIos) ...[
+                      const SizedBox(height: 24),
+                      OutlinedButton.icon(
+                        onPressed: _openSwiftUISecuritySheet,
+                        icon: const Icon(Icons.tune_rounded),
+                        label: const Text('Open Native iOS Security Sheet'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
