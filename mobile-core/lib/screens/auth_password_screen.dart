@@ -98,7 +98,7 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
       if (action == '__FORGOT_PASSWORD__') {
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => ForgotPasswordScreen(initialIdentifier: widget.identifier),
+            builder: (_) => ForgotPasswordScreen(identifier: widget.identifier),
           ),
         );
         return;
