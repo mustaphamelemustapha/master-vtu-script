@@ -31,6 +31,8 @@ import UIKit
       registrar.register(tabFactory, withId: "com.vtu.native_ios/tab_bar")
       let dataFactory = NativeDataViewFactory(messenger: registrar.messenger())
       registrar.register(dataFactory, withId: "com.vtu.native_ios/data_view")
+      let airtimeFactory = NativeAirtimeViewFactory(messenger: registrar.messenger())
+      registrar.register(airtimeFactory, withId: "com.vtu.native_ios/airtime_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -4766,6 +4768,32 @@ final class NativeDataPlatformView: NSObject, FlutterPlatformView {
   }
 }
 
+private enum NativeNetworkLogoLoader {
+  private static var cache: [String: UIImage] = [:]
+
+  static func image(for id: String) -> UIImage? {
+    let key = id.lowercased()
+    if let cached = cache[key] { return cached }
+    let flutterKey = FlutterDartProject.lookupKey(forAsset: "assets/networks/\(key).png")
+    if let path = Bundle.main.path(forResource: flutterKey, ofType: nil),
+       let img = UIImage(contentsOfFile: path) {
+      cache[key] = img
+      return img
+    }
+    return nil
+  }
+
+  static func color(for id: String, fallback: Color) -> Color {
+    switch id.lowercased() {
+    case "mtn": return Color(hexString: "#EAB308")
+    case "airtel": return Color(hexString: "#EF4444")
+    case "glo": return Color(hexString: "#16A34A")
+    case "9mobile": return Color(hexString: "#047857")
+    default: return fallback
+    }
+  }
+}
+
 struct NativeDataView: View {
   @ObservedObject var state: NativeDataState
   let onAction: (String, [String: Any]) -> Void
@@ -4773,27 +4801,12 @@ struct NativeDataView: View {
 
   @FocusState private var phoneFocused: Bool
 
-  private let networks: [(id: String, name: String, colorHex: String, textDark: Bool)] = [
-    ("mtn", "MTN", "#EAB308", true),
-    ("airtel", "Airtel", "#EF4444", false),
-    ("glo", "Glo", "#16A34A", false),
-    ("9mobile", "9mobile", "#047857", false),
+  private let networks: [(id: String, name: String, textDark: Bool)] = [
+    ("mtn", "MTN", true),
+    ("airtel", "Airtel", false),
+    ("glo", "Glo", false),
+    ("9mobile", "9mobile", false),
   ]
-
-  private static var networkLogoCache: [String: UIImage] = [:]
-
-  private func networkLogoImage(for id: String) -> UIImage? {
-    let key = id.lowercased()
-    if let cached = Self.networkLogoCache[key] { return cached }
-    let assetPath = "assets/networks/\(key).png"
-    let flutterKey = FlutterDartProject.lookupKey(forAsset: assetPath)
-    if let path = Bundle.main.path(forResource: flutterKey, ofType: nil),
-       let img = UIImage(contentsOfFile: path) {
-      Self.networkLogoCache[key] = img
-      return img
-    }
-    return nil
-  }
 
   private func friendlyCategoryLabel(_ raw: String) -> String {
     let upper = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -4801,23 +4814,13 @@ struct NativeDataView: View {
     case "CORPORATE GIFTING": return "Corporate"
     case "AWOOF DATA": return "Awoof"
     case "GIFTING": return "Gifting"
-    case "GENERAL": return "All Plans"
+    case "GENERAL": return "All"
     case "SME", "SME2": return upper
     default:
       return raw.split(separator: " ")
         .map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }
         .joined(separator: " ")
     }
-  }
-
-  private func shortCategoryTag(_ raw: String) -> String {
-    let upper = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-    if upper.contains("CORPORATE") { return "CG" }
-    if upper.contains("AWOOF") { return "AWOOF" }
-    if upper.contains("SME2") { return "SME2" }
-    if upper.contains("SME") { return "SME" }
-    if upper.contains("GIFT") { return "GIFT" }
-    return ""
   }
 
   private var bgColor: Color {
@@ -4828,8 +4831,8 @@ struct NativeDataView: View {
     state.isDark ? Color(hexString: "#172033") : Color.white
   }
 
-  private var hairline: Color {
-    state.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)
+  private var subtleStroke: Color {
+    state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
   }
 
   private var primaryText: Color {
@@ -4841,13 +4844,7 @@ struct NativeDataView: View {
   }
 
   private var activeNetworkColor: Color {
-    switch state.network.lowercased() {
-    case "mtn": return Color(hexString: "#EAB308")
-    case "airtel": return Color(hexString: "#EF4444")
-    case "glo": return Color(hexString: "#16A34A")
-    case "9mobile": return Color(hexString: "#047857")
-    default: return state.accent
-    }
+    NativeNetworkLogoLoader.color(for: state.network, fallback: state.accent)
   }
 
   private var normalizedPhoneDigits: String {
@@ -4862,65 +4859,37 @@ struct NativeDataView: View {
         headerBar
           .padding(.horizontal, 16)
           .padding(.top, 6)
-          .padding(.bottom, 10)
-          .background(bgColor.opacity(0.96))
+          .padding(.bottom, 12)
 
         ScrollView(.vertical, showsIndicators: false) {
           VStack(alignment: .leading, spacing: 18) {
-            walletStrip
-
             phoneCard
 
-            VStack(alignment: .leading, spacing: 10) {
-              Text("NETWORK PROVIDER")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .tracking(0.9)
-                .foregroundColor(secondaryText)
-                .padding(.horizontal, 4)
-
-              networkSelector
-            }
+            networkSelector
 
             if !state.categories.isEmpty {
-              VStack(alignment: .leading, spacing: 10) {
-                Text("PLAN TYPE")
-                  .font(.system(size: 11, weight: .bold, design: .rounded))
-                  .tracking(0.9)
-                  .foregroundColor(secondaryText)
-                  .padding(.horizontal, 4)
-
-                categoryBar
-              }
+              categoryBar
             }
 
             if !state.errorMessage.isEmpty {
-              HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                  .foregroundColor(.red)
-                Text(state.errorMessage)
-                  .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                  .foregroundColor(.red)
-              }
-              .padding(12)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .background(Color.red.opacity(0.1))
-              .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+              Text(state.errorMessage)
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(.red)
+                .padding(.horizontal, 4)
             }
 
             plansGridSection
 
-            Spacer().frame(height: state.selectedPlan != nil ? 124 : 44)
+            Spacer().frame(height: state.selectedPlan != nil ? 116 : 36)
           }
           .padding(.horizontal, 16)
-          .padding(.top, 4)
+          .padding(.top, 2)
         }
         .refreshable {
           UIImpactFeedbackGenerator(style: .light).impactOccurred()
           await onRefresh()
         }
-        .onTapGesture {
-          phoneFocused = false
-        }
+        .onTapGesture { phoneFocused = false }
       }
 
       if let plan = state.selectedPlan {
@@ -4931,8 +4900,6 @@ struct NativeDataView: View {
     .preferredColorScheme(state.isDark ? .dark : .light)
   }
 
-  // MARK: - Header
-
   private var headerBar: some View {
     HStack {
       Button {
@@ -4940,21 +4907,25 @@ struct NativeDataView: View {
         onAction("back", [:])
       } label: {
         Image(systemName: "chevron.left")
-          .font(.system(size: 16, weight: .bold))
+          .font(.system(size: 16, weight: .semibold))
           .foregroundColor(primaryText)
-          .frame(width: 40, height: 40)
+          .frame(width: 38, height: 38)
           .background(cardBg)
           .clipShape(Circle())
-          .overlay(Circle().stroke(hairline, lineWidth: 1))
-          .shadow(color: .black.opacity(state.isDark ? 0.2 : 0.04), radius: 6, y: 2)
       }
       .buttonStyle(NativeSpringButtonStyle())
 
       Spacer()
 
-      Text("Buy Data")
-        .font(.system(size: 18, weight: .bold, design: .rounded))
-        .foregroundColor(primaryText)
+      VStack(spacing: 1) {
+        Text("Buy Data")
+          .font(.system(size: 17.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+        Text("Balance \(state.walletBalance)")
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(secondaryText)
+      }
 
       Spacer()
 
@@ -4962,101 +4933,30 @@ struct NativeDataView: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         onAction("openHistory", [:])
       } label: {
-        Image(systemName: "clock.arrow.circlepath")
+        Image(systemName: "clock")
           .font(.system(size: 16, weight: .semibold))
-          .foregroundColor(state.accent)
-          .frame(width: 40, height: 40)
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
           .background(cardBg)
           .clipShape(Circle())
-          .overlay(Circle().stroke(hairline, lineWidth: 1))
-          .shadow(color: .black.opacity(state.isDark ? 0.2 : 0.04), radius: 6, y: 2)
       }
       .buttonStyle(NativeSpringButtonStyle())
     }
   }
 
-  // MARK: - Wallet Balance Strip
-
-  private var walletStrip: some View {
-    HStack(spacing: 10) {
-      HStack(spacing: 7) {
-        Image(systemName: "wallet.pass.fill")
-          .font(.system(size: 13, weight: .semibold))
-          .foregroundColor(state.accent)
-        Text("Wallet Balance")
-          .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-          .foregroundColor(secondaryText)
-      }
-
-      Spacer()
-
-      Text(state.walletBalance)
-        .font(.system(size: 15, weight: .heavy, design: .rounded))
-        .monospacedDigit()
-        .foregroundColor(primaryText)
-    }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 11)
-    .background(cardBg)
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(hairline, lineWidth: 1))
-    .shadow(color: .black.opacity(state.isDark ? 0.2 : 0.025), radius: 8, y: 2)
-  }
-
-  // MARK: - Phone Input Card
-
   private var phoneCard: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack {
-        Text("RECIPIENT NUMBER")
-          .font(.system(size: 10.5, weight: .bold, design: .rounded))
-          .tracking(0.9)
-          .foregroundColor(secondaryText)
-
-        Spacer()
-
-        Button {
-          UIImpactFeedbackGenerator(style: .light).impactOccurred()
-          onAction("pickContact", [:])
-        } label: {
-          HStack(spacing: 4) {
-            Image(systemName: "person.crop.circle.badge.plus")
-              .font(.system(size: 12, weight: .semibold))
-            Text("Contacts")
-              .font(.system(size: 12, weight: .bold, design: .rounded))
-          }
-          .foregroundColor(state.accent)
-          .padding(.horizontal, 11)
-          .padding(.vertical, 5.5)
-          .background(state.accent.opacity(0.11))
-          .clipShape(Capsule())
-        }
-        .buttonStyle(NativeSpringButtonStyle())
-      }
-
-      HStack(spacing: 11) {
-        // Live real network logo badge
-        Group {
-          if let logo = networkLogoImage(for: state.network) {
-            Image(uiImage: logo)
-              .resizable()
-              .scaledToFill()
-              .frame(width: 34, height: 34)
-              .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                  .stroke(activeNetworkColor.opacity(0.45), lineWidth: 1)
-              )
-          } else {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-              .fill(activeNetworkColor)
-              .frame(width: 34, height: 34)
-              .overlay(
-                Text(String(state.network.prefix(1)).uppercased())
-                  .font(.system(size: 14, weight: .black, design: .rounded))
-                  .foregroundColor(.white)
-              )
-          }
+    VStack(alignment: .leading, spacing: 11) {
+      HStack(spacing: 12) {
+        if let logo = NativeNetworkLogoLoader.image(for: state.network) {
+          Image(uiImage: logo)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 34, height: 34)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        } else {
+          RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(activeNetworkColor)
+            .frame(width: 34, height: 34)
         }
 
         TextField("0803 123 4567", text: Binding(
@@ -5067,7 +4967,7 @@ struct NativeDataView: View {
           }
         ))
         .keyboardType(.phonePad)
-        .font(.system(size: 20, weight: .bold, design: .rounded))
+        .font(.system(size: 20, weight: .semibold, design: .rounded))
         .monospacedDigit()
         .foregroundColor(primaryText)
         .focused($phoneFocused)
@@ -5079,53 +4979,59 @@ struct NativeDataView: View {
             onAction("phoneChanged", ["phone": ""])
           } label: {
             Image(systemName: "xmark.circle.fill")
-              .font(.system(size: 18))
-              .foregroundColor(secondaryText.opacity(0.6))
+              .font(.system(size: 17))
+              .foregroundColor(secondaryText.opacity(0.5))
           }
         }
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction("pickContact", [:])
+        } label: {
+          Image(systemName: "person.crop.circle.badge.plus")
+            .font(.system(size: 21, weight: .regular))
+            .foregroundColor(state.accent)
+        }
       }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 11)
-      .background(state.isDark ? Color(hexString: "#0F172A").opacity(0.72) : Color(hexString: "#F8FAFC"))
-      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .padding(.horizontal, 14)
+      .padding(.vertical, 13)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
       .overlay(
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
           .stroke(
             !state.phoneError.isEmpty
-              ? Color.red.opacity(0.7)
-              : (phoneFocused ? state.accent : hairline),
-            lineWidth: phoneFocused ? 1.6 : 1
+              ? Color.red.opacity(0.65)
+              : (phoneFocused ? state.accent.opacity(0.8) : subtleStroke),
+            lineWidth: phoneFocused ? 1.5 : 1
           )
       )
 
       if !state.phoneError.isEmpty {
         Text(state.phoneError)
-          .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
           .foregroundColor(.red)
+          .padding(.horizontal, 6)
       }
 
       if !state.recentNumbers.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) {
-            ForEach(state.recentNumbers.prefix(6), id: \.self) { num in
+            ForEach(state.recentNumbers.prefix(5), id: \.self) { num in
               let isMatch = state.phone == num
               Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 state.phone = num
                 onAction("phoneChanged", ["phone": num])
               } label: {
-                HStack(spacing: 5) {
-                  Image(systemName: "clock")
-                    .font(.system(size: 9.5, weight: .semibold))
-                  Text(num)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                }
-                .foregroundColor(isMatch ? .white : primaryText)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6.5)
-                .background(isMatch ? state.accent : (state.isDark ? Color(hexString: "#0F172A") : Color(hexString: "#F1F5F9")))
-                .clipShape(Capsule())
+                Text(num)
+                  .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(isMatch ? state.accent : secondaryText)
+                  .padding(.horizontal, 11)
+                  .padding(.vertical, 6)
+                  .background(isMatch ? state.accent.opacity(0.11) : cardBg.opacity(0.85))
+                  .clipShape(Capsule())
               }
               .buttonStyle(NativeSpringButtonStyle())
             }
@@ -5133,77 +5039,48 @@ struct NativeDataView: View {
         }
       }
     }
-    .padding(16)
-    .background(cardBg)
-    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(hairline, lineWidth: 1))
-    .shadow(color: .black.opacity(state.isDark ? 0.25 : 0.04), radius: 14, y: 5)
   }
-
-  // MARK: - Network Selector (Real Logos!)
 
   private var networkSelector: some View {
     HStack(spacing: 10) {
       ForEach(networks, id: \.id) { net in
         let isSelected = state.network.lowercased() == net.id
-        let netColor = Color(hexString: net.colorHex)
+        let netColor = NativeNetworkLogoLoader.color(for: net.id, fallback: state.accent)
 
         Button {
           UISelectionFeedbackGenerator().selectionChanged()
           onAction("selectNetwork", ["network": net.id])
         } label: {
-          ZStack(alignment: .topTrailing) {
-            VStack(spacing: 8) {
-              Group {
-                if let logo = networkLogoImage(for: net.id) {
-                  Image(uiImage: logo)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(color: isSelected ? netColor.opacity(0.32) : .black.opacity(0.06), radius: isSelected ? 8 : 3, y: 2)
-                } else {
-                  ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                      .fill(netColor)
-                      .frame(width: 40, height: 40)
-                    Text(String(net.name.prefix(1)).uppercased())
-                      .font(.system(size: 16, weight: .black, design: .rounded))
-                      .foregroundColor(net.textDark ? Color(hexString: "#0F172A") : .white)
-                  }
-                }
-              }
-
-              Text(net.name)
-                .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold, design: .rounded))
-                .foregroundColor(isSelected ? primaryText : secondaryText)
-                .lineLimit(1)
+          VStack(spacing: 6) {
+            if let logo = NativeNetworkLogoLoader.image(for: net.id) {
+              Image(uiImage: logo)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 38, height: 38)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            } else {
+              RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(netColor)
+                .frame(width: 38, height: 38)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(isSelected ? netColor.opacity(state.isDark ? 0.16 : 0.08) : cardBg)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-              RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(isSelected ? netColor : hairline, lineWidth: isSelected ? 2 : 1)
-            )
-            .shadow(color: isSelected ? netColor.opacity(0.16) : .black.opacity(0.025), radius: 10, y: 3)
-
-            if isSelected {
-              Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundColor(netColor)
-                .background(Circle().fill(cardBg).frame(width: 13, height: 13))
-                .offset(x: -6, y: 6)
-            }
+            Text(net.name)
+              .font(.system(size: 11.5, weight: isSelected ? .bold : .medium, design: .rounded))
+              .foregroundColor(isSelected ? primaryText : secondaryText)
+              .lineLimit(1)
           }
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 11)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+              .stroke(isSelected ? netColor : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
+          )
         }
         .buttonStyle(NativeSpringButtonStyle())
       }
     }
   }
-
-  // MARK: - Category Pills
 
   private var categoryBar: some View {
     ScrollView(.horizontal, showsIndicators: false) {
@@ -5215,25 +5092,12 @@ struct NativeDataView: View {
             onAction("selectCategory", ["category": cat])
           } label: {
             Text(friendlyCategoryLabel(cat))
-              .font(.system(size: 12.5, weight: .bold, design: .rounded))
-              .foregroundColor(isSelected ? .white : primaryText)
-              .padding(.horizontal, 16)
-              .padding(.vertical, 9)
-              .background(
-                Group {
-                  if isSelected {
-                    state.accent
-                  } else {
-                    cardBg
-                  }
-                }
-              )
+              .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium, design: .rounded))
+              .foregroundColor(isSelected ? .white : secondaryText)
+              .padding(.horizontal, 15)
+              .padding(.vertical, 8)
+              .background(isSelected ? state.accent : cardBg)
               .clipShape(Capsule())
-              .overlay(
-                Capsule()
-                  .stroke(isSelected ? state.accent : hairline, lineWidth: 1)
-              )
-              .shadow(color: isSelected ? state.accent.opacity(0.24) : .black.opacity(0.02), radius: 8, y: 2)
           }
           .buttonStyle(NativeSpringButtonStyle())
         }
@@ -5241,61 +5105,30 @@ struct NativeDataView: View {
     }
   }
 
-  // MARK: - Plans Grid
-
   private var plansGridSection: some View {
-    VStack(alignment: .leading, spacing: 11) {
-      HStack(alignment: .center) {
-        Text("Available Plans")
-          .font(.system(size: 16.5, weight: .bold, design: .rounded))
-          .foregroundColor(primaryText)
-        Spacer()
-        Text("\(state.plans.count) plans")
-          .font(.system(size: 11.5, weight: .bold, design: .rounded))
-          .foregroundColor(secondaryText)
-          .padding(.horizontal, 9)
-          .padding(.vertical, 4)
-          .background(state.isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.045))
-          .clipShape(Capsule())
-      }
-      .padding(.horizontal, 2)
-
+    Group {
       if state.loadingPlans && state.plans.isEmpty {
         VStack(spacing: 12) {
           ProgressView()
-          Text("Loading \(state.network.uppercased()) plans...")
-            .font(.system(size: 13.5, weight: .medium, design: .rounded))
+          Text("Loading plans...")
+            .font(.system(size: 13, weight: .medium, design: .rounded))
             .foregroundColor(secondaryText)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 46)
-        .background(cardBg)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.vertical, 48)
       } else if state.plans.isEmpty {
         VStack(spacing: 10) {
-          Image(systemName: "wifi.slash")
-            .font(.system(size: 28))
-            .foregroundColor(secondaryText.opacity(0.6))
-          Text("No plans available right now")
-            .font(.system(size: 14, weight: .semibold, design: .rounded))
+          Text("No plans available")
+            .font(.system(size: 14, weight: .medium, design: .rounded))
             .foregroundColor(secondaryText)
-          Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          Button("Retry") {
             onAction("retryPlans", [:])
-          } label: {
-            Text("Retry")
-              .font(.system(size: 13, weight: .bold, design: .rounded))
-              .foregroundColor(state.accent)
-              .padding(.horizontal, 18)
-              .padding(.vertical, 8)
-              .background(state.accent.opacity(0.12))
-              .clipShape(Capsule())
           }
+          .font(.system(size: 13, weight: .semibold, design: .rounded))
+          .foregroundColor(state.accent)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 42)
-        .background(cardBg)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.vertical, 44)
       } else {
         let columns = [
           GridItem(.flexible(), spacing: 11),
@@ -5304,80 +5137,50 @@ struct NativeDataView: View {
         LazyVGrid(columns: columns, spacing: 11) {
           ForEach(state.plans) { plan in
             let isSelected = state.selectedPlanCode == plan.planCode
-            let tag = shortCategoryTag(plan.category)
             Button {
               UIImpactFeedbackGenerator(style: .light).impactOccurred()
-              withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+              withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) {
                 state.selectedPlanCode = plan.planCode
               }
               onAction("selectPlan", ["planCode": plan.planCode])
             } label: {
-              VStack(alignment: .leading, spacing: 10) {
+              VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .center) {
                   Text(plan.capacity)
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .font(.system(size: 21, weight: .bold, design: .rounded))
                     .foregroundColor(primaryText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+                    .minimumScaleFactor(0.75)
 
                   Spacer(minLength: 4)
 
                   if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                      .font(.system(size: 19))
+                      .font(.system(size: 17))
                       .foregroundColor(state.accent)
-                  } else if !tag.isEmpty {
-                    Text(tag)
-                      .font(.system(size: 9, weight: .black, design: .rounded))
-                      .tracking(0.4)
-                      .foregroundColor(state.accent)
-                      .padding(.horizontal, 6)
-                      .padding(.vertical, 2.5)
-                      .background(state.accent.opacity(0.10))
-                      .clipShape(Capsule())
                   }
                 }
 
-                HStack(spacing: 4) {
-                  Image(systemName: "clock")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(secondaryText)
-                  Text(plan.validity)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundColor(secondaryText)
-                    .lineLimit(1)
-                }
+                Text(plan.validity)
+                  .font(.system(size: 11.5, weight: .regular, design: .rounded))
+                  .foregroundColor(secondaryText)
+                  .lineLimit(1)
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
 
-                HStack(alignment: .firstTextBaseline, spacing: 1) {
-                  Text("₦")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundColor(isSelected ? state.accent : secondaryText)
-                  Text(plan.price)
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(isSelected ? state.accent : primaryText)
-                  Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(
-                  isSelected
-                    ? state.accent.opacity(state.isDark ? 0.22 : 0.11)
-                    : (state.isDark ? Color.white.opacity(0.05) : Color(hexString: "#F8FAFC"))
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                Text("₦\(plan.price)")
+                  .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(isSelected ? state.accent : primaryText)
               }
-              .padding(13)
-              .frame(maxWidth: .infinity, minHeight: 126, alignment: .leading)
-              .background(isSelected ? state.accent.opacity(state.isDark ? 0.13 : 0.04) : cardBg)
-              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .padding(14)
+              .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
+              .background(isSelected ? state.accent.opacity(state.isDark ? 0.14 : 0.05) : cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
               .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                  .stroke(isSelected ? state.accent : hairline, lineWidth: isSelected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                  .stroke(isSelected ? state.accent : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
               )
-              .shadow(color: isSelected ? state.accent.opacity(0.15) : .black.opacity(0.03), radius: 11, y: 4)
             }
             .buttonStyle(NativeSpringButtonStyle())
           }
@@ -5386,25 +5189,23 @@ struct NativeDataView: View {
     }
   }
 
-  // MARK: - Sticky Checkout Bar
-
   private func stickyCheckoutBar(plan: NativeDataPlanItem) -> some View {
     HStack(spacing: 12) {
-      if let logo = networkLogoImage(for: state.network) {
+      if let logo = NativeNetworkLogoLoader.image(for: state.network) {
         Image(uiImage: logo)
           .resizable()
           .scaledToFill()
-          .frame(width: 38, height: 38)
-          .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+          .frame(width: 34, height: 34)
+          .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
       }
 
-      VStack(alignment: .leading, spacing: 2) {
+      VStack(alignment: .leading, spacing: 1) {
         Text("\(state.network.uppercased()) • \(plan.capacity)")
-          .font(.system(size: 11.5, weight: .bold, design: .rounded))
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
           .foregroundColor(secondaryText)
           .lineLimit(1)
         Text("₦\(plan.price)")
-          .font(.system(size: 20, weight: .heavy, design: .rounded))
+          .font(.system(size: 19, weight: .bold, design: .rounded))
           .monospacedDigit()
           .foregroundColor(primaryText)
       }
@@ -5416,45 +5217,544 @@ struct NativeDataView: View {
         phoneFocused = false
         onAction("buy", [:])
       } label: {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
           if state.submitting {
             ProgressView().tint(.white)
           } else {
             Text(normalizedPhoneDigits.count >= 10 ? "Pay Now" : "Enter Number")
-              .font(.system(size: 14.5, weight: .bold, design: .rounded))
+              .font(.system(size: 14.5, weight: .semibold, design: .rounded))
             Image(systemName: "arrow.right")
-              .font(.system(size: 13, weight: .bold))
+              .font(.system(size: 12.5, weight: .bold))
           }
         }
         .foregroundColor(.white)
         .padding(.horizontal, 22)
-        .frame(height: 50)
-        .background(
-          LinearGradient(
-            colors: [state.accent, state.accent.opacity(0.84)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
-        )
+        .frame(height: 48)
+        .background(state.accent)
         .clipShape(Capsule())
-        .shadow(color: state.accent.opacity(0.34), radius: 12, y: 4)
       }
       .disabled(state.submitting)
       .buttonStyle(NativeSpringButtonStyle())
     }
     .padding(.horizontal, 16)
-    .padding(.vertical, 14)
+    .padding(.vertical, 13)
     .background(
       Rectangle()
         .fill(.ultraThinMaterial)
-        .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.76) : Color.white.opacity(0.80)))
+        .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.80)))
         .ignoresSafeArea(edges: .bottom)
     )
-    .overlay(
-      Rectangle()
-        .fill(hairline)
-        .frame(height: 1),
-      alignment: .top
+    .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+  }
+}
+
+// MARK: - Native SwiftUI Buy Airtime Page (PlatformView)
+
+final class NativeAirtimeState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var walletBalance: String = "₦0.00"
+  @Published var phone: String = ""
+  @Published var amount: String = "200"
+  @Published var network: String = "mtn"
+  @Published var recentNumbers: [String] = []
+  @Published var loading: Bool = false
+  @Published var errorMessage: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  var numericAmount: Int {
+    Int(amount.filter { $0.isNumber }) ?? 0
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["walletBalance"] as? String { walletBalance = v }
+    if let v = dict["phone"] as? String, v != phone { phone = v }
+    if let v = dict["amount"] as? String, v != amount { amount = v }
+    if let v = dict["network"] as? String, !v.isEmpty { network = v }
+    if let v = dict["recentNumbers"] as? [String] { recentNumbers = v }
+    if let v = dict["loading"] as? Bool { loading = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+  }
+}
+
+final class NativeAirtimeViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect,
+    viewIdentifier viewId: Int64,
+    arguments args: Any?
+  ) -> FlutterPlatformView {
+    return NativeAirtimePlatformView(
+      frame: frame,
+      viewId: viewId,
+      arguments: args,
+      messenger: messenger
     )
+  }
+}
+
+final class NativeAirtimePlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeAirtimeState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeAirtimeView>
+
+  init(
+    frame: CGRect,
+    viewId: Int64,
+    arguments args: Any?,
+    messenger: FlutterBinaryMessenger
+  ) {
+    self.channel = FlutterMethodChannel(
+      name: "com.vtu.native_ios/airtime_view_\(viewId)",
+      binaryMessenger: messenger
+    )
+    if let dict = args as? [String: Any] {
+      self.state.apply(dict)
+    }
+
+    let capturedChannel = self.channel
+    let rootView = NativeAirtimeView(state: self.state) { action, extra in
+      var payload = extra
+      payload["name"] = action
+      capturedChannel.invokeMethod("action", arguments: payload)
+    }
+    self.hostingController = UIHostingController(rootView: rootView)
+    super.init()
+
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.2)) {
+            self?.state.apply(dict)
+          }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView {
+    return hostingController.view
+  }
+}
+
+struct NativeAirtimeView: View {
+  @ObservedObject var state: NativeAirtimeState
+  let onAction: (String, [String: Any]) -> Void
+
+  @FocusState private var activeField: Field?
+  private enum Field { case phone, amount }
+
+  private let networks: [(id: String, name: String)] = [
+    ("mtn", "MTN"),
+    ("airtel", "Airtel"),
+    ("glo", "Glo"),
+    ("9mobile", "9mobile"),
+  ]
+
+  private let quickAmounts: [Int] = [100, 200, 500, 1000, 2000, 5000]
+
+  private var bgColor: Color {
+    state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7")
+  }
+
+  private var cardBg: Color {
+    state.isDark ? Color(hexString: "#172033") : Color.white
+  }
+
+  private var subtleStroke: Color {
+    state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
+  }
+
+  private var primaryText: Color {
+    state.isDark ? Color.white : Color(hexString: "#0F172A")
+  }
+
+  private var secondaryText: Color {
+    state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B")
+  }
+
+  private var activeNetworkColor: Color {
+    NativeNetworkLogoLoader.color(for: state.network, fallback: state.accent)
+  }
+
+  private var normalizedPhoneDigits: String {
+    state.phone.filter { $0.isNumber }
+  }
+
+  private func formattedAmount(_ val: Int) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    return f.string(from: NSNumber(value: val)) ?? "\(val)"
+  }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        headerBar
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+          .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(alignment: .leading, spacing: 18) {
+            phoneSection
+
+            networkSelector
+
+            amountPresetsSection
+
+            customAmountCard
+
+            if !state.errorMessage.isEmpty {
+              Text(state.errorMessage)
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(.red)
+                .padding(.horizontal, 4)
+            }
+
+            Spacer().frame(height: 112)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 2)
+        }
+        .onTapGesture { activeField = nil }
+      }
+
+      stickyCheckoutBar
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private var headerBar: some View {
+    HStack {
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("back", [:])
+      } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+
+      Spacer()
+
+      VStack(spacing: 1) {
+        Text("Buy Airtime")
+          .font(.system(size: 17.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+        Text("Balance \(state.walletBalance)")
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(secondaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openHistory", [:])
+      } label: {
+        Image(systemName: "clock")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  private var phoneSection: some View {
+    VStack(alignment: .leading, spacing: 11) {
+      HStack(spacing: 12) {
+        if let logo = NativeNetworkLogoLoader.image(for: state.network) {
+          Image(uiImage: logo)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 34, height: 34)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        } else {
+          RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(activeNetworkColor)
+            .frame(width: 34, height: 34)
+        }
+
+        TextField("0803 123 4567", text: Binding(
+          get: { state.phone },
+          set: { newVal in
+            state.phone = newVal
+            onAction("phoneChanged", ["phone": newVal])
+          }
+        ))
+        .keyboardType(.phonePad)
+        .font(.system(size: 20, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .focused($activeField, equals: .phone)
+
+        if !state.phone.isEmpty {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            state.phone = ""
+            onAction("phoneChanged", ["phone": ""])
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+              .font(.system(size: 17))
+              .foregroundColor(secondaryText.opacity(0.5))
+          }
+        }
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction("pickContact", [:])
+        } label: {
+          Image(systemName: "person.crop.circle.badge.plus")
+            .font(.system(size: 21, weight: .regular))
+            .foregroundColor(state.accent)
+        }
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 13)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+          .stroke(activeField == .phone ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .phone ? 1.5 : 1)
+      )
+
+      if !state.recentNumbers.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(state.recentNumbers.prefix(5), id: \.self) { num in
+              let isMatch = state.phone == num
+              Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                state.phone = num
+                onAction("phoneChanged", ["phone": num])
+              } label: {
+                Text(num)
+                  .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(isMatch ? state.accent : secondaryText)
+                  .padding(.horizontal, 11)
+                  .padding(.vertical, 6)
+                  .background(isMatch ? state.accent.opacity(0.11) : cardBg.opacity(0.85))
+                  .clipShape(Capsule())
+              }
+              .buttonStyle(NativeSpringButtonStyle())
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private var networkSelector: some View {
+    HStack(spacing: 10) {
+      ForEach(networks, id: \.id) { net in
+        let isSelected = state.network.lowercased() == net.id
+        let netColor = NativeNetworkLogoLoader.color(for: net.id, fallback: state.accent)
+
+        Button {
+          UISelectionFeedbackGenerator().selectionChanged()
+          onAction("selectNetwork", ["network": net.id])
+        } label: {
+          VStack(spacing: 6) {
+            if let logo = NativeNetworkLogoLoader.image(for: net.id) {
+              Image(uiImage: logo)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 38, height: 38)
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            } else {
+              RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(netColor)
+                .frame(width: 38, height: 38)
+            }
+            Text(net.name)
+              .font(.system(size: 11.5, weight: isSelected ? .bold : .medium, design: .rounded))
+              .foregroundColor(isSelected ? primaryText : secondaryText)
+              .lineLimit(1)
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 11)
+          .background(cardBg)
+          .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+              .stroke(isSelected ? netColor : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
+          )
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+    }
+  }
+
+  private var amountPresetsSection: some View {
+    let columns = [
+      GridItem(.flexible(), spacing: 10),
+      GridItem(.flexible(), spacing: 10),
+      GridItem(.flexible(), spacing: 10),
+    ]
+    return VStack(alignment: .leading, spacing: 10) {
+      Text("Select Amount")
+        .font(.system(size: 15, weight: .bold, design: .rounded))
+        .foregroundColor(primaryText)
+        .padding(.horizontal, 2)
+
+      LazyVGrid(columns: columns, spacing: 10) {
+        ForEach(quickAmounts, id: \.self) { val in
+          let isSelected = state.numericAmount == val
+          Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            let str = "\(val)"
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.78)) {
+              state.amount = str
+            }
+            onAction("amountChanged", ["amount": str])
+          } label: {
+            Text("₦\(formattedAmount(val))")
+              .font(.system(size: 15.5, weight: .bold, design: .rounded))
+              .monospacedDigit()
+              .foregroundColor(isSelected ? state.accent : primaryText)
+              .frame(maxWidth: .infinity)
+              .frame(height: 52)
+              .background(isSelected ? state.accent.opacity(state.isDark ? 0.16 : 0.08) : cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                  .stroke(isSelected ? state.accent : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
+              )
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+        }
+      }
+    }
+  }
+
+  private var customAmountCard: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("Custom Amount")
+        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+        .foregroundColor(secondaryText)
+
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text("₦")
+          .font(.system(size: 26, weight: .bold, design: .rounded))
+          .foregroundColor(secondaryText)
+
+        TextField("100", text: Binding(
+          get: { state.amount },
+          set: { newVal in
+            let digits = newVal.filter { $0.isNumber }
+            state.amount = digits
+            onAction("amountChanged", ["amount": digits])
+          }
+        ))
+        .keyboardType(.numberPad)
+        .font(.system(size: 32, weight: .bold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .focused($activeField, equals: .amount)
+      }
+
+      Divider().opacity(0.45)
+
+      Text("Minimum ₦100")
+        .font(.system(size: 11.5, weight: .regular, design: .rounded))
+        .foregroundColor(secondaryText)
+    }
+    .padding(16)
+    .background(cardBg)
+    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .stroke(activeField == .amount ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .amount ? 1.5 : 1)
+    )
+  }
+
+  private var stickyCheckoutBar: some View {
+    let canPay = state.numericAmount >= 100 && normalizedPhoneDigits.count >= 10
+    return HStack(spacing: 12) {
+      if let logo = NativeNetworkLogoLoader.image(for: state.network) {
+        Image(uiImage: logo)
+          .resizable()
+          .scaledToFill()
+          .frame(width: 34, height: 34)
+          .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+      }
+
+      VStack(alignment: .leading, spacing: 1) {
+        Text("\(state.network.uppercased()) Airtime")
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+        Text("₦\(formattedAmount(state.numericAmount))")
+          .font(.system(size: 19, weight: .bold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(primaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        activeField = nil
+        onAction("buy", [:])
+      } label: {
+        HStack(spacing: 6) {
+          if state.loading {
+            ProgressView().tint(.white)
+          } else {
+            Text(canPay ? "Pay Now" : "Continue")
+              .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+            Image(systemName: "arrow.right")
+              .font(.system(size: 12.5, weight: .bold))
+          }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 24)
+        .frame(height: 48)
+        .background(state.accent)
+        .clipShape(Capsule())
+      }
+      .disabled(state.loading)
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 13)
+    .background(
+      Rectangle()
+        .fill(.ultraThinMaterial)
+        .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.80)))
+        .ignoresSafeArea(edges: .bottom)
+    )
+    .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
   }
 }

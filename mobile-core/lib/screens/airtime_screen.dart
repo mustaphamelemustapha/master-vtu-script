@@ -8,7 +8,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
+import '../widgets/ios_native_airtime_view.dart';
+import 'history_screen.dart';
 import '../services/biometric_service.dart';
 import '../services/request_id.dart';
 import '../services/services_service.dart';
@@ -461,6 +464,34 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     final amount = _amountCtrl.text.trim();
 
     final isSuccess = status.toLowerCase() != 'failed';
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      IosNativeBridge.showReceiptSheet(
+        appName: AppConfig.appName,
+        title: status == 'success'
+            ? 'Airtime Top-Up Successful'
+            : (status == 'pending' ? 'Airtime Top-Up Pending' : 'Airtime Top-Up Failed'),
+        subtitle: subtitle,
+        amount: '₦$amount',
+        status: status,
+        primaryHex: primaryHex,
+        logoAsset: AppConfig.logoAssetPath,
+        rows: [
+          {'label': 'Time', 'value': _formatDate(DateTime.now())},
+          {'label': 'Sender Name', 'value': userName.toString()},
+          {'label': 'Network', 'value': _network.toUpperCase()},
+          {'label': 'Recipient', 'value': phone},
+          {'label': 'Reference', 'value': reference},
+        ],
+      ).then((_) {
+        if (isSuccess && mounted) {
+          Navigator.popUntil(context, (route) => route.isFirst);
+        }
+      });
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -559,6 +590,91 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
   Widget build(BuildContext context) {
     final hasPhone = _normalizePhone(_phoneCtrl.text).isNotEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final walletBal = getUserBalance(context);
+      String formatBal(double v) {
+        final s = v.toStringAsFixed(2);
+        final parts = s.split('.');
+        final intPart = parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+        return '₦$intPart.${parts[1]}';
+      }
+
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'walletBalance': formatBal(walletBal),
+        'phone': _phoneCtrl.text,
+        'amount': _amountCtrl.text.trim(),
+        'network': _network,
+        'recentNumbers': _recentNumbers,
+        'loading': _loading,
+        'errorMessage': _error ?? '',
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeAirtimeView(
+              payload: payload,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'openHistory':
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+                    );
+                    break;
+                  case 'pickContact':
+                    _pickContact();
+                    break;
+                  case 'phoneChanged':
+                    final next = (args['phone'] ?? '').toString();
+                    if (_phoneCtrl.text != next) {
+                      _phoneCtrl.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    }
+                    break;
+                  case 'amountChanged':
+                    final nextAmt = (args['amount'] ?? '').toString();
+                    if (_amountCtrl.text != nextAmt) {
+                      _amountCtrl.value = TextEditingValue(
+                        text: nextAmt,
+                        selection: TextSelection.collapsed(offset: nextAmt.length),
+                      );
+                      setState(() {});
+                    }
+                    break;
+                  case 'selectNetwork':
+                    final net = (args['network'] ?? '').toString();
+                    if (net.isNotEmpty) {
+                      setState(() {
+                        _network = net;
+                        _error = null;
+                        _invalidateRequestId();
+                      });
+                    }
+                    break;
+                  case 'buy':
+                    _submit();
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return ServiceShell(
       title: 'Airtime',
