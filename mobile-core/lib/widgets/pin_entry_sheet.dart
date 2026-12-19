@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../theme/axis_tokens.dart';
 import '../services/biometric_service.dart';
 
@@ -201,48 +202,32 @@ class _PinPadScreenState extends State<_PinPadScreen> with SingleTickerProviderS
 
   Widget _buildPinBox(int index, bool isDark) {
     final filled = index < _pin.length;
-    
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
-      width: widget.pinLength == 6 ? 42 : 52,
-      height: widget.pinLength == 6 ? 42 : 52,
-      decoration: BoxDecoration(
-        color: isDark 
-            ? (filled ? const Color(0xFF1E293B) : const Color(0xFF0F172A))
-            : (filled ? Colors.white : const Color(0xFFF1F5F9)),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: filled 
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5) 
-              : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)),
-          width: filled ? 1.5 : 1,
-        ),
-        boxShadow: filled ? [
-          BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-            blurRadius: 12,
-            spreadRadius: 2,
-            offset: const Offset(0, 4),
-          )
-        ] : [],
-      ),
-      child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: filled ? 14 : 0,
-          height: filled ? 14 : 0,
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white : Theme.of(context).colorScheme.primary,
-            shape: BoxShape.circle,
-            boxShadow: filled ? [
-              BoxShadow(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                blurRadius: 6,
-                spreadRadius: 1,
-              )
-            ] : [],
-          ),
+    final primary = Theme.of(context).colorScheme.primary;
+    return AnimatedScale(
+      scale: filled ? 1.15 : 1.0,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutBack,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 16,
+        height: 16,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: filled
+              ? primary
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.black.withValues(alpha: 0.14)),
+          shape: BoxShape.circle,
+          boxShadow: filled
+              ? [
+                  BoxShadow(
+                    color: primary.withValues(alpha: 0.35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : [],
         ),
       ),
     );
@@ -254,17 +239,28 @@ class _PinPadScreenState extends State<_PinPadScreen> with SingleTickerProviderS
     bool enabled = true,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      width: 76,
-      height: 76,
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C2538) : Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Material(
-        color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.02),
+        color: Colors.transparent,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: enabled ? onTap : null,
-          splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-          highlightColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
+          splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+          highlightColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
           child: Center(child: child),
         ),
       ),
@@ -321,7 +317,7 @@ class _PinPadScreenState extends State<_PinPadScreen> with SingleTickerProviderS
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final backgroundColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final backgroundColor = isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7);
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -351,7 +347,29 @@ class _PinPadScreenState extends State<_PinPadScreen> with SingleTickerProviderS
                 child: IntrinsicHeight(
                   child: Column(
                     children: [
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.22),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: Image.asset(
+                            AppConfig.logoAssetPath,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
                       Text(
                         widget.title,
                         style: TextStyle(
