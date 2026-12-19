@@ -61,8 +61,11 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
     });
   }
 
+  bool _nativePasswordActive = false;
+
   Future<void> _launchNativePasswordLogin() async {
-    if (!mounted) return;
+    if (_nativePasswordActive || !mounted) return;
+    _nativePasswordActive = true;
     final session = context.read<SessionController>();
     final lastUserName = session.lastUser?['full_name'] ?? session.lastUser?['name'];
     final firstName = (lastUserName != null && lastUserName.toString().trim().isNotEmpty)
@@ -76,44 +79,72 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
     });
 
     try {
-      final action = await IosNativeBridge.showPasswordLogin(
-        phone: widget.identifier,
-        firstName: firstName,
-        primaryHex: AppConfig.primaryHex,
-        logoAsset: AppConfig.logoAssetPath,
-      );
-      if (!mounted) return;
-      if (action == '__LOGGED_IN__') {
+      int nullRetries = 0;
+      while (mounted) {
+        final action = await IosNativeBridge.showPasswordLogin(
+          phone: widget.identifier,
+          firstName: firstName,
+          primaryHex: AppConfig.primaryHex,
+          logoAsset: AppConfig.logoAssetPath,
+        );
+        if (!mounted) return;
+        if (action == null) {
+          nullRetries++;
+          if (nullRetries <= 5) {
+            await Future.delayed(const Duration(milliseconds: 220));
+            continue;
+          }
+          // Fall back cleanly to WelcomeScreen instead of sitting on a stuck logo
+          Navigator.of(context).pushAndRemoveUntil(
+            PageRouteBuilder(
+              pageBuilder: (context, animation, secondaryAnimation) =>
+                  WelcomeScreen(initialPhone: widget.identifier),
+              transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+                  FadeTransition(opacity: animation, child: child),
+              transitionDuration: const Duration(milliseconds: 260),
+            ),
+            (_) => false,
+          );
+          return;
+        }
+        nullRetries = 0;
+        if (action == '__LOGGED_IN__') {
+          Navigator.of(context).pushAndRemoveUntil(
+            PageRouteBuilder(
+              pageBuilder: (context, animation, secondaryAnimation) => const ShellScreen(),
+              transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+                  FadeTransition(opacity: animation, child: child),
+              transitionDuration: const Duration(milliseconds: 280),
+            ),
+            (_) => false,
+          );
+          return;
+        }
+        if (action == '__FORGOT_PASSWORD__') {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ForgotPasswordScreen(identifier: widget.identifier),
+            ),
+          );
+          if (!mounted) return;
+          // Small settle delay so the popped route finishes animating before re-presenting SwiftUI modal
+          await Future.delayed(const Duration(milliseconds: 220));
+          continue;
+        }
         Navigator.of(context).pushAndRemoveUntil(
           PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) => const ShellScreen(),
+            pageBuilder: (context, animation, secondaryAnimation) =>
+                WelcomeScreen(initialPhone: widget.identifier),
             transitionsBuilder: (context, animation, secondaryAnimation, child) =>
                 FadeTransition(opacity: animation, child: child),
-            transitionDuration: const Duration(milliseconds: 280),
+            transitionDuration: const Duration(milliseconds: 260),
           ),
           (_) => false,
         );
         return;
       }
-      if (action == '__FORGOT_PASSWORD__') {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ForgotPasswordScreen(identifier: widget.identifier),
-          ),
-        );
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-        PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              WelcomeScreen(initialPhone: widget.identifier),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-              FadeTransition(opacity: animation, child: child),
-          transitionDuration: const Duration(milliseconds: 260),
-        ),
-        (_) => false,
-      );
     } finally {
+      _nativePasswordActive = false;
       IosNativeBridge.setPasswordLoginHandler(null);
     }
   }

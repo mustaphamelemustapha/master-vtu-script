@@ -188,6 +188,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Widget
   }
 
   Future<void> _handleVerifyOTP() async {
+    if (_loading || _step != 0) return;
     final otp = _otpCtrl.text;
     if (otp.length != 6) {
       setState(() => _error = 'Please enter the 6-digit code');
