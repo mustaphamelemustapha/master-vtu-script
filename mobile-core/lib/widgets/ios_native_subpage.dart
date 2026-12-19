@@ -76,12 +76,16 @@ class _IosNativeSubpageState extends State<IosNativeSubpage> {
 
   @override
   Widget build(BuildContext context) {
-    return UiKitView(
-      viewType: widget.viewType,
-      creationParams: widget.payload,
-      creationParamsCodec: const StandardMessageCodec(),
-      onPlatformViewCreated: _onPlatformViewCreated,
-      gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+    return SafeArea(
+      top: true,
+      bottom: false,
+      child: UiKitView(
+        viewType: widget.viewType,
+        creationParams: widget.payload,
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: _onPlatformViewCreated,
+        gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+      ),
     );
   }
 }
