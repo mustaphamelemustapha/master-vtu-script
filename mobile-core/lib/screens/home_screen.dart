@@ -827,7 +827,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _txAmountLabel(Map<String, dynamic> tx) {
     final amount = double.tryParse(tx['amount']?.toString() ?? '') ?? 0;
     final sign = _txIsCredit(tx) ? '+' : '-';
-    return '$sign₦${amount.toStringAsFixed(2)}';
+    return '$sign₦${_formatNaira(amount)}';
   }
 
   String _txTitleFor(Map<String, dynamic> tx) {
@@ -1016,6 +1016,42 @@ class _HomeScreenState extends State<HomeScreen> {
     ], fallback: '');
 
     final isElectricity = _txTypeOf(tx) == 'electricity' || token.isNotEmpty;
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final cleanAmount = _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', '');
+      final subtitleParts = <String>[];
+      if (recipient != '—') subtitleParts.add(recipient);
+      if (network != '—') subtitleParts.add(network.toUpperCase());
+      final receiptSubtitle = subtitleParts.isEmpty ? 'Transaction Receipt' : subtitleParts.join(' • ');
+      final rows = <Map<String, String>>[
+        {'label': 'Date & Time', 'value': _txDateLabel(tx)},
+        {'label': 'Sender', 'value': userName},
+        if (isElectricity) {'label': 'Service', 'value': 'Electricity Token'},
+        if (network != '—') {'label': isElectricity ? 'Provider' : 'Network', 'value': network.toUpperCase()},
+        if (meterNumber.isNotEmpty) {'label': 'Meter Number', 'value': meterNumber},
+        if (recipient != '—' && recipient != meterNumber) {'label': 'Recipient', 'value': recipient},
+        if (phone.isNotEmpty && phone != recipient) {'label': 'Phone', 'value': phone},
+        if (customerName.isNotEmpty) {'label': 'Customer Name', 'value': customerName},
+        if (units.isNotEmpty) {'label': 'Units', 'value': '$units kWh'},
+        if (address.isNotEmpty) {'label': 'Address', 'value': address},
+        if (plan != title && plan != '—' && !isElectricity) {'label': 'Plan', 'value': plan},
+        {'label': 'Reference', 'value': reference},
+      ];
+      IosNativeBridge.showReceiptSheet(
+        appName: AppConfig.appName,
+        title: isElectricity && token.isNotEmpty ? 'Electricity Token' : (isCredit ? 'Credit Added' : title),
+        subtitle: receiptSubtitle,
+        amount: cleanAmount,
+        status: status,
+        primaryHex: primaryHex,
+        rows: rows,
+        token: token.isNotEmpty ? formattedToken : '',
+        logoAsset: AppConfig.logoAssetPath,
+      );
+      return;
+    }
+
     if (isElectricity && token.isNotEmpty) {
       final Map<String, String> details = {
         'Date & Time': _txDateLabel(tx),
@@ -1712,7 +1748,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'profileImageUrl': profileImageUrl ?? '',
         'roleBadge': roleBadge,
         'unreadCount': 0,
-        'balanceFormatted': _formatNaira(balance),
+        'balanceFormatted': '₦${_formatNaira(balance)}',
         'hideBalance': _hideBalance,
         'balanceDiffText': _showBalanceDiff
             ? '${_balanceDiff >= 0 ? '+' : '-'}${_formatNaira(_balanceDiff.abs())}'

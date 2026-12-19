@@ -27,6 +27,8 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NativeHomeViewPlugin") {
       let homeFactory = NativeHomeViewFactory(messenger: registrar.messenger())
       registrar.register(homeFactory, withId: "com.vtu.native_ios/home_view")
+      let tabFactory = NativeTabBarViewFactory(messenger: registrar.messenger())
+      registrar.register(tabFactory, withId: "com.vtu.native_ios/tab_bar")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -260,10 +262,78 @@ import UIKit
           )
         }
 
+      case "showReceiptSheet":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let appName = args["appName"] as? String ?? "VTU"
+        let title = args["title"] as? String ?? "Transaction Receipt"
+        let subtitle = args["subtitle"] as? String ?? ""
+        let amount = args["amount"] as? String ?? "₦0.00"
+        let status = args["status"] as? String ?? "success"
+        let primaryHex = args["primaryHex"] as? String ?? "#1E64F8"
+        let rows = args["rows"] as? [[String: String]] ?? []
+        let token = args["token"] as? String ?? ""
+        let logoAsset = args["logoAsset"] as? String ?? ""
+        DispatchQueue.main.async {
+          let shown = self?.presentSwiftUIReceiptSheet(
+            appName: appName,
+            title: title,
+            subtitle: subtitle,
+            amount: amount,
+            status: status,
+            primaryHex: primaryHex,
+            rows: rows,
+            token: token,
+            logoAsset: logoAsset
+          ) ?? false
+          result(shown)
+        }
+
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private func presentSwiftUIReceiptSheet(
+    appName: String,
+    title: String,
+    subtitle: String,
+    amount: String,
+    status: String,
+    primaryHex: String,
+    rows: [[String: String]],
+    token: String,
+    logoAsset: String
+  ) -> Bool {
+    guard let root = activeViewController() else { return false }
+    let parsedRows = rows.compactMap { row -> NativeReceiptRow? in
+      guard let k = row["label"], let v = row["value"], !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        return nil
+      }
+      return NativeReceiptRow(label: k, value: v)
+    }
+    let view = NativeReceiptSheetView(
+      appName: appName,
+      title: title,
+      subtitle: subtitle,
+      amount: amount,
+      status: status,
+      accent: Color(hexString: primaryHex),
+      rows: parsedRows,
+      token: token,
+      logoAsset: logoAsset,
+      onDismiss: { [weak root] in
+        root?.dismiss(animated: true)
+      }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .pageSheet
+    if #available(iOS 15.0, *), let sheet = hosting.sheetPresentationController {
+      sheet.detents = [.large()]
+      sheet.prefersGrabberVisible = true
+    }
+    root.present(hosting, animated: true)
+    return true
   }
 
   private func activeViewController() -> UIViewController? {
@@ -3372,7 +3442,17 @@ struct NativeHomeView: View {
       }
     }
     .padding(18)
-    .background(cardBg)
+    .background(
+      ZStack(alignment: .topTrailing) {
+        cardBg
+        RadialGradient(
+          colors: [state.accent.opacity(state.isDark ? 0.20 : 0.08), .clear],
+          center: .topTrailing,
+          startRadius: 10,
+          endRadius: 210
+        )
+      }
+    )
     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(hairline, lineWidth: 1))
     .shadow(color: .black.opacity(state.isDark ? 0.30 : 0.045), radius: 16, y: 6)
@@ -3667,23 +3747,34 @@ struct NativeHomeView: View {
               HStack(spacing: 12) {
                 txIconBadge(for: tx)
 
-                VStack(alignment: .leading, spacing: 2.5) {
+                VStack(alignment: .leading, spacing: 3) {
                   Text(tx.title)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 14.5, weight: .semibold, design: .rounded))
                     .foregroundColor(primaryText)
                     .lineLimit(1)
-                  Text(tx.subtitle.isEmpty ? tx.date : "\(tx.subtitle) • \(tx.date)")
+                  Text(tx.subtitle.isEmpty ? "Completed transaction" : tx.subtitle)
                     .font(.system(size: 11.5))
                     .foregroundColor(secondaryText)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 }
 
                 Spacer(minLength: 8)
 
-                Text(tx.amount)
-                  .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                  .monospacedDigit()
-                  .foregroundColor(tx.isCredit ? Color(hexString: "#16A34A") : primaryText)
+                VStack(alignment: .trailing, spacing: 3) {
+                  Text(tx.amount)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(tx.isCredit ? Color(hexString: "#16A34A") : primaryText)
+                    .lineLimit(1)
+                  if !tx.date.isEmpty {
+                    Text(tx.date)
+                      .font(.system(size: 10.5, weight: .medium))
+                      .foregroundColor(secondaryText.opacity(0.85))
+                      .lineLimit(1)
+                  }
+                }
+                .layoutPriority(1)
               }
               .padding(.horizontal, 14)
               .padding(.vertical, 12)
@@ -3787,5 +3878,479 @@ struct NativeHomeView: View {
     .background(state.isDark ? Color.white.opacity(0.04) : cardBg.opacity(0.85))
     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(hairline, lineWidth: 1))
+  }
+}
+
+
+// MARK: - Native SwiftUI Floating Glass Tab Bar
+
+final class NativeTabBarState: ObservableObject {
+  @Published var selectedIndex: Int = 0
+  @Published var isDark: Bool = false
+  @Published var primaryHex: String = "#1E64F8"
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["selectedIndex"] as? Int { selectedIndex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+  }
+}
+
+final class NativeTabBarViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect,
+    viewIdentifier viewId: Int64,
+    arguments args: Any?
+  ) -> FlutterPlatformView {
+    return NativeTabBarPlatformView(
+      frame: frame,
+      viewId: viewId,
+      arguments: args,
+      messenger: messenger
+    )
+  }
+}
+
+final class NativeTabBarPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeTabBarState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeTabBarView>
+
+  init(
+    frame: CGRect,
+    viewId: Int64,
+    arguments args: Any?,
+    messenger: FlutterBinaryMessenger
+  ) {
+    self.channel = FlutterMethodChannel(
+      name: "com.vtu.native_ios/tab_bar_\(viewId)",
+      binaryMessenger: messenger
+    )
+    if let dict = args as? [String: Any] {
+      self.state.apply(dict)
+    }
+
+    let capturedChannel = self.channel
+    let rootView = NativeTabBarView(state: self.state) { index in
+      capturedChannel.invokeMethod("selectTab", arguments: ["index": index])
+    }
+    self.hostingController = UIHostingController(rootView: rootView)
+    super.init()
+
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.isOpaque = false
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateTab", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+            self?.state.apply(dict)
+          }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView {
+    return hostingController.view
+  }
+}
+
+struct NativeTabBarView: View {
+  @ObservedObject var state: NativeTabBarState
+  let onSelect: (Int) -> Void
+
+  @Namespace private var activePillNS
+
+  private let items: [(index: Int, label: String, icon: String, activeIcon: String)] = [
+    (0, "Home", "house", "house.fill"),
+    (1, "Services", "square.grid.2x2", "square.grid.2x2.fill"),
+    (2, "History", "doc.text", "doc.text.fill"),
+    (3, "Profile", "person", "person.fill"),
+  ]
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(items, id: \.index) { item in
+        let isSelected = state.selectedIndex == item.index
+        Button {
+          UISelectionFeedbackGenerator().selectionChanged()
+          withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+            state.selectedIndex = item.index
+          }
+          onSelect(item.index)
+        } label: {
+          VStack(spacing: 3) {
+            Image(systemName: isSelected ? item.activeIcon : item.icon)
+              .font(.system(size: 19, weight: isSelected ? .semibold : .regular))
+              .foregroundColor(isSelected ? state.accent : (state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B")))
+              .scaleEffect(isSelected ? 1.06 : 1.0)
+            Text(item.label)
+              .font(.system(size: 10.5, weight: isSelected ? .bold : .medium, design: .rounded))
+              .foregroundColor(isSelected ? state.accent : (state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B")))
+          }
+          .frame(maxWidth: .infinity)
+          .frame(height: 50)
+          .background(
+            ZStack {
+              if isSelected {
+                Capsule()
+                  .fill(state.accent.opacity(state.isDark ? 0.24 : 0.13))
+                  .matchedGeometryEffect(id: "activeTabPill", in: activePillNS)
+              }
+            }
+          )
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(.horizontal, 6)
+    .padding(.vertical, 5)
+    .background(
+      Capsule()
+        .fill(.ultraThinMaterial)
+        .overlay(
+          Capsule()
+            .fill(state.isDark ? Color(hexString: "#111A2C").opacity(0.68) : Color.white.opacity(0.72))
+        )
+    )
+    .overlay(
+      Capsule()
+        .stroke(state.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.06), lineWidth: 0.8)
+    )
+    .shadow(color: .black.opacity(state.isDark ? 0.42 : 0.10), radius: 18, y: 6)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 2)
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+// MARK: - Native SwiftUI Transaction Receipt Sheet
+
+struct NativeReceiptRow: Identifiable {
+  let id = UUID()
+  let label: String
+  let value: String
+}
+
+struct NativeReceiptSheetView: View {
+  let appName: String
+  let title: String
+  let subtitle: String
+  let amount: String
+  let status: String
+  let accent: Color
+  let rows: [NativeReceiptRow]
+  let token: String
+  let logoAsset: String
+  let onDismiss: () -> Void
+
+  @State private var copiedKey: String = ""
+  @State private var animateBadge: Bool = false
+
+  private var normalizedStatus: String {
+    status.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+  }
+
+  private var statusColor: Color {
+    switch normalizedStatus {
+    case "success", "completed", "paid":
+      return Color(hexString: "#10B981")
+    case "pending", "processing", "queued":
+      return Color(hexString: "#F59E0B")
+    case "refunded":
+      return Color(hexString: "#0EA5E9")
+    default:
+      return Color(hexString: "#EF4444")
+    }
+  }
+
+  private var statusIcon: String {
+    switch normalizedStatus {
+    case "success", "completed", "paid":
+      return "checkmark.circle.fill"
+    case "pending", "processing", "queued":
+      return "clock.fill"
+    case "refunded":
+      return "arrow.uturn.backward.circle.fill"
+    default:
+      return "xmark.circle.fill"
+    }
+  }
+
+  private var statusText: String {
+    switch normalizedStatus {
+    case "success", "completed", "paid":
+      return "Successful"
+    case "pending", "processing", "queued":
+      return "Pending"
+    case "refunded":
+      return "Refunded"
+    default:
+      return "Failed"
+    }
+  }
+
+  private func isCopyable(_ label: String) -> Bool {
+    let l = label.lowercased()
+    return l.contains("reference") || l.contains("token") || l.contains("meter") || l.contains("recipient") || l.contains("phone")
+  }
+
+  private func shareSummaryText() -> String {
+    var lines = [
+      "\(appName) — Transaction Receipt",
+      "------------------------------",
+      "Service: \(title)",
+      "Status: \(statusText)",
+      "Amount: \(amount)",
+    ]
+    if !token.isEmpty {
+      lines.append("Token: \(token)")
+    }
+    for row in rows {
+      if row.label.lowercased() != "token" && row.label.lowercased() != "amount" {
+        lines.append("\(row.label): \(row.value)")
+      }
+    }
+    lines.append("------------------------------")
+    lines.append("Powered by \(appName)")
+    return lines.joined(separator: "\n")
+  }
+
+  private func presentShareSheet() {
+    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    let text = shareSummaryText()
+    let av = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    if let top = UIApplication.shared.connectedScenes
+      .compactMap({ $0 as? UIWindowScene })
+      .flatMap({ $0.windows })
+      .first(where: { $0.isKeyWindow })?.rootViewController {
+      var presenter: UIViewController = top
+      while let next = presenter.presentedViewController {
+        presenter = next
+      }
+      if let pop = av.popoverPresentationController {
+        pop.sourceView = presenter.view
+        pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+      }
+      presenter.present(av, animated: true)
+    }
+  }
+
+  var body: some View {
+    NavigationView {
+      ZStack {
+        Color(.systemGroupedBackground).ignoresSafeArea()
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            // Header Hero
+            VStack(spacing: 10) {
+              ZStack {
+                Circle()
+                  .fill(statusColor.opacity(0.14))
+                  .frame(width: 78, height: 78)
+                  .scaleEffect(animateBadge ? 1.0 : 0.72)
+                Circle()
+                  .stroke(statusColor.opacity(0.28), lineWidth: 2)
+                  .frame(width: 78, height: 78)
+                Image(systemName: statusIcon)
+                  .font(.system(size: 38, weight: .bold))
+                  .foregroundColor(statusColor)
+                  .scaleEffect(animateBadge ? 1.0 : 0.65)
+              }
+              .animation(.spring(response: 0.45, dampingFraction: 0.68), value: animateBadge)
+
+              Text(statusText.uppercased())
+                .font(.system(size: 11, weight: .black, design: .rounded))
+                .tracking(1.1)
+                .foregroundColor(statusColor)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(statusColor.opacity(0.12))
+                .clipShape(Capsule())
+
+              Text(amount)
+                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(.primary)
+
+              Text(title)
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
+
+              if !subtitle.isEmpty {
+                Text(subtitle)
+                  .font(.system(size: 12.5))
+                  .foregroundColor(.secondary)
+                  .multilineTextAlignment(.center)
+              }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 22)
+            .padding(.horizontal, 16)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+            // Prominent Token Card (if electricity/exam token present)
+            if !token.isEmpty {
+              VStack(spacing: 8) {
+                Text("YOUR TOKEN")
+                  .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                  .tracking(1.0)
+                  .foregroundColor(.secondary)
+
+                Text(token)
+                  .font(.system(size: 20, weight: .heavy, design: .monospaced))
+                  .foregroundColor(.primary)
+                  .multilineTextAlignment(.center)
+                  .textSelection(.enabled)
+
+                Button {
+                  UIPasteboard.general.string = token.replacingOccurrences(of: " ", with: "")
+                  UINotificationFeedbackGenerator().notificationOccurred(.success)
+                  withAnimation { copiedKey = "__TOKEN__" }
+                  DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                    if copiedKey == "__TOKEN__" { withAnimation { copiedKey = "" } }
+                  }
+                } label: {
+                  HStack(spacing: 6) {
+                    Image(systemName: copiedKey == "__TOKEN__" ? "checkmark.circle.fill" : "doc.on.doc.fill")
+                    Text(copiedKey == "__TOKEN__" ? "Token Copied" : "Copy Token")
+                      .font(.system(size: 13, weight: .bold, design: .rounded))
+                  }
+                  .foregroundColor(copiedKey == "__TOKEN__" ? .green : accent)
+                  .padding(.horizontal, 16)
+                  .padding(.vertical, 8)
+                  .background((copiedKey == "__TOKEN__" ? Color.green : accent).opacity(0.12))
+                  .clipShape(Capsule())
+                }
+              }
+              .frame(maxWidth: .infinity)
+              .padding(18)
+              .background(Color(.secondarySystemGroupedBackground))
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                  .stroke(accent.opacity(0.28), style: StrokeStyle(lineWidth: 1.2, dash: [6, 4]))
+              )
+            }
+
+            // Key-Value Details
+            VStack(spacing: 0) {
+              ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
+                HStack(alignment: .center, spacing: 12) {
+                  Text(row.label)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundColor(.secondary)
+
+                  Spacer(minLength: 8)
+
+                  HStack(spacing: 6) {
+                    Text(row.value)
+                      .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                      .foregroundColor(.primary)
+                      .multilineTextAlignment(.trailing)
+                      .lineLimit(2)
+
+                    if isCopyable(row.label) {
+                      Button {
+                        UIPasteboard.general.string = row.value
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        withAnimation { copiedKey = row.label }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                          if copiedKey == row.label { withAnimation { copiedKey = "" } }
+                        }
+                      } label: {
+                        Image(systemName: copiedKey == row.label ? "checkmark.circle.fill" : "doc.on.doc")
+                          .font(.system(size: 12.5, weight: .semibold))
+                          .foregroundColor(copiedKey == row.label ? .green : accent)
+                      }
+                    }
+                  }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 13)
+
+                if idx < rows.count - 1 {
+                  Divider().padding(.leading, 16)
+                }
+              }
+            }
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+            // Actions
+            HStack(spacing: 12) {
+              Button(action: presentShareSheet) {
+                HStack(spacing: 7) {
+                  Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 14, weight: .bold))
+                  Text("Share Receipt")
+                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                }
+                .foregroundColor(accent)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(accent.opacity(0.12))
+                .clipShape(Capsule())
+              }
+              .buttonStyle(NativeSpringButtonStyle())
+
+              Button(action: onDismiss) {
+                Text("Done")
+                  .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                  .foregroundColor(.white)
+                  .frame(maxWidth: .infinity)
+                  .frame(height: 50)
+                  .background(accent)
+                  .clipShape(Capsule())
+                  .shadow(color: accent.opacity(0.28), radius: 10, y: 4)
+              }
+              .buttonStyle(NativeSpringButtonStyle())
+            }
+            .padding(.top, 4)
+
+            Text("\(appName) • Official Electronic Receipt")
+              .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+              .foregroundColor(.secondary.opacity(0.75))
+              .padding(.bottom, 12)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 12)
+        }
+      }
+      .navigationTitle("Receipt")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Close", action: onDismiss)
+        }
+      }
+      .onAppear {
+        animateBadge = true
+        UINotificationFeedbackGenerator().notificationOccurred(
+          normalizedStatus == "success" ? .success : (normalizedStatus == "pending" ? .warning : .error)
+        )
+      }
+    }
   }
 }

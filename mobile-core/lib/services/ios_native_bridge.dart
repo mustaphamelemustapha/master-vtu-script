@@ -311,6 +311,36 @@ class IosNativeBridge {
     }
   }
 
+  static Future<bool> showReceiptSheet({
+    required String appName,
+    required String title,
+    required String subtitle,
+    required String amount,
+    required String status, // success | pending | failed | refunded
+    required String primaryHex,
+    required List<Map<String, String>> rows,
+    String token = '',
+    String logoAsset = '',
+  }) async {
+    if (!isIos) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('showReceiptSheet', {
+        'appName': appName,
+        'title': title,
+        'subtitle': subtitle,
+        'amount': amount,
+        'status': status,
+        'primaryHex': primaryHex,
+        'rows': rows,
+        'token': token,
+        'logoAsset': logoAsset,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<String?> showOnboarding({
     required String appName,
     required String tagline,

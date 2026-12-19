@@ -15,6 +15,7 @@ import 'history_screen.dart';
 import 'profile_screen.dart';
 import '../state/session.dart';
 import '../services/ios_native_bridge.dart';
+import '../widgets/ios_native_tab_bar.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -226,8 +227,19 @@ class _ShellScreenState extends State<ShellScreen> {
             : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: IosNativeBridge.isIos
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: IosNativeTabBar(
+                    selectedIndex: _index,
+                    isDark: isDark,
+                    primaryHex:
+                        '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+                    onSelect: _goToTab,
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(28),
               child: BackdropFilter(
