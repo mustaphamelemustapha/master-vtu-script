@@ -3,12 +3,34 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/theme_controller.dart';
 
 class ThemePickerSheet extends StatelessWidget {
   const ThemePickerSheet({super.key});
 
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(BuildContext context) async {
+    if (IosNativeBridge.isIos) {
+      final themeController = context.read<ThemeController>();
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final modeStr = themeController.mode == ThemeMode.light
+          ? 'light'
+          : (themeController.mode == ThemeMode.dark ? 'dark' : 'system');
+      final picked = await IosNativeBridge.showThemePickerSheet(
+        currentMode: modeStr,
+        appName: AppConfig.appName,
+        primaryHex: primaryHex,
+        isDark: isDark,
+      );
+      if (picked == null || !context.mounted) return;
+      final nextMode = picked == 'light'
+          ? ThemeMode.light
+          : (picked == 'dark' ? ThemeMode.dark : ThemeMode.system);
+      themeController.setThemeMode(nextMode);
+      return;
+    }
     return showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,

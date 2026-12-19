@@ -951,7 +951,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
                     break;
                   case 'help':
-                    _contactSupport();
+                    await IosNativeBridge.showSupportSheet(
+                      appName: AppConfig.appName,
+                      whatsapp: session.supportWhatsApp.isNotEmpty
+                          ? session.supportWhatsApp
+                          : AppConfig.supportWhatsApp,
+                      email: AppConfig.supportEmail,
+                      phone: session.supportPhone.isNotEmpty
+                          ? session.supportPhone
+                          : AppConfig.supportPhone,
+                    );
                     break;
                   case 'whatsappChannel':
                     await launchUrl(Uri.parse(AppConfig.whatsappChannelUrl), mode: LaunchMode.externalApplication);

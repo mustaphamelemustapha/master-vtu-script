@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -139,6 +142,42 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/change_password_view',
+              payload: {
+                'primaryHex': primaryHex,
+                'isDark': isDark,
+                'saving': _changingPassword,
+                'errorMessage': '',
+              },
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'submit':
+                    _currentCtrl.text = (args['current'] ?? '').toString();
+                    _newCtrl.text = (args['newPassword'] ?? '').toString();
+                    _confirmCtrl.text = (args['confirm'] ?? '').toString();
+                    _updatePassword();
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: ConcentricCirclesBg(

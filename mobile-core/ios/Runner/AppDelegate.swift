@@ -70,6 +70,18 @@ import UIKit
         NativeAboutFactory(messenger: registrar.messenger()),
         withId: "com.vtu.native_ios/about_view"
       )
+      registrar.register(
+        NativeReferralFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/referral_view"
+      )
+      registrar.register(
+        NativeChangePinFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/change_pin_view"
+      )
+      registrar.register(
+        NativeChangePasswordFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/change_password_view"
+      )
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -303,6 +315,24 @@ import UIKit
           )
         }
 
+      case "showThemePickerSheet":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let currentMode = args["currentMode"] as? String ?? "system"
+        let appName = args["appName"] as? String ?? "VTU"
+        let primaryHex = args["primaryHex"] as? String ?? "#1E64F8"
+        let isDark = args["isDark"] as? Bool ?? false
+        DispatchQueue.main.async {
+          self?.presentSwiftUIThemePickerSheet(
+            currentMode: currentMode,
+            appName: appName,
+            primaryHex: primaryHex,
+            isDark: isDark,
+            completion: { picked in
+              result(picked)
+            }
+          )
+        }
+
       case "showInsufficientFundsSheet":
         let args = call.arguments as? [String: Any] ?? [:]
         let shortfallFormatted = args["shortfallFormatted"] as? String ?? "₦0.00"
@@ -365,6 +395,42 @@ import UIKit
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private func presentSwiftUIThemePickerSheet(
+    currentMode: String,
+    appName: String,
+    primaryHex: String,
+    isDark: Bool,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] picked in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(picked)
+      }
+    }
+    let view = NativeThemePickerSheetView(
+      currentMode: currentMode,
+      appName: appName,
+      accent: Color(hexString: primaryHex),
+      isDark: isDark,
+      onSelect: { mode in finish(mode) },
+      onDismiss: { finish(nil) }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .pageSheet
+    if #available(iOS 15.0, *), let sheet = hosting.sheetPresentationController {
+      sheet.detents = [.medium()]
+      sheet.prefersGrabberVisible = true
+    }
+    root.present(hosting, animated: true)
   }
 
   private func presentSwiftUIInsufficientFundsSheet(
@@ -10624,6 +10690,12 @@ struct NativeAboutView: View {
     return nil
   }
 
+  private func cacLogoImage() -> UIImage? {
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/brand/cac_logo.jpg")
+    if let path = Bundle.main.path(forResource: key, ofType: nil) { return UIImage(contentsOfFile: path) }
+    return nil
+  }
+
   var body: some View {
     ZStack {
       bgColor.ignoresSafeArea()
@@ -10666,6 +10738,24 @@ struct NativeAboutView: View {
             .background(cardBg)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            if let cac = cacLogoImage() {
+              VStack(spacing: 10) {
+                Text("Certified by")
+                  .font(.system(size: 13, weight: .semibold, design: .rounded))
+                  .foregroundColor(secondaryText)
+                Image(uiImage: cac)
+                  .resizable()
+                  .scaledToFit()
+                  .frame(height: 58)
+                  .padding(.horizontal, 18)
+                  .padding(.vertical, 12)
+                  .background(Color.white)
+                  .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                  .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+              }
+              .padding(.top, 10)
+            }
 
             Text("© 2026 \(state.appName). All rights reserved.")
               .font(.system(size: 11.5))
@@ -10710,5 +10800,664 @@ struct NativeAboutView: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+  }
+}
+
+
+// MARK: - Native SwiftUI Theme & Appearance Picker Sheet
+
+private struct NativeThemePickerSheetView: View {
+  let currentMode: String
+  let appName: String
+  let accent: Color
+  let isDark: Bool
+  let onSelect: (String) -> Void
+  let onDismiss: () -> Void
+
+  private let options: [(id: String, title: String, subtitle: String, icon: String, tint: String)] = [
+    ("system", "System Default", "Follows your iPhone appearance automatically", "circle.lefthalf.filled", "#10B981"),
+    ("light", "Light Mode", "Bright, crisp interface for daytime use", "sun.max.fill", "#F59E0B"),
+    ("dark", "Dark Mode", "Easy on the eyes in low light", "moon.stars.fill", "#6366F1"),
+  ]
+
+  var body: some View {
+    VStack(spacing: 18) {
+      HStack {
+        VStack(alignment: .leading, spacing: 3) {
+          Text("Appearance")
+            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .foregroundColor(isDark ? .white : Color(hexString: "#0F172A"))
+          Text("Choose how \(appName) looks on your iPhone")
+            .font(.system(size: 13))
+            .foregroundColor(isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B"))
+        }
+        Spacer()
+        Button(action: onDismiss) {
+          Image(systemName: "xmark.circle.fill")
+            .font(.system(size: 24))
+            .foregroundColor(Color.gray.opacity(0.45))
+        }
+      }
+      .padding(.top, 8)
+
+      VStack(spacing: 10) {
+        ForEach(options, id: \.id) { opt in
+          let selected = currentMode.lowercased() == opt.id
+          let tint = Color(hexString: opt.tint)
+          Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            onSelect(opt.id)
+          } label: {
+            HStack(spacing: 14) {
+              Image(systemName: opt.icon)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundColor(tint)
+                .frame(width: 42, height: 42)
+                .background(tint.opacity(isDark ? 0.22 : 0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+              VStack(alignment: .leading, spacing: 2) {
+                Text(opt.title)
+                  .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                  .foregroundColor(isDark ? .white : Color(hexString: "#0F172A"))
+                Text(opt.subtitle)
+                  .font(.system(size: 12))
+                  .foregroundColor(isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B"))
+                  .lineLimit(1)
+              }
+
+              Spacer()
+
+              Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 22))
+                .foregroundColor(selected ? accent : Color.gray.opacity(0.35))
+            }
+            .padding(14)
+            .background(isDark ? Color(hexString: "#172033") : Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+              RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(selected ? accent : Color.clear, lineWidth: 1.8)
+            )
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+        }
+      }
+
+      Spacer()
+    }
+    .padding(.horizontal, 20)
+    .padding(.vertical, 16)
+    .background(isDark ? Color(hexString: "#0B1120") : Color(.systemGroupedBackground))
+    .preferredColorScheme(isDark ? .dark : .light)
+  }
+}
+
+// MARK: - Native SwiftUI Referral Page
+
+struct NativeReferralFriend: Identifiable {
+  let id: String
+  let name: String
+  let date: String
+  let status: String
+}
+
+final class NativeReferralState: ObservableObject {
+  @Published var appName: String = "VTU"
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var isLoading: Bool = true
+  @Published var code: String = ""
+  @Published var totalInvited: Int = 0
+  @Published var totalEarned: String = "₦0.00"
+  @Published var bonusPerInvite: String = ""
+  @Published var friends: [NativeReferralFriend] = []
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["appName"] as? String { appName = v }
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["isLoading"] as? Bool { isLoading = v }
+    if let v = d["code"] as? String { code = v }
+    if let v = d["totalInvited"] as? Int { totalInvited = v }
+    if let v = d["totalEarned"] as? String { totalEarned = v }
+    if let v = d["bonusPerInvite"] as? String { bonusPerInvite = v }
+    if let raw = d["friends"] as? [[String: Any]] {
+      friends = raw.enumerated().map { idx, f in
+        NativeReferralFriend(
+          id: (f["id"] as? String) ?? "\(idx)",
+          name: (f["name"] as? String) ?? "Friend",
+          date: (f["date"] as? String) ?? "",
+          status: (f["status"] as? String) ?? "Joined"
+        )
+      }
+    }
+  }
+}
+
+final class NativeReferralFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeReferralPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeReferralPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeReferralState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeReferralView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/referral_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeReferralView(state: state) { name in
+      ch.invokeMethod("action", arguments: ["name": name])
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeReferralView: View {
+  @ObservedObject var state: NativeReferralState
+  let onAction: (String) -> Void
+  @State private var copied = false
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Invite & Earn", isDark: state.isDark) { onAction("back") }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            // Gradient Hero
+            VStack(spacing: 12) {
+              ZStack {
+                Circle().fill(Color.white.opacity(0.20)).frame(width: 60, height: 60)
+                Image(systemName: "gift.fill")
+                  .font(.system(size: 26, weight: .bold))
+                  .foregroundColor(.white)
+              }
+              Text("Invite Friends & Earn")
+                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .foregroundColor(.white)
+              Text(state.bonusPerInvite.isEmpty
+                   ? "Share your code and earn bonus credit on every active friend."
+                   : "Earn \(state.bonusPerInvite) when your friends join \(state.appName)!")
+                .font(.system(size: 13.5))
+                .foregroundColor(.white.opacity(0.9))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+
+              if !state.code.isEmpty {
+                HStack(spacing: 12) {
+                  Text(state.code)
+                    .font(.system(size: 18, weight: .heavy, design: .monospaced))
+                    .foregroundColor(.white)
+                  Button {
+                    UIPasteboard.general.string = state.code
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    withAnimation { copied = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                      withAnimation { copied = false }
+                    }
+                    onAction("copyCode")
+                  } label: {
+                    Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc.fill")
+                      .font(.system(size: 16))
+                      .foregroundColor(copied ? Color(hexString: "#BBF7D0") : .white)
+                  }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.18))
+                .clipShape(Capsule())
+              }
+
+              Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                onAction("shareInvite")
+              } label: {
+                HStack(spacing: 7) {
+                  Image(systemName: "square.and.arrow.up")
+                  Text("Share Invite Link")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                }
+                .foregroundColor(state.accent)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(Color.white)
+                .clipShape(Capsule())
+              }
+              .buttonStyle(NativeSpringButtonStyle())
+              .padding(.top, 4)
+            }
+            .padding(22)
+            .background(
+              LinearGradient(
+                colors: [state.accent, Color(hexString: "#7C3AED")],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+              )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+            // Stats Row
+            HStack(spacing: 12) {
+              VStack(spacing: 4) {
+                Text("\(state.totalInvited)")
+                  .font(.system(size: 24, weight: .heavy, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(primaryText)
+                Text("Friends Invited")
+                  .font(.system(size: 12, weight: .medium, design: .rounded))
+                  .foregroundColor(secondaryText)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 18)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+              VStack(spacing: 4) {
+                Text(state.totalEarned)
+                  .font(.system(size: 22, weight: .heavy, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundColor(Color(hexString: "#10B981"))
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.7)
+                Text("Total Earned")
+                  .font(.system(size: 12, weight: .medium, design: .rounded))
+                  .foregroundColor(secondaryText)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 18)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+            }
+
+            // Recent Referrals
+            if !state.friends.isEmpty {
+              VStack(alignment: .leading, spacing: 8) {
+                Text("YOUR REFERRALS")
+                  .font(.system(size: 11, weight: .bold, design: .rounded))
+                  .tracking(0.8)
+                  .foregroundColor(secondaryText)
+                  .padding(.horizontal, 6)
+
+                VStack(spacing: 0) {
+                  ForEach(Array(state.friends.enumerated()), id: \.element.id) { idx, f in
+                    HStack(spacing: 12) {
+                      Circle()
+                        .fill(state.accent.opacity(0.14))
+                        .frame(width: 38, height: 38)
+                        .overlay(
+                          Text(String(f.name.prefix(1)).uppercased())
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundColor(state.accent)
+                        )
+                      VStack(alignment: .leading, spacing: 2) {
+                        Text(f.name)
+                          .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+                          .foregroundColor(primaryText)
+                        if !f.date.isEmpty {
+                          Text(f.date).font(.system(size: 11.5)).foregroundColor(secondaryText)
+                        }
+                      }
+                      Spacer()
+                      Text(f.status)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundColor(Color(hexString: "#10B981"))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color(hexString: "#10B981").opacity(0.12))
+                        .clipShape(Capsule())
+                    }
+                    .padding(14)
+                    if idx < state.friends.count - 1 {
+                      Divider().padding(.leading, 64).opacity(state.isDark ? 0.25 : 0.6)
+                    }
+                  }
+                }
+                .background(cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+              }
+            }
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 36)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+// MARK: - Native SwiftUI Change PIN Page
+
+final class NativeChangePinState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var saving: Bool = false
+  @Published var errorMessage: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["saving"] as? Bool { saving = v }
+    if let v = d["errorMessage"] as? String { errorMessage = v }
+  }
+}
+
+final class NativeChangePinFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeChangePinPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeChangePinPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeChangePinState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeChangePinView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/change_pin_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeChangePinView(state: state) { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeChangePinView: View {
+  @ObservedObject var state: NativeChangePinState
+  let onAction: (String, [String: Any]) -> Void
+
+  @State private var currentPin = ""
+  @State private var newPin = ""
+  @State private var confirmPin = ""
+  @State private var showCurrent = false
+  @State private var showNew = false
+  @State private var showConfirm = false
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Change PIN", isDark: state.isDark) { onAction("back", [:]) }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            VStack(spacing: 0) {
+              pinRow(label: "CURRENT PIN", text: $currentPin, show: $showCurrent)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              pinRow(label: "NEW 4-DIGIT PIN", text: $newPin, show: $showNew)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              pinRow(label: "CONFIRM NEW PIN", text: $confirmPin, show: $showConfirm)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            if !state.errorMessage.isEmpty {
+              Text(state.errorMessage)
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 6)
+            }
+
+            Button {
+              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+              onAction("submit", [
+                "current": currentPin,
+                "newPin": newPin,
+                "confirm": confirmPin,
+              ])
+            } label: {
+              HStack(spacing: 8) {
+                if state.saving { ProgressView().tint(.white) }
+                Text(state.saving ? "Updating..." : "Update PIN")
+                  .font(.system(size: 16, weight: .bold, design: .rounded))
+              }
+              .foregroundColor(.white)
+              .frame(maxWidth: .infinity)
+              .frame(height: 52)
+              .background(state.accent)
+              .clipShape(Capsule())
+            }
+            .disabled(state.saving)
+            .buttonStyle(NativeSpringButtonStyle())
+
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("forgotPin", [:])
+            } label: {
+              Text("Forgot PIN? Send reset link")
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundColor(state.accent)
+            }
+            .padding(.top, 4)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func pinRow(label: String, text: Binding<String>, show: Binding<Bool>) -> some View {
+    HStack {
+      VStack(alignment: .leading, spacing: 5) {
+        Text(label)
+          .font(.system(size: 10.5, weight: .bold, design: .rounded))
+          .tracking(0.8)
+          .foregroundColor(secondaryText)
+        Group {
+          if show.wrappedValue {
+            TextField("••••", text: text)
+          } else {
+            SecureField("••••", text: text)
+          }
+        }
+        .keyboardType(.numberPad)
+        .font(.system(size: 19, weight: .bold, design: .rounded))
+        .foregroundColor(primaryText)
+      }
+      Button { show.wrappedValue.toggle() } label: {
+        Image(systemName: show.wrappedValue ? "eye.slash" : "eye")
+          .foregroundColor(secondaryText)
+      }
+    }
+    .padding(16)
+  }
+}
+
+// MARK: - Native SwiftUI Change Password Page
+
+final class NativeChangePasswordState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var saving: Bool = false
+  @Published var errorMessage: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["saving"] as? Bool { saving = v }
+    if let v = d["errorMessage"] as? String { errorMessage = v }
+  }
+}
+
+final class NativeChangePasswordFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeChangePasswordPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeChangePasswordPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeChangePasswordState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeChangePasswordView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/change_password_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeChangePasswordView(state: state) { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeChangePasswordView: View {
+  @ObservedObject var state: NativeChangePasswordState
+  let onAction: (String, [String: Any]) -> Void
+
+  @State private var currentPw = ""
+  @State private var newPw = ""
+  @State private var confirmPw = ""
+  @State private var showCurrent = false
+  @State private var showNew = false
+  @State private var showConfirm = false
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Change Password", isDark: state.isDark) { onAction("back", [:]) }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            VStack(spacing: 0) {
+              pwRow(label: "CURRENT PASSWORD", text: $currentPw, show: $showCurrent)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              pwRow(label: "NEW PASSWORD", text: $newPw, show: $showNew)
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              pwRow(label: "CONFIRM NEW PASSWORD", text: $confirmPw, show: $showConfirm)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            if !state.errorMessage.isEmpty {
+              Text(state.errorMessage)
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 6)
+            }
+
+            Button {
+              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+              onAction("submit", [
+                "current": currentPw,
+                "newPassword": newPw,
+                "confirm": confirmPw,
+              ])
+            } label: {
+              HStack(spacing: 8) {
+                if state.saving { ProgressView().tint(.white) }
+                Text(state.saving ? "Updating..." : "Update Password")
+                  .font(.system(size: 16, weight: .bold, design: .rounded))
+              }
+              .foregroundColor(.white)
+              .frame(maxWidth: .infinity)
+              .frame(height: 52)
+              .background(state.accent)
+              .clipShape(Capsule())
+            }
+            .disabled(state.saving)
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func pwRow(label: String, text: Binding<String>, show: Binding<Bool>) -> some View {
+    HStack {
+      VStack(alignment: .leading, spacing: 5) {
+        Text(label)
+          .font(.system(size: 10.5, weight: .bold, design: .rounded))
+          .tracking(0.8)
+          .foregroundColor(secondaryText)
+        Group {
+          if show.wrappedValue {
+            TextField("••••••••", text: text)
+          } else {
+            SecureField("••••••••", text: text)
+          }
+        }
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .font(.system(size: 16, weight: .semibold, design: .rounded))
+        .foregroundColor(primaryText)
+      }
+      Button { show.wrappedValue.toggle() } label: {
+        Image(systemName: show.wrappedValue ? "eye.slash" : "eye")
+          .foregroundColor(secondaryText)
+      }
+    }
+    .padding(16)
   }
 }

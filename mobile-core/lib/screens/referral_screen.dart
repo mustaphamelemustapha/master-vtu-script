@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../services/ios_native_bridge.dart';
 import '../services/referral_service.dart';
 import '../services/dashboard_snapshot_cache.dart';
 import '../state/session.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/service_shell.dart';
 import 'package:fl_chart/fl_chart.dart';
 
@@ -164,6 +166,59 @@ class _ReferralScreenState extends State<ReferralScreen> {
     final totalReferrals = (data?['total_referrals'] ?? 0).toString();
     final rewardedReferrals = (data?['rewarded_referrals'] ?? 0).toString();
     final totalEarned = _money(data?['total_earned']);
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final friends = items.whereType<Map>().map((raw) {
+        final f = Map<String, dynamic>.from(raw);
+        return <String, dynamic>{
+          'id': (f['id'] ?? f['email'] ?? f['name'] ?? '').toString(),
+          'name': (f['full_name'] ?? f['name'] ?? 'Friend').toString(),
+          'date': (f['created_at'] ?? '').toString().split('T').first,
+          'status': (f['rewarded'] == true || f['status'] == 'rewarded') ? 'Rewarded' : 'Joined',
+        };
+      }).toList();
+
+      final payload = <String, dynamic>{
+        'appName': AppConfig.appName,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'isLoading': loading,
+        'code': referralCode == '—' ? '' : referralCode,
+        'totalInvited': (data?['total_referrals'] as num?)?.toInt() ?? items.length,
+        'totalEarned': '₦$totalEarned',
+        'bonusPerInvite': (data?['bonus_amount'] != null) ? '₦${_money(data?['bonus_amount'])}' : '',
+        'friends': friends,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/referral_view',
+              payload: payload,
+              onAction: (action, _) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'copyCode':
+                    if (referralCode != '—') _copyCode(referralCode);
+                    break;
+                  case 'shareInvite':
+                    if (data != null) _shareInvite(data);
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     // Monthly data aggregation for the last 6 months
     final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

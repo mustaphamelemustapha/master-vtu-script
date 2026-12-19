@@ -311,6 +311,26 @@ class IosNativeBridge {
     }
   }
 
+  static Future<String?> showThemePickerSheet({
+    required String currentMode, // system | light | dark
+    required String appName,
+    required String primaryHex,
+    bool isDark = false,
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showThemePickerSheet', {
+        'currentMode': currentMode,
+        'appName': appName,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<bool> showInsufficientFundsSheet({
     required String shortfallFormatted,
     required String primaryHex,
