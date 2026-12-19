@@ -1,10 +1,13 @@
 import '../config.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/ios_native_bridge.dart';
 import '../widgets/concentric_circles_bg.dart';
+import '../widgets/ios_native_subpage.dart';
 
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
@@ -50,6 +53,53 @@ class _AboutScreenState extends State<AboutScreen> {
     final textMain = isDark ? Colors.white : const Color(0xFF0F172A);
     final textDim = isDark ? Colors.white70 : const Color(0xFF64748B);
     final cardBg = isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : Colors.white;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final payload = <String, dynamic>{
+        'appName': AppConfig.appName,
+        'version': _version,
+        'buildNumber': _buildNumber,
+        'logoAsset': AppConfig.logoAssetPath,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+      };
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/about_view',
+              payload: payload,
+              onAction: (action, _) async {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'privacy':
+                    await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
+                    break;
+                  case 'terms':
+                    await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
+                    break;
+                  case 'support':
+                    await IosNativeBridge.showSupportSheet(
+                      appName: AppConfig.appName,
+                      whatsapp: AppConfig.supportWhatsApp,
+                      email: AppConfig.supportEmail,
+                      phone: AppConfig.supportPhone,
+                    );
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: ConcentricCirclesBg(

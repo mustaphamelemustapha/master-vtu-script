@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/auth_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/state_select_sheet.dart';
 
@@ -155,6 +158,54 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     final initials = _initialsFromName(name);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'fullName': _fullNameCtrl.text,
+        'email': _emailCtrl.text,
+        'phone': _phoneCtrl.text,
+        'stateName': _selectedState ?? '',
+        'avatarUrl': imageUrl ?? '',
+        'saving': _updatingProfile,
+        'uploadingImage': _uploadingImage,
+      };
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/personal_info_view',
+              payload: payload,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'pickImage':
+                    _pickAndUploadImage();
+                    break;
+                  case 'nameChanged':
+                    _fullNameCtrl.text = (args['fullName'] ?? '').toString();
+                    break;
+                  case 'selectState':
+                    _openStateSelector();
+                    break;
+                  case 'save':
+                    _saveChanges();
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: ConcentricCirclesBg(

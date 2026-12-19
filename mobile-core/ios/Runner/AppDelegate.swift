@@ -50,6 +50,26 @@ import UIKit
       registrar.register(historyFactory, withId: "com.vtu.native_ios/history_view")
       let profileFactory = NativeProfileViewFactory(messenger: registrar.messenger())
       registrar.register(profileFactory, withId: "com.vtu.native_ios/profile_view")
+      registrar.register(
+        NativeAgentDashboardFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/agent_dashboard_view"
+      )
+      registrar.register(
+        NativePersonalInfoFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/personal_info_view"
+      )
+      registrar.register(
+        NativeLockscreenFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/lockscreen_view"
+      )
+      registrar.register(
+        NativeSecurityCenterFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/security_view"
+      )
+      registrar.register(
+        NativeAboutFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/about_view"
+      )
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -9637,6 +9657,1056 @@ struct NativeProfileView: View {
       }
       .padding(.horizontal, 14)
       .padding(.vertical, 11.5)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+
+// MARK: - Shared Native Subpage Header
+
+private struct NativeSubpageHeader: View {
+  let title: String
+  var subtitle: String = ""
+  let isDark: Bool
+  let onBack: () -> Void
+
+  private var cardBg: Color { isDark ? Color(hexString: "#172033") : Color.white }
+  private var primaryText: Color { isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    HStack {
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onBack()
+      } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+
+      Spacer()
+
+      VStack(spacing: 1) {
+        Text(title)
+          .font(.system(size: 17.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .lineLimit(1)
+        if !subtitle.isEmpty {
+          Text(subtitle)
+            .font(.system(size: 11.5, weight: .medium, design: .rounded))
+            .foregroundColor(secondaryText)
+            .lineLimit(1)
+        }
+      }
+
+      Spacer()
+
+      Color.clear.frame(width: 38, height: 38)
+    }
+    .padding(.horizontal, 16)
+    .padding(.top, 6)
+    .padding(.bottom, 12)
+  }
+}
+
+// MARK: - 1. Native SwiftUI Agent Dashboard
+
+struct NativeCampaignItem: Identifiable {
+  let id: Int
+  let title: String
+  let rewardFormatted: String
+  let progress: Double
+  let progressLabel: String
+  let isQualified: Bool
+  let isClaimed: Bool
+}
+
+final class NativeAgentDashboardState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var isLoading: Bool = true
+  @Published var errorMessage: String = ""
+  @Published var walletBalance: String = "₦0.00"
+  @Published var todayDataGb: String = "0.0 GB"
+  @Published var todayAirtime: String = "₦0"
+  @Published var monthDataGb: String = "0.0 GB"
+  @Published var monthAirtime: String = "₦0"
+  @Published var totalTransactions: Int = 0
+  @Published var agentStatus: String = "ACTIVE"
+  @Published var performanceSummary: String = ""
+  @Published var campaigns: [NativeCampaignItem] = []
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["isLoading"] as? Bool { isLoading = v }
+    if let v = d["errorMessage"] as? String { errorMessage = v }
+    if let v = d["walletBalance"] as? String { walletBalance = v }
+    if let v = d["todayDataGb"] as? String { todayDataGb = v }
+    if let v = d["todayAirtime"] as? String { todayAirtime = v }
+    if let v = d["monthDataGb"] as? String { monthDataGb = v }
+    if let v = d["monthAirtime"] as? String { monthAirtime = v }
+    if let v = d["totalTransactions"] as? Int { totalTransactions = v }
+    if let v = d["agentStatus"] as? String { agentStatus = v }
+    if let v = d["performanceSummary"] as? String { performanceSummary = v }
+    if let raw = d["campaigns"] as? [[String: Any]] {
+      campaigns = raw.compactMap { c in
+        let id = (c["id"] as? Int) ?? 0
+        return NativeCampaignItem(
+          id: id,
+          title: (c["title"] as? String) ?? "Campaign",
+          rewardFormatted: (c["rewardFormatted"] as? String) ?? "₦0",
+          progress: (c["progress"] as? Double) ?? 0,
+          progressLabel: (c["progressLabel"] as? String) ?? "",
+          isQualified: (c["isQualified"] as? Bool) ?? false,
+          isClaimed: (c["isClaimed"] as? Bool) ?? false
+        )
+      }
+    }
+  }
+}
+
+final class NativeAgentDashboardFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeAgentDashboardPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeAgentDashboardPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeAgentDashboardState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeAgentDashboardView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/agent_dashboard_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeAgentDashboardView(
+      state: state,
+      onAction: { name, extra in var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p) },
+      onRefresh: { await withCheckedContinuation { c in ch.invokeMethod("refresh", arguments: nil) { _ in c.resume() } } }
+    ))
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeAgentDashboardView: View {
+  @ObservedObject var state: NativeAgentDashboardState
+  let onAction: (String, [String: Any]) -> Void
+  let onRefresh: () async -> Void
+
+  @State private var tab = 0
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Agent Dashboard", isDark: state.isDark) { onAction("back", [:]) }
+
+        Picker("Section", selection: $tab) {
+          Text("Overview").tag(0)
+          Text("Campaigns (\(state.campaigns.count))").tag(1)
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 16) {
+            if state.isLoading {
+              ProgressView().padding(.vertical, 60)
+            } else if tab == 0 {
+              overviewContent
+            } else {
+              campaignsContent
+            }
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 36)
+        }
+        .refreshable {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          await onRefresh()
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private var overviewContent: some View {
+    VStack(spacing: 16) {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack {
+          Text("AGENT WALLET")
+            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+            .tracking(0.9)
+            .foregroundColor(.white.opacity(0.82))
+          Spacer()
+          Text(state.agentStatus.isEmpty ? "ACTIVE" : state.agentStatus.uppercased())
+            .font(.system(size: 9.5, weight: .black, design: .rounded))
+            .foregroundColor(.white)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Color.white.opacity(0.20))
+            .clipShape(Capsule())
+        }
+        Text(state.walletBalance)
+          .font(.system(size: 32, weight: .heavy, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(.white)
+        if !state.performanceSummary.isEmpty {
+          Text(state.performanceSummary)
+            .font(.system(size: 12.5))
+            .foregroundColor(.white.opacity(0.88))
+        }
+      }
+      .padding(20)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        LinearGradient(
+          colors: [state.accent, state.accent.opacity(0.76), Color(hexString: "#0F172A")],
+          startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+      )
+      .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+      let cols = [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)]
+      LazyVGrid(columns: cols, spacing: 11) {
+        statCard(icon: "wifi", tint: "#2563EB", label: "Today Data", value: state.todayDataGb)
+        statCard(icon: "iphone", tint: "#10B981", label: "Today Airtime", value: state.todayAirtime)
+        statCard(icon: "calendar", tint: "#7C3AED", label: "Month Data", value: state.monthDataGb)
+        statCard(icon: "banknote.fill", tint: "#F59E0B", label: "Month Airtime", value: state.monthAirtime)
+      }
+
+      HStack(spacing: 12) {
+        Image(systemName: "arrow.left.arrow.right.circle.fill")
+          .font(.system(size: 24))
+          .foregroundColor(state.accent)
+        Text("Total Transactions")
+          .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+          .foregroundColor(primaryText)
+        Spacer()
+        Text("\(state.totalTransactions)")
+          .font(.system(size: 20, weight: .heavy, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(state.accent)
+      }
+      .padding(16)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openReferrals", [:])
+      } label: {
+        HStack {
+          Image(systemName: "gift.fill")
+          Text("View Referrals")
+            .font(.system(size: 15, weight: .bold, design: .rounded))
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 50)
+        .background(state.accent)
+        .clipShape(Capsule())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  private var campaignsContent: some View {
+    Group {
+      if state.campaigns.isEmpty {
+        VStack(spacing: 10) {
+          Image(systemName: "sparkles")
+            .font(.system(size: 32))
+            .foregroundColor(secondaryText.opacity(0.6))
+          Text("No active reward campaigns")
+            .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+            .foregroundColor(secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 52)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+      } else {
+        VStack(spacing: 12) {
+          ForEach(state.campaigns) { c in
+            VStack(alignment: .leading, spacing: 10) {
+              HStack {
+                Text(c.title)
+                  .font(.system(size: 15, weight: .bold, design: .rounded))
+                  .foregroundColor(primaryText)
+                Spacer()
+                Text(c.rewardFormatted)
+                  .font(.system(size: 13.5, weight: .heavy, design: .rounded))
+                  .foregroundColor(Color(hexString: "#10B981"))
+              }
+
+              ProgressView(value: min(max(c.progress, 0), 1))
+                .tint(c.isQualified ? Color(hexString: "#10B981") : state.accent)
+
+              HStack {
+                Text(c.progressLabel)
+                  .font(.system(size: 11.5))
+                  .foregroundColor(secondaryText)
+                Spacer()
+                if c.isClaimed {
+                  Text("CLAIMED")
+                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .foregroundColor(Color(hexString: "#10B981"))
+                } else if c.isQualified {
+                  Button("Claim Reward") {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    onAction("claimReward", ["campaignId": c.id])
+                  }
+                  .font(.system(size: 12, weight: .bold, design: .rounded))
+                  .foregroundColor(.white)
+                  .padding(.horizontal, 14)
+                  .padding(.vertical, 7)
+                  .background(Color(hexString: "#10B981"))
+                  .clipShape(Capsule())
+                }
+              }
+            }
+            .padding(16)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+          }
+        }
+      }
+    }
+  }
+
+  private func statCard(icon: String, tint: String, label: String, value: String) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Image(systemName: icon)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundColor(Color(hexString: tint))
+        .frame(width: 34, height: 34)
+        .background(Color(hexString: tint).opacity(0.14))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+      Text(value)
+        .font(.system(size: 19, weight: .heavy, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+      Text(label)
+        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+        .foregroundColor(secondaryText)
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(cardBg)
+    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+  }
+}
+
+// MARK: - 2. Native SwiftUI Personal Info
+
+final class NativePersonalInfoState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var fullName: String = ""
+  @Published var email: String = ""
+  @Published var phone: String = ""
+  @Published var stateName: String = ""
+  @Published var avatarUrl: String = ""
+  @Published var saving: Bool = false
+  @Published var uploadingImage: Bool = false
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["fullName"] as? String, v != fullName { fullName = v }
+    if let v = d["email"] as? String { email = v }
+    if let v = d["phone"] as? String { phone = v }
+    if let v = d["stateName"] as? String { stateName = v }
+    if let v = d["avatarUrl"] as? String { avatarUrl = v }
+    if let v = d["saving"] as? Bool { saving = v }
+    if let v = d["uploadingImage"] as? Bool { uploadingImage = v }
+  }
+}
+
+final class NativePersonalInfoFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativePersonalInfoPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativePersonalInfoPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativePersonalInfoState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativePersonalInfoView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/personal_info_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativePersonalInfoView(state: state) { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativePersonalInfoView: View {
+  @ObservedObject var state: NativePersonalInfoState
+  let onAction: (String, [String: Any]) -> Void
+  @FocusState private var nameFocused: Bool
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Personal Info", isDark: state.isDark) { onAction("back", [:]) }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 20) {
+            // Avatar Picker
+            VStack(spacing: 10) {
+              Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onAction("pickImage", [:])
+              } label: {
+                ZStack(alignment: .bottomTrailing) {
+                  ZStack {
+                    Circle()
+                      .fill(state.accent.opacity(0.16))
+                      .frame(width: 92, height: 92)
+                    if let url = URL(string: state.avatarUrl), !state.avatarUrl.isEmpty {
+                      AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: {
+                        Text(String(state.fullName.prefix(1)).uppercased())
+                          .font(.system(size: 32, weight: .bold, design: .rounded))
+                          .foregroundColor(state.accent)
+                      }
+                      .frame(width: 92, height: 92)
+                      .clipShape(Circle())
+                    } else {
+                      Text(String(state.fullName.prefix(1)).uppercased())
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .foregroundColor(state.accent)
+                    }
+                    if state.uploadingImage {
+                      Circle().fill(Color.black.opacity(0.35)).frame(width: 92, height: 92)
+                      ProgressView().tint(.white)
+                    }
+                  }
+                  Image(systemName: "camera.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 28, height: 28)
+                    .background(state.accent)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(bgColor, lineWidth: 2))
+                }
+              }
+              .buttonStyle(NativeSpringButtonStyle())
+
+              Text("Tap to change photo")
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundColor(secondaryText)
+            }
+            .padding(.top, 8)
+
+            VStack(spacing: 0) {
+              VStack(alignment: .leading, spacing: 5) {
+                Text("FULL NAME")
+                  .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                  .tracking(0.8)
+                  .foregroundColor(secondaryText)
+                TextField("Your full name", text: Binding(
+                  get: { state.fullName },
+                  set: { v in state.fullName = v; onAction("nameChanged", ["fullName": v]) }
+                ))
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundColor(primaryText)
+                .focused($nameFocused)
+              }
+              .padding(15)
+
+              Divider().padding(.leading, 15).opacity(state.isDark ? 0.25 : 0.6)
+
+              Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                nameFocused = false
+                onAction("selectState", [:])
+              } label: {
+                HStack {
+                  VStack(alignment: .leading, spacing: 4) {
+                    Text("STATE")
+                      .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                      .tracking(0.8)
+                      .foregroundColor(secondaryText)
+                    Text(state.stateName.isEmpty ? "Select your state" : state.stateName)
+                      .font(.system(size: 16, weight: .semibold, design: .rounded))
+                      .foregroundColor(state.stateName.isEmpty ? secondaryText : primaryText)
+                  }
+                  Spacer()
+                  Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(secondaryText.opacity(0.6))
+                }
+                .padding(15)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+
+              Divider().padding(.leading, 15).opacity(state.isDark ? 0.25 : 0.6)
+
+              readOnlyRow(label: "EMAIL ADDRESS", value: state.email)
+              Divider().padding(.leading, 15).opacity(state.isDark ? 0.25 : 0.6)
+              readOnlyRow(label: "PHONE NUMBER", value: state.phone)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            Button {
+              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+              nameFocused = false
+              onAction("save", [:])
+            } label: {
+              HStack(spacing: 8) {
+                if state.saving { ProgressView().tint(.white) }
+                Text(state.saving ? "Saving..." : "Save Changes")
+                  .font(.system(size: 16, weight: .bold, design: .rounded))
+              }
+              .foregroundColor(.white)
+              .frame(maxWidth: .infinity)
+              .frame(height: 52)
+              .background(state.accent)
+              .clipShape(Capsule())
+            }
+            .disabled(state.saving)
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 36)
+        }
+        .onTapGesture { nameFocused = false }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func readOnlyRow(label: String, value: String) -> some View {
+    HStack {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(label)
+          .font(.system(size: 10.5, weight: .bold, design: .rounded))
+          .tracking(0.8)
+          .foregroundColor(secondaryText)
+        Text(value.isEmpty ? "—" : value)
+          .font(.system(size: 15.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+      }
+      Spacer()
+      Image(systemName: "lock.fill")
+        .font(.system(size: 12))
+        .foregroundColor(secondaryText.opacity(0.45))
+    }
+    .padding(15)
+  }
+}
+
+// MARK: - 3. Native SwiftUI Lockscreen Settings
+
+final class NativeLockscreenState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var appLockEnabled: Bool = false
+  @Published var txAuthEnabled: Bool = false
+  @Published var biometricLabel: String = "Face ID"
+  @Published var busy: Bool = false
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["appLockEnabled"] as? Bool { appLockEnabled = v }
+    if let v = d["txAuthEnabled"] as? Bool { txAuthEnabled = v }
+    if let v = d["biometricLabel"] as? String, !v.isEmpty { biometricLabel = v }
+    if let v = d["busy"] as? Bool { busy = v }
+  }
+}
+
+final class NativeLockscreenFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeLockscreenPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeLockscreenPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeLockscreenState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeLockscreenSettingsView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/lockscreen_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeLockscreenSettingsView(state: state) { name, extra in
+      var p = extra; p["name"] = name; ch.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeLockscreenSettingsView: View {
+  @ObservedObject var state: NativeLockscreenState
+  let onAction: (String, [String: Any]) -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Lockscreen", isDark: state.isDark) { onAction("back", [:]) }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            VStack(spacing: 0) {
+              HStack(spacing: 13) {
+                Image(systemName: "faceid")
+                  .font(.system(size: 18, weight: .semibold))
+                  .foregroundColor(Color(hexString: "#10B981"))
+                  .frame(width: 34, height: 34)
+                  .background(Color(hexString: "#10B981").opacity(0.14))
+                  .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("Unlock with \(state.biometricLabel)")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryText)
+                  Text("Require verification when opening the app")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(secondaryText)
+                }
+                Spacer()
+                Toggle("", isOn: Binding(
+                  get: { state.appLockEnabled },
+                  set: { v in UISelectionFeedbackGenerator().selectionChanged(); onAction("toggleAppLock", ["enabled": v]) }
+                ))
+                .labelsHidden()
+                .tint(state.accent)
+                .disabled(state.busy)
+              }
+              .padding(14)
+
+              Divider().padding(.leading, 61).opacity(state.isDark ? 0.25 : 0.6)
+
+              HStack(spacing: 13) {
+                Image(systemName: "touchid")
+                  .font(.system(size: 18, weight: .semibold))
+                  .foregroundColor(state.accent)
+                  .frame(width: 34, height: 34)
+                  .background(state.accent.opacity(0.14))
+                  .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("Pay with \(state.biometricLabel)")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryText)
+                  Text("Skip entering PIN during purchases")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(secondaryText)
+                }
+                Spacer()
+                Toggle("", isOn: Binding(
+                  get: { state.txAuthEnabled },
+                  set: { v in UISelectionFeedbackGenerator().selectionChanged(); onAction("toggleTxAuth", ["enabled": v]) }
+                ))
+                .labelsHidden()
+                .tint(state.accent)
+              }
+              .padding(14)
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("managePin", [:])
+            } label: {
+              HStack(spacing: 13) {
+                Image(systemName: "number.square.fill")
+                  .font(.system(size: 18))
+                  .foregroundColor(Color(hexString: "#6366F1"))
+                  .frame(width: 34, height: 34)
+                  .background(Color(hexString: "#6366F1").opacity(0.14))
+                  .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                Text("Change 4-Digit PIN")
+                  .font(.system(size: 15, weight: .semibold, design: .rounded))
+                  .foregroundColor(primaryText)
+                Spacer()
+                Image(systemName: "chevron.right")
+                  .font(.system(size: 13, weight: .semibold))
+                  .foregroundColor(secondaryText.opacity(0.55))
+              }
+              .padding(14)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 36)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+// MARK: - 4. Native SwiftUI Security Center
+
+final class NativeSecurityCenterState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var isPinSet: Bool = true
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+    if let v = d["isPinSet"] as? Bool { isPinSet = v }
+  }
+}
+
+final class NativeSecurityCenterFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeSecurityCenterPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeSecurityCenterPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeSecurityCenterState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeSecurityCenterView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/security_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeSecurityCenterView(state: state) { name in
+      ch.invokeMethod("action", arguments: ["name": name])
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(d) }; result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeSecurityCenterView: View {
+  @ObservedObject var state: NativeSecurityCenterState
+  let onAction: (String) -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "Security Center", isDark: state.isDark) { onAction("back") }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            VStack(spacing: 10) {
+              Image(systemName: "checkmark.shield.fill")
+                .font(.system(size: 40))
+                .foregroundColor(Color(hexString: "#10B981"))
+              Text("Account Protected")
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+              Text("Manage your password and 4-digit transaction PIN.")
+                .font(.system(size: 13))
+                .foregroundColor(secondaryText)
+                .multilineTextAlignment(.center)
+            }
+            .padding(22)
+            .frame(maxWidth: .infinity)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            VStack(spacing: 0) {
+              secRow(icon: "key.fill", tint: "#2563EB", title: "Change Password", subtitle: "Update your login password", action: "changePassword")
+              Divider().padding(.leading, 61).opacity(state.isDark ? 0.25 : 0.6)
+              secRow(
+                icon: "lock.fill",
+                tint: "#7C3AED",
+                title: state.isPinSet ? "Change Transaction PIN" : "Set Transaction PIN",
+                subtitle: state.isPinSet ? "Update your 4-digit purchase PIN" : "Create a PIN to secure purchases",
+                action: "managePin"
+              )
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+          }
+          .padding(.horizontal, 16)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func secRow(icon: String, tint: String, title: String, subtitle: String, action: String) -> some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      onAction(action)
+    } label: {
+      HStack(spacing: 13) {
+        Image(systemName: icon)
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundColor(Color(hexString: tint))
+          .frame(width: 34, height: 34)
+          .background(Color(hexString: tint).opacity(0.14))
+          .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title)
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .foregroundColor(primaryText)
+          Text(subtitle)
+            .font(.system(size: 11.5))
+            .foregroundColor(secondaryText)
+        }
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundColor(secondaryText.opacity(0.55))
+      }
+      .padding(14)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+// MARK: - 5. Native SwiftUI About Page
+
+final class NativeAboutState: ObservableObject {
+  @Published var appName: String = "VTU"
+  @Published var version: String = "1.3.0"
+  @Published var buildNumber: String = "46"
+  @Published var logoAsset: String = ""
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ d: [String: Any]) {
+    if let v = d["appName"] as? String { appName = v }
+    if let v = d["version"] as? String { version = v }
+    if let v = d["buildNumber"] as? String { buildNumber = v }
+    if let v = d["logoAsset"] as? String { logoAsset = v }
+    if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = d["isDark"] as? Bool { isDark = v }
+  }
+}
+
+final class NativeAboutFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeAboutPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeAboutPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeAboutState()
+  private let channel: FlutterMethodChannel
+  private let host: UIHostingController<NativeAboutView>
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.vtu.native_ios/about_view_\(viewId)", binaryMessenger: messenger)
+    if let d = args as? [String: Any] { state.apply(d) }
+    let ch = channel
+    host = UIHostingController(rootView: NativeAboutView(state: state) { name in
+      ch.invokeMethod("action", arguments: ["name": name])
+    })
+    super.init()
+    host.view.frame = frame; host.view.backgroundColor = .clear; host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let d = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { self?.state.apply(d); result(true) }
+      } else { result(FlutterMethodNotImplemented) }
+    }
+  }
+  func view() -> UIView { host.view }
+}
+
+struct NativeAboutView: View {
+  @ObservedObject var state: NativeAboutState
+  let onAction: (String) -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? .white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  private func logoImage() -> UIImage? {
+    guard !state.logoAsset.isEmpty else { return nil }
+    let key = FlutterDartProject.lookupKey(forAsset: state.logoAsset)
+    if let path = Bundle.main.path(forResource: key, ofType: nil) { return UIImage(contentsOfFile: path) }
+    return nil
+  }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+      VStack(spacing: 0) {
+        NativeSubpageHeader(title: "About", isDark: state.isDark) { onAction("back") }
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            VStack(spacing: 12) {
+              if let img = logoImage() {
+                Image(uiImage: img)
+                  .resizable()
+                  .scaledToFit()
+                  .frame(width: 72, height: 72)
+                  .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                  .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+              }
+              Text(state.appName)
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+              Text("v\(state.version) (Build \(state.buildNumber))")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundColor(state.accent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(state.accent.opacity(0.11))
+                .clipShape(Capsule())
+            }
+            .padding(.vertical, 16)
+
+            VStack(spacing: 0) {
+              infoRow(label: "Status", value: "Up to date", valueColor: Color(hexString: "#10B981"))
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              linkRow(label: "Privacy Policy", action: "privacy")
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              linkRow(label: "Terms of Service", action: "terms")
+              Divider().padding(.leading, 16).opacity(state.isDark ? 0.25 : 0.6)
+              linkRow(label: "Contact Support", action: "support")
+            }
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            Text("© 2026 \(state.appName). All rights reserved.")
+              .font(.system(size: 11.5))
+              .foregroundColor(secondaryText.opacity(0.7))
+              .padding(.top, 4)
+          }
+          .padding(.horizontal, 16)
+        }
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func infoRow(label: String, value: String, valueColor: Color) -> some View {
+    HStack {
+      Text(label)
+        .font(.system(size: 15, weight: .medium, design: .rounded))
+        .foregroundColor(primaryText)
+      Spacer()
+      Text(value)
+        .font(.system(size: 14, weight: .semibold, design: .rounded))
+        .foregroundColor(valueColor)
+    }
+    .padding(16)
+  }
+
+  private func linkRow(label: String, action: String) -> some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      onAction(action)
+    } label: {
+      HStack {
+        Text(label)
+          .font(.system(size: 15, weight: .medium, design: .rounded))
+          .foregroundColor(primaryText)
+        Spacer()
+        Image(systemName: "arrow.up.right")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundColor(secondaryText.opacity(0.55))
+      }
+      .padding(16)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

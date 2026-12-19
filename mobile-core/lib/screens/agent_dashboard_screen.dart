@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../utils/fast_route.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../services/agent_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../models/agent_models.dart';
 import '../state/session.dart';
+import '../widgets/ios_native_subpage.dart';
 import 'referral_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -188,6 +191,79 @@ class _AgentDashboardScreenState extends State<AgentDashboardScreen> with Single
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
     final primaryColor = Theme.of(context).colorScheme.primary;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      String fmtMoney(double v) {
+        final s = v.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+        return '₦$s';
+      }
+      String fmtBal(double v) {
+        final parts = v.toStringAsFixed(2).split('.');
+        final intPart = parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+        return '₦$intPart.${parts[1]}';
+      }
+
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'isLoading': _isLoading,
+        'errorMessage': _error,
+        'walletBalance': fmtBal(_stats?.walletBalance ?? 0),
+        'todayDataGb': '${(_stats?.todayDataGb ?? 0).toStringAsFixed(2)} GB',
+        'todayAirtime': fmtMoney(_stats?.todayAirtime ?? 0),
+        'monthDataGb': '${(_stats?.monthDataGb ?? 0).toStringAsFixed(2)} GB',
+        'monthAirtime': fmtMoney(_stats?.monthAirtime ?? 0),
+        'totalTransactions': _stats?.totalTransactions ?? 0,
+        'agentStatus': _stats?.agentStatus ?? 'ACTIVE',
+        'performanceSummary': _stats?.performanceSummary ?? '',
+        'campaigns': _campaigns.map((c) {
+          final pct = c.targetValue > 0 ? (c.progressValue / c.targetValue).clamp(0.0, 1.0) : 0.0;
+          return {
+            'id': c.id,
+            'title': c.title,
+            'rewardFormatted': fmtMoney(c.rewardAmount),
+            'progress': pct,
+            'progressLabel': '${c.progressValue.toStringAsFixed(1)} / ${c.targetValue.toStringAsFixed(1)} ${c.targetMetric}',
+            'isQualified': c.isQualified,
+            'isClaimed': c.isClaimed,
+          };
+        }).toList(),
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/agent_dashboard_view',
+              payload: payload,
+              onRefresh: _fetchData,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'openReferrals':
+                    Navigator.push(context, FastRoute(page: const ReferralScreen()));
+                    break;
+                  case 'claimReward':
+                    final id = (args['campaignId'] as num?)?.toInt();
+                    if (id != null) {
+                      final match = _campaigns.where((c) => c.id == id).toList();
+                      if (match.isNotEmpty) _claimReward(match.first);
+                    }
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: scaffoldBg,

@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 import '../services/transaction_pin_service.dart';
 import '../services/biometric_service.dart';
@@ -50,6 +52,46 @@ class _SecurityScreenState extends State<SecurityScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'isPinSet': _isPinSet ?? true,
+      };
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/security_view',
+              payload: payload,
+              onAction: (action, _) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'changePassword':
+                    Navigator.push(context, FastRoute(page: const ChangePasswordScreen()));
+                    break;
+                  case 'managePin':
+                    final pinSet = _isPinSet ?? true;
+                    Navigator.push(
+                      context,
+                      FastRoute(page: pinSet ? const ChangePinScreen() : const SetPinScreen()),
+                    );
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
     
     return Scaffold(
       body: ConcentricCirclesBg(
