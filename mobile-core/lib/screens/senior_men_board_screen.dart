@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/session.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/leaderboard_service.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_leaderboard_view.dart';
 
 class SeniorMenBoardScreen extends StatefulWidget {
   const SeniorMenBoardScreen({super.key});
@@ -300,9 +303,76 @@ class _SeniorMenBoardScreenState extends State<SeniorMenBoardScreen> {
     );
   }
 
+  String _fmtScore(dynamic raw) {
+    final val = double.tryParse(raw?.toString() ?? '') ?? 0;
+    final parts = val.toStringAsFixed(0).replaceAllMapped(
+          RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+          (m) => '${m[1]},',
+        );
+    return '₦$parts';
+  }
+
+  String _monthLabel() {
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    final now = DateTime.now();
+    return '${months[now.month - 1]} ${now.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final currentId = (_currentUser?['id'] is num)
+          ? (_currentUser!['id'] as num).toInt()
+          : (context.read<SessionController>().user?['id'] as num?)?.toInt() ?? 0;
+
+      Map<String, dynamic> mapUser(Map<String, dynamic> u) => {
+            'id': (u['id'] is num) ? (u['id'] as num).toInt() : 0,
+            'username': (u['username'] ?? 'User').toString(),
+            'avatarUrl': (u['profile_image_url'] ?? '').toString(),
+            'rank': (u['rank'] is num) ? (u['rank'] as num).toInt() : 0,
+            'scoreFormatted': _fmtScore(u['score']),
+          };
+
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'monthLabel': _monthLabel(),
+        'isLoading': _isLoading,
+        'errorMessage': _error ?? '',
+        'currentUserId': currentId,
+        'topUsers': _topUsers
+            .whereType<Map>()
+            .map((e) => mapUser(Map<String, dynamic>.from(e)))
+            .toList(),
+        'currentUser': _currentUser != null ? mapUser(_currentUser!) : null,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeLeaderboardView(
+              payload: payload,
+              onRefresh: _fetchData,
+              onAction: (action, args) {
+                if (action == 'back') {
+                  Navigator.pop(context);
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
     
     return Scaffold(
       backgroundColor: const Color(0xFFFFF3ED), // Very light peach/orange background

@@ -42,6 +42,8 @@ import UIKit
       registrar.register(transferFactory, withId: "com.vtu.native_ios/transfer_view")
       let examFactory = NativeExamViewFactory(messenger: registrar.messenger())
       registrar.register(examFactory, withId: "com.vtu.native_ios/exam_view")
+      let leaderboardFactory = NativeLeaderboardViewFactory(messenger: registrar.messenger())
+      registrar.register(leaderboardFactory, withId: "com.vtu.native_ios/leaderboard_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -8167,5 +8169,439 @@ struct NativeExamView: View {
       .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
     }
     .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+
+// MARK: - Native SwiftUI Senior Men Board (PlatformView)
+
+struct NativeLeaderboardUser: Identifiable {
+  let id: Int
+  let username: String
+  let avatarUrl: String
+  let rank: Int
+  let scoreFormatted: String
+  let isCurrentUser: Bool
+}
+
+final class NativeLeaderboardState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var monthLabel: String = "This Month"
+  @Published var isLoading: Bool = true
+  @Published var errorMessage: String = ""
+  @Published var topUsers: [NativeLeaderboardUser] = []
+  @Published var currentUser: NativeLeaderboardUser?
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  private static func parseUser(_ dict: [String: Any], currentId: Int) -> NativeLeaderboardUser? {
+    let id = (dict["id"] as? Int) ?? 0
+    let rank = (dict["rank"] as? Int) ?? 0
+    let name = (dict["username"] as? String ?? "User").trimmingCharacters(in: .whitespacesAndNewlines)
+    let avatar = (dict["avatarUrl"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let score = (dict["scoreFormatted"] as? String ?? "₦0").trimmingCharacters(in: .whitespacesAndNewlines)
+    return NativeLeaderboardUser(
+      id: id,
+      username: name.isEmpty ? "User" : name,
+      avatarUrl: avatar,
+      rank: rank,
+      scoreFormatted: score,
+      isCurrentUser: id == currentId && currentId != 0
+    )
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["monthLabel"] as? String, !v.isEmpty { monthLabel = v }
+    if let v = dict["isLoading"] as? Bool { isLoading = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+
+    let currentId = (dict["currentUserId"] as? Int) ?? 0
+    if let raw = dict["topUsers"] as? [[String: Any]] {
+      topUsers = raw.compactMap { Self.parseUser($0, currentId: currentId) }
+    }
+    if let cur = dict["currentUser"] as? [String: Any] {
+      currentUser = Self.parseUser(cur, currentId: currentId)
+    } else {
+      currentUser = nil
+    }
+  }
+}
+
+final class NativeLeaderboardViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    return NativeLeaderboardPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeLeaderboardPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeLeaderboardState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeLeaderboardView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    self.channel = FlutterMethodChannel(name: "com.vtu.native_ios/leaderboard_view_\(viewId)", binaryMessenger: messenger)
+    if let dict = args as? [String: Any] { self.state.apply(dict) }
+    let captured = self.channel
+    self.hostingController = UIHostingController(rootView: NativeLeaderboardView(
+      state: self.state,
+      onAction: { action, extra in
+        var p = extra
+        p["name"] = action
+        captured.invokeMethod("action", arguments: p)
+      },
+      onRefresh: {
+        await withCheckedContinuation { cont in
+          captured.invokeMethod("refresh", arguments: nil) { _ in cont.resume() }
+        }
+      }
+    ))
+    super.init()
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.24)) { self?.state.apply(dict) }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView { hostingController.view }
+}
+
+struct NativeLeaderboardView: View {
+  @ObservedObject var state: NativeLeaderboardState
+  let onAction: (String, [String: Any]) -> Void
+  let onRefresh: () async -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  private var first: NativeLeaderboardUser? { state.topUsers.first(where: { $0.rank == 1 }) }
+  private var second: NativeLeaderboardUser? { state.topUsers.first(where: { $0.rank == 2 }) }
+  private var third: NativeLeaderboardUser? { state.topUsers.first(where: { $0.rank == 3 }) }
+  private var others: [NativeLeaderboardUser] { state.topUsers.filter { $0.rank > 3 } }
+
+  private func ordinal(_ r: Int) -> String {
+    switch r {
+    case 1: return "1st"
+    case 2: return "2nd"
+    case 3: return "3rd"
+    default: return "\(r)th"
+    }
+  }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        HStack {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("back", [:])
+          } label: {
+            Image(systemName: "chevron.left")
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundColor(primaryText)
+              .frame(width: 38, height: 38)
+              .background(cardBg)
+              .clipShape(Circle())
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+
+          Spacer()
+
+          VStack(spacing: 1) {
+            Text("Senior Men Board")
+              .font(.system(size: 17.5, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+            Text(state.monthLabel)
+              .font(.system(size: 11.5, weight: .medium, design: .rounded))
+              .foregroundColor(secondaryText)
+          }
+
+          Spacer()
+
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Task { await onRefresh() }
+          } label: {
+            Image(systemName: "arrow.clockwise")
+              .font(.system(size: 15, weight: .semibold))
+              .foregroundColor(primaryText)
+              .frame(width: 38, height: 38)
+              .background(cardBg)
+              .clipShape(Circle())
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 18) {
+            if state.isLoading && state.topUsers.isEmpty {
+              VStack(spacing: 12) {
+                ProgressView()
+                Text("Loading rankings...")
+                  .font(.system(size: 13.5, design: .rounded))
+                  .foregroundColor(secondaryText)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 64)
+            } else if !state.errorMessage.isEmpty && state.topUsers.isEmpty {
+              VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle")
+                  .font(.system(size: 32))
+                  .foregroundColor(secondaryText.opacity(0.6))
+                Text("Couldn't load leaderboard")
+                  .font(.system(size: 15, weight: .bold, design: .rounded))
+                  .foregroundColor(primaryText)
+                Text(state.errorMessage)
+                  .font(.system(size: 12.5))
+                  .foregroundColor(secondaryText)
+                  .multilineTextAlignment(.center)
+                Button("Try Again") {
+                  Task { await onRefresh() }
+                }
+                .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(state.accent)
+                .clipShape(Capsule())
+              }
+              .padding(28)
+              .frame(maxWidth: .infinity)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            } else if state.topUsers.isEmpty {
+              VStack(spacing: 10) {
+                Image(systemName: "trophy")
+                  .font(.system(size: 36))
+                  .foregroundColor(Color(hexString: "#F59E0B"))
+                Text("No rankings yet this month")
+                  .font(.system(size: 15, weight: .bold, design: .rounded))
+                  .foregroundColor(primaryText)
+                Text("Make a purchase to claim the #1 spot!")
+                  .font(.system(size: 12.5))
+                  .foregroundColor(secondaryText)
+              }
+              .padding(.vertical, 52)
+              .frame(maxWidth: .infinity)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            } else {
+              // Top 3 Podium
+              HStack(alignment: .bottom, spacing: 10) {
+                podiumSlot(user: second, rank: 2, medalColor: Color(hexString: "#94A3B8"), barHeight: 74)
+                podiumSlot(user: first, rank: 1, medalColor: Color(hexString: "#F59E0B"), barHeight: 102)
+                podiumSlot(user: third, rank: 3, medalColor: Color(hexString: "#D97706"), barHeight: 58)
+              }
+              .padding(.horizontal, 8)
+              .padding(.top, 12)
+              .padding(.bottom, 4)
+
+              // Ranks 4-10
+              if !others.isEmpty {
+                VStack(spacing: 0) {
+                  ForEach(Array(others.enumerated()), id: \.element.id) { idx, user in
+                    HStack(spacing: 12) {
+                      Text("#\(user.rank)")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(secondaryText)
+                        .frame(width: 28, alignment: .leading)
+
+                      avatarCircle(url: user.avatarUrl, name: user.username, size: 38, ringColor: user.isCurrentUser ? state.accent : subtleStroke)
+
+                      HStack(spacing: 6) {
+                        Text(user.username)
+                          .font(.system(size: 14.5, weight: user.isCurrentUser ? .bold : .semibold, design: .rounded))
+                          .foregroundColor(primaryText)
+                          .lineLimit(1)
+                        if user.isCurrentUser {
+                          Text("YOU")
+                            .font(.system(size: 9, weight: .black, design: .rounded))
+                            .foregroundColor(state.accent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(state.accent.opacity(0.12))
+                            .clipShape(Capsule())
+                        }
+                      }
+
+                      Spacer()
+
+                      Text(user.scoreFormatted)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(user.isCurrentUser ? state.accent : primaryText)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(user.isCurrentUser ? state.accent.opacity(state.isDark ? 0.14 : 0.06) : Color.clear)
+
+                    if idx < others.count - 1 {
+                      Divider()
+                        .padding(.leading, 66)
+                        .padding(.trailing, 14)
+                        .opacity(state.isDark ? 0.25 : 0.55)
+                    }
+                  }
+                }
+                .background(cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+              }
+            }
+
+            Spacer().frame(height: state.currentUser != nil ? 96 : 30)
+          }
+          .padding(.horizontal, 16)
+        }
+        .refreshable {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          await onRefresh()
+        }
+      }
+
+      if let me = state.currentUser {
+        HStack(spacing: 12) {
+          Text(ordinal(me.rank))
+            .font(.system(size: 14, weight: .black, design: .rounded))
+            .foregroundColor(state.accent)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(state.accent.opacity(0.12))
+            .clipShape(Capsule())
+
+          avatarCircle(url: me.avatarUrl, name: me.username, size: 38, ringColor: state.accent)
+
+          VStack(alignment: .leading, spacing: 1) {
+            Text("Your Standing")
+              .font(.system(size: 11, weight: .medium, design: .rounded))
+              .foregroundColor(secondaryText)
+            Text(me.username)
+              .font(.system(size: 14.5, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+              .lineLimit(1)
+          }
+
+          Spacer()
+
+          Text(me.scoreFormatted)
+            .font(.system(size: 15.5, weight: .heavy, design: .rounded))
+            .monospacedDigit()
+            .foregroundColor(primaryText)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+          Rectangle()
+            .fill(.ultraThinMaterial)
+            .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.84)))
+            .ignoresSafeArea(edges: .bottom)
+        )
+        .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func podiumSlot(user: NativeLeaderboardUser?, rank: Int, medalColor: Color, barHeight: CGFloat) -> some View {
+    VStack(spacing: 8) {
+      if let u = user {
+        ZStack(alignment: .top) {
+          if rank == 1 {
+            Image(systemName: "crown.fill")
+              .font(.system(size: 20, weight: .bold))
+              .foregroundColor(Color(hexString: "#F59E0B"))
+              .offset(y: -18)
+          }
+          avatarCircle(url: u.avatarUrl, name: u.username, size: rank == 1 ? 66 : 54, ringColor: medalColor)
+        }
+        Text(u.username)
+          .font(.system(size: rank == 1 ? 14 : 12.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .lineLimit(1)
+        Text(u.scoreFormatted)
+          .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(secondaryText)
+          .lineLimit(1)
+      } else {
+        Spacer().frame(height: rank == 1 ? 94 : 82)
+      }
+
+      RoundedRectangle(cornerRadius: 16, style: .continuous)
+        .fill(
+          LinearGradient(
+            colors: [medalColor.opacity(rank == 1 ? 0.30 : 0.20), medalColor.opacity(0.08)],
+            startPoint: .top,
+            endPoint: .bottom
+          )
+        )
+        .frame(height: barHeight)
+        .overlay(
+          Text(ordinal(rank))
+            .font(.system(size: rank == 1 ? 20 : 16, weight: .black, design: .rounded))
+            .foregroundColor(medalColor)
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .stroke(medalColor.opacity(0.32), lineWidth: 1)
+        )
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private func avatarCircle(url: String, name: String, size: CGFloat, ringColor: Color) -> some View {
+    let initials = String(name.prefix(1)).uppercased()
+    return ZStack {
+      Circle()
+        .fill(state.accent.opacity(state.isDark ? 0.24 : 0.14))
+        .frame(width: size, height: size)
+      if let imgUrl = URL(string: url), !url.isEmpty {
+        AsyncImage(url: imgUrl) { image in
+          image.resizable().scaledToFill()
+        } placeholder: {
+          Text(initials)
+            .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+            .foregroundColor(state.accent)
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+      } else {
+        Text(initials)
+          .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+          .foregroundColor(state.accent)
+      }
+    }
+    .overlay(Circle().stroke(ringColor, lineWidth: size >= 50 ? 2.5 : 1.2))
   }
 }
