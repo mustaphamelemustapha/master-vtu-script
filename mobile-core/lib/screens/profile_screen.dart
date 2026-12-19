@@ -875,9 +875,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final email = (user['email'] ?? user['phone_number'] ?? user['phone'] ?? '').toString().trim();
-      final roleBadge = session.isAdmin
-          ? 'ADMIN'
-          : (session.isAgent ? 'AGENT' : (session.isDeveloper ? 'DEV' : ''));
+      final roleBadge = session.isDeveloper
+          ? 'DEV'
+          : (session.isAgent ? 'AGENT' : (session.isAdmin ? 'ADMIN' : ''));
 
       final payload = <String, dynamic>{
         'appName': AppConfig.appName,
