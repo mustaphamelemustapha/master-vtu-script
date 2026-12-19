@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,7 @@ import '../theme/axis_tokens.dart';
 import '../utils/fast_route.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 import 'airtime_screen.dart';
 import 'data_screen.dart';
@@ -129,6 +131,74 @@ class _PromoScreenState extends State<PromoScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = BrandConfig.current.primaryColor;
     final textTheme = Theme.of(context).textTheme;
+
+    if (Platform.isIOS) {
+      final hex = '#${primary.toARGB32().toRadixString(16).substring(2)}';
+      final promoItems = _promos.map((up) {
+        final pc = up.promoCode;
+        final discountLabel = pc.isPercentage
+            ? '${pc.discountAmount.toStringAsFixed(0)}% OFF'
+            : '₦${NumberFormat('#,##0').format(pc.discountAmount)} OFF';
+        final expiresLabel = pc.expiresAt != null
+            ? 'Exp ${DateFormat('MMM d').format(pc.expiresAt!.toLocal())}'
+            : '';
+        return <String, dynamic>{
+          'code': pc.code,
+          'description': pc.description ?? '',
+          'discountLabel': discountLabel,
+          'network': pc.applicableNetwork,
+          'status': up.status,
+          'expiresLabel': expiresLabel,
+        };
+      }).toList();
+
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: IosNativeSubpage(
+          viewType: 'com.vtu.native_ios/promos_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': hex,
+            'loading': _isLoading,
+            'claiming': _isClaiming,
+            'errorMessage': _errorText,
+            'successMessage': _successText,
+            'promos': promoItems,
+          },
+          onRefresh: _fetchPromos,
+          onAction: (action, args) {
+            switch (action) {
+              case 'back':
+                Navigator.of(context).maybePop();
+                break;
+              case 'claim':
+                _codeController.text = (args['code'] ?? '').toString();
+                _claimCode();
+                break;
+              case 'copy':
+                _copyToClipboard((args['code'] ?? '').toString());
+                break;
+              case 'use':
+                final code = (args['code'] ?? '').toString();
+                final matched = _promos.where((p) => p.promoCode.code == code).toList();
+                final net = (args['network'] ?? 'ALL').toString().toUpperCase();
+                if (net.contains('AIRTIME')) {
+                  Navigator.of(context).push(FastRoute(page: const AirtimeScreen()));
+                } else {
+                  Navigator.of(context).push(
+                    FastRoute(
+                      page: DataScreen(
+                        initialPromo: matched.isNotEmpty ? matched.first : null,
+                      ),
+                    ),
+                  );
+                }
+                break;
+            }
+          },
+        ),
+      );
+    }
 
     return Scaffold(
       body: ConcentricCirclesBg(

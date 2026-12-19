@@ -1,10 +1,13 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config/brand_config.dart';
 import '../services/transaction_pin_service.dart';
 import '../state/session.dart';
 import '../widgets/auth_liquid_glass.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/state_select_sheet.dart';
 import 'shell_screen.dart';
 
@@ -119,6 +122,28 @@ class _SetPinScreenState extends State<SetPinScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (Platform.isIOS) {
+      final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: IosNativeSubpage(
+          viewType: 'com.vtu.native_ios/set_pin_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': hex,
+            'saving': _loading,
+            'errorMessage': _errorMessage ?? '',
+          },
+          onAction: (action, args) {
+            if (action == 'submit') {
+              _pinCtrl.text = (args['pin'] ?? '').toString();
+              _confirmPinCtrl.text = (args['confirm'] ?? '').toString();
+              _handleSetPin();
+            }
+          },
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF070B14) : const Color(0xFFF8FAFC),

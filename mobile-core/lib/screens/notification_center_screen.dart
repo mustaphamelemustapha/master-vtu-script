@@ -1,5 +1,6 @@
 import '../config.dart';
 
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -12,10 +13,11 @@ import '../services/transactions_service.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_subpage.dart';
 import '../widgets/notification_row.dart';
 import '../widgets/purchase_result_sheet.dart';
 
-enum _NotificationFilter { all, unread, transactions, wallet, security }
+enum _NotificationFilter { all, unread, broadcast, transactions, wallet, security }
 
 class NotificationCenterScreen extends StatefulWidget {
   const NotificationCenterScreen({super.key, this.onNavigateTab});
@@ -96,6 +98,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     return switch (_filter) {
       _NotificationFilter.all => items,
       _NotificationFilter.unread => items.where((item) => item.unread).toList(),
+      _NotificationFilter.broadcast =>
+        items.where((item) => item.kind == AppNotificationKind.broadcast).toList(),
       _NotificationFilter.transactions =>
         items.where((item) => item.kind == AppNotificationKind.transaction).toList(),
       _NotificationFilter.wallet =>
@@ -938,6 +942,98 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
         .trim();
 
     final future = _future;
+
+    if (Platform.isIOS) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: FutureBuilder<List<AppNotification>>(
+          future: future,
+          builder: (context, snapshot) {
+            final isLoading =
+                future == null || snapshot.connectionState == ConnectionState.waiting;
+            final allItems = _applyReadState(snapshot.data ?? <AppNotification>[]);
+            final unreadCount = allItems.where((item) => item.unread).length;
+            final filtered = _filteredItems(allItems);
+
+            final payloadItems = filtered.map((n) {
+              final accentHex = '#${n.accent.toARGB32().toRadixString(16).substring(2)}';
+              return <String, dynamic>{
+                'id': n.id,
+                'title': n.title,
+                'description': n.description,
+                'date': DateFormat('MMM d, h:mm a').format(n.timestamp.toLocal()),
+                'kind': n.kind.name,
+                'unread': n.unread,
+                'statusLabel': n.statusLabel ?? '',
+                'accentHex': accentHex,
+              };
+            }).toList();
+
+            final filterName = switch (_filter) {
+              _NotificationFilter.all => 'all',
+              _NotificationFilter.unread => 'unread',
+              _NotificationFilter.broadcast => 'broadcast',
+              _NotificationFilter.transactions => 'transaction',
+              _NotificationFilter.wallet => 'wallet',
+              _NotificationFilter.security => 'security',
+            };
+
+            return IosNativeSubpage(
+              viewType: 'com.vtu.native_ios/notifications_view',
+              payload: {
+                'isDark': isDark,
+                'primaryHex': hex,
+                'loading': isLoading,
+                'filter': filterName,
+                'unreadCount': unreadCount,
+                'items': payloadItems,
+              },
+              onRefresh: () async {
+                final token = (context.read<SessionController>().token ?? '').trim();
+                if (token.isEmpty) return;
+                setState(() {
+                  _future = _loadInbox(token);
+                });
+                await _future;
+              },
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.of(context).maybePop();
+                    break;
+                  case 'filter':
+                    final f = (args['filter'] ?? 'all').toString();
+                    setState(() {
+                      _filter = switch (f) {
+                        'unread' => _NotificationFilter.unread,
+                        'broadcast' => _NotificationFilter.broadcast,
+                        'transaction' => _NotificationFilter.transactions,
+                        'wallet' => _NotificationFilter.wallet,
+                        'security' => _NotificationFilter.security,
+                        _ => _NotificationFilter.all,
+                      };
+                    });
+                    break;
+                  case 'markAllRead':
+                    _markAllRead(allItems);
+                    break;
+                  case 'openItem':
+                    final id = (args['id'] ?? '').toString();
+                    final match = allItems.where((x) => x.id == id).toList();
+                    if (match.isNotEmpty) {
+                      _markRead(match.first);
+                      _openRoute(match.first);
+                    }
+                    break;
+                }
+              },
+            );
+          },
+        ),
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
