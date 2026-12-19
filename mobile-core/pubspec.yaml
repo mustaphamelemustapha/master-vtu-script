@@ -95,6 +95,10 @@ flutter:
     - assets/networks/airtel.svg
     - assets/networks/glo.svg
     - assets/networks/9mobile.svg
+    - assets/networks/mtn.png
+    - assets/networks/airtel.png
+    - assets/networks/glo.png
+    - assets/networks/9mobile.png
     - assets/sounds/
 
   # An image asset can refer to one or more resolution-specific "variants", see
