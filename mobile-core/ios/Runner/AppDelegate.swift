@@ -33,6 +33,8 @@ import UIKit
       registrar.register(dataFactory, withId: "com.vtu.native_ios/data_view")
       let airtimeFactory = NativeAirtimeViewFactory(messenger: registrar.messenger())
       registrar.register(airtimeFactory, withId: "com.vtu.native_ios/airtime_view")
+      let electricityFactory = NativeElectricityViewFactory(messenger: registrar.messenger())
+      registrar.register(electricityFactory, withId: "com.vtu.native_ios/electricity_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -5756,5 +5758,693 @@ struct NativeAirtimeView: View {
         .ignoresSafeArea(edges: .bottom)
     )
     .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+  }
+}
+
+
+// MARK: - Native SwiftUI Electricity Flow (PlatformView)
+
+struct NativeDiscoItem: Identifiable {
+  let id: String
+  let name: String
+  let imagePath: String
+}
+
+final class NativeElectricityState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var walletBalance: String = "₦0.00"
+
+  @Published var step: Int = 0 // 0 = DisCo, 1 = Meter & Verify, 2 = Amount & Pay
+  @Published var loadingCatalog: Bool = false
+  @Published var discos: [NativeDiscoItem] = []
+
+  @Published var selectedDiscoId: String = ""
+  @Published var selectedDiscoName: String = ""
+  @Published var selectedDiscoImage: String = ""
+
+  @Published var meterType: String = "prepaid"
+  @Published var meterNumber: String = ""
+  @Published var verifying: Bool = false
+  @Published var customerName: String = ""
+  @Published var customerAddress: String = ""
+
+  @Published var amount: String = "2000"
+  @Published var phone: String = ""
+  @Published var submitting: Bool = false
+  @Published var errorMessage: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  var numericAmount: Int {
+    Int(amount.filter { $0.isNumber }) ?? 0
+  }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["walletBalance"] as? String { walletBalance = v }
+    if let v = dict["step"] as? Int { step = v }
+    if let v = dict["loadingCatalog"] as? Bool { loadingCatalog = v }
+
+    if let rawDiscos = dict["discos"] as? [[String: Any]] {
+      discos = rawDiscos.compactMap { item in
+        let id = (item["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { return nil }
+        return NativeDiscoItem(
+          id: id,
+          name: (item["name"] as? String) ?? id.capitalized,
+          imagePath: (item["imagePath"] as? String) ?? ""
+        )
+      }
+    }
+
+    if let v = dict["selectedDiscoId"] as? String { selectedDiscoId = v }
+    if let v = dict["selectedDiscoName"] as? String { selectedDiscoName = v }
+    if let v = dict["selectedDiscoImage"] as? String { selectedDiscoImage = v }
+
+    if let v = dict["meterType"] as? String, !v.isEmpty { meterType = v }
+    if let v = dict["meterNumber"] as? String, v != meterNumber { meterNumber = v }
+    if let v = dict["verifying"] as? Bool { verifying = v }
+    if let v = dict["customerName"] as? String { customerName = v }
+    if let v = dict["customerAddress"] as? String { customerAddress = v }
+
+    if let v = dict["amount"] as? String, v != amount { amount = v }
+    if let v = dict["phone"] as? String, v != phone { phone = v }
+    if let v = dict["submitting"] as? Bool { submitting = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+  }
+}
+
+final class NativeElectricityViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect,
+    viewIdentifier viewId: Int64,
+    arguments args: Any?
+  ) -> FlutterPlatformView {
+    return NativeElectricityPlatformView(
+      frame: frame,
+      viewId: viewId,
+      arguments: args,
+      messenger: messenger
+    )
+  }
+}
+
+final class NativeElectricityPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeElectricityState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeElectricityView>
+
+  init(
+    frame: CGRect,
+    viewId: Int64,
+    arguments args: Any?,
+    messenger: FlutterBinaryMessenger
+  ) {
+    self.channel = FlutterMethodChannel(
+      name: "com.vtu.native_ios/electricity_view_\(viewId)",
+      binaryMessenger: messenger
+    )
+    if let dict = args as? [String: Any] {
+      self.state.apply(dict)
+    }
+
+    let capturedChannel = self.channel
+    let rootView = NativeElectricityView(state: self.state) { action, extra in
+      var payload = extra
+      payload["name"] = action
+      capturedChannel.invokeMethod("action", arguments: payload)
+    }
+    self.hostingController = UIHostingController(rootView: rootView)
+    super.init()
+
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.24)) {
+            self?.state.apply(dict)
+          }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView {
+    return hostingController.view
+  }
+}
+
+struct NativeElectricityView: View {
+  @ObservedObject var state: NativeElectricityState
+  let onAction: (String, [String: Any]) -> Void
+
+  @State private var searchQuery: String = ""
+  @FocusState private var activeField: Field?
+  private enum Field { case search, meter, amount, phone }
+
+  private let quickAmounts: [Int] = [1000, 2000, 5000, 10000, 15000, 20000]
+  private static var discoLogoCache: [String: UIImage] = [:]
+
+  private func discoImage(for path: String) -> UIImage? {
+    guard !path.isEmpty else { return nil }
+    if let cached = Self.discoLogoCache[path] { return cached }
+    let key = FlutterDartProject.lookupKey(forAsset: path)
+    if let fullPath = Bundle.main.path(forResource: key, ofType: nil),
+       let img = UIImage(contentsOfFile: fullPath) {
+      Self.discoLogoCache[path] = img
+      return img
+    }
+    return nil
+  }
+
+  private var bgColor: Color {
+    state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7")
+  }
+
+  private var cardBg: Color {
+    state.isDark ? Color(hexString: "#172033") : Color.white
+  }
+
+  private var subtleStroke: Color {
+    state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
+  }
+
+  private var primaryText: Color {
+    state.isDark ? Color.white : Color(hexString: "#0F172A")
+  }
+
+  private var secondaryText: Color {
+    state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B")
+  }
+
+  private var filteredDiscos: [NativeDiscoItem] {
+    let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !q.isEmpty else { return state.discos }
+    return state.discos.filter { $0.name.lowercased().contains(q) || $0.id.lowercased().contains(q) }
+  }
+
+  private func formattedAmount(_ val: Int) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    return f.string(from: NSNumber(value: val)) ?? "\(val)"
+  }
+
+  var body: some View {
+    ZStack(alignment: .bottom) {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        headerBar
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+          .padding(.bottom, 12)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          Group {
+            if state.step == 0 {
+              discoListStep
+            } else if state.step == 1 {
+              meterVerifyStep
+            } else {
+              amountPayStep
+            }
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 2)
+          .padding(.bottom, state.step == 2 ? 116 : 36)
+        }
+        .onTapGesture { activeField = nil }
+      }
+
+      if state.step == 2 {
+        stickyPayBar
+          .transition(.move(edge: .bottom).combined(with: .opacity))
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private var headerTitle: String {
+    switch state.step {
+    case 1: return state.selectedDiscoName.isEmpty ? "Meter Details" : state.selectedDiscoName
+    case 2: return "Electricity"
+    default: return "Electricity"
+    }
+  }
+
+  private var headerBar: some View {
+    HStack {
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        activeField = nil
+        if state.step > 0 {
+          onAction("stepBack", [:])
+        } else {
+          onAction("back", [:])
+        }
+      } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+
+      Spacer()
+
+      VStack(spacing: 1) {
+        Text(headerTitle)
+          .font(.system(size: 17.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .lineLimit(1)
+        Text("Balance \(state.walletBalance)")
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(secondaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("openHistory", [:])
+      } label: {
+        Image(systemName: "clock")
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(primaryText)
+          .frame(width: 38, height: 38)
+          .background(cardBg)
+          .clipShape(Circle())
+      }
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  // MARK: - Step 0: DisCo Picker
+
+  private var discoListStep: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(spacing: 9) {
+        Image(systemName: "magnifyingglass")
+          .foregroundColor(secondaryText)
+        TextField("Search electricity provider", text: $searchQuery)
+          .font(.system(size: 15, design: .rounded))
+          .foregroundColor(primaryText)
+          .focused($activeField, equals: .search)
+        if !searchQuery.isEmpty {
+          Button {
+            searchQuery = ""
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+              .foregroundColor(secondaryText.opacity(0.6))
+          }
+        }
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 11)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+      if state.loadingCatalog && state.discos.isEmpty {
+        VStack(spacing: 12) {
+          ProgressView()
+          Text("Loading providers...")
+            .font(.system(size: 13.5, design: .rounded))
+            .foregroundColor(secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 48)
+      } else {
+        VStack(spacing: 0) {
+          ForEach(Array(filteredDiscos.enumerated()), id: \.element.id) { idx, disco in
+            Button {
+              UISelectionFeedbackGenerator().selectionChanged()
+              activeField = nil
+              onAction("selectDisco", [
+                "id": disco.id,
+                "name": disco.name,
+                "imagePath": disco.imagePath,
+              ])
+            } label: {
+              HStack(spacing: 13) {
+                discoAvatar(path: disco.imagePath, size: 42)
+
+                Text(disco.name)
+                  .font(.system(size: 15, weight: .semibold, design: .rounded))
+                  .foregroundColor(primaryText)
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                  .font(.system(size: 12.5, weight: .semibold))
+                  .foregroundColor(secondaryText.opacity(0.6))
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 12)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if idx < filteredDiscos.count - 1 {
+              Divider()
+                .padding(.leading, 69)
+                .padding(.trailing, 14)
+                .opacity(state.isDark ? 0.25 : 0.6)
+            }
+          }
+        }
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+      }
+    }
+  }
+
+  // MARK: - Step 1: Meter Verification
+
+  private var meterVerifyStep: some View {
+    VStack(spacing: 18) {
+      VStack(spacing: 10) {
+        discoAvatar(path: state.selectedDiscoImage, size: 62)
+        Text(state.selectedDiscoName)
+          .font(.system(size: 16.5, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+      }
+      .padding(.top, 8)
+
+      Picker("Meter Type", selection: Binding(
+        get: { state.meterType },
+        set: { newVal in
+          UISelectionFeedbackGenerator().selectionChanged()
+          state.meterType = newVal
+          onAction("meterTypeChanged", ["meterType": newVal])
+        }
+      )) {
+        Text("Prepaid").tag("prepaid")
+        Text("Postpaid").tag("postpaid")
+      }
+      .pickerStyle(.segmented)
+
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Meter Number")
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+
+        TextField("Enter meter number", text: Binding(
+          get: { state.meterNumber },
+          set: { newVal in
+            let digits = newVal.filter { $0.isNumber }
+            state.meterNumber = digits
+            onAction("meterChanged", ["meterNumber": digits])
+          }
+        ))
+        .keyboardType(.numberPad)
+        .font(.system(size: 21, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .focused($activeField, equals: .meter)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .stroke(activeField == .meter ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .meter ? 1.5 : 1)
+        )
+      }
+
+      if !state.errorMessage.isEmpty {
+        Text(state.errorMessage)
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(.red)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, 4)
+      }
+
+      Button {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        activeField = nil
+        onAction("verifyMeter", [:])
+      } label: {
+        HStack(spacing: 8) {
+          if state.verifying {
+            ProgressView().tint(.white)
+          } else {
+            Text("Verify Meter")
+              .font(.system(size: 16, weight: .semibold, design: .rounded))
+            Image(systemName: "checkmark.shield")
+              .font(.system(size: 15, weight: .semibold))
+          }
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .background(state.meterNumber.count >= 5 ? state.accent : state.accent.opacity(0.45))
+        .clipShape(Capsule())
+      }
+      .disabled(state.verifying || state.meterNumber.count < 5)
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+  }
+
+  // MARK: - Step 2: Amount & Pay
+
+  private var amountPayStep: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      // Verified Customer Card
+      HStack(spacing: 12) {
+        discoAvatar(path: state.selectedDiscoImage, size: 42)
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 5) {
+            Text(state.customerName.isEmpty ? "Verified Meter" : state.customerName)
+              .font(.system(size: 14.5, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+              .lineLimit(1)
+            Image(systemName: "checkmark.seal.fill")
+              .font(.system(size: 13))
+              .foregroundColor(Color(hexString: "#10B981"))
+          }
+          Text("\(state.selectedDiscoName) • \(state.meterType.capitalized) • \(state.meterNumber)")
+            .font(.system(size: 11.5))
+            .foregroundColor(secondaryText)
+            .lineLimit(1)
+        }
+        Spacer()
+      }
+      .padding(14)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(hexString: "#10B981").opacity(0.32), lineWidth: 1.2))
+
+      // Quick Amounts
+      let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10),
+      ]
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Select Amount")
+          .font(.system(size: 15, weight: .bold, design: .rounded))
+          .foregroundColor(primaryText)
+          .padding(.horizontal, 2)
+
+        LazyVGrid(columns: columns, spacing: 10) {
+          ForEach(quickAmounts, id: \.self) { val in
+            let isSelected = state.numericAmount == val
+            Button {
+              UISelectionFeedbackGenerator().selectionChanged()
+              let str = "\(val)"
+              withAnimation(.spring(response: 0.25, dampingFraction: 0.78)) {
+                state.amount = str
+              }
+              onAction("amountChanged", ["amount": str])
+            } label: {
+              Text("₦\(formattedAmount(val))")
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundColor(isSelected ? state.accent : primaryText)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(isSelected ? state.accent.opacity(state.isDark ? 0.16 : 0.08) : cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .overlay(
+                  RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(isSelected ? state.accent : subtleStroke, lineWidth: isSelected ? 1.8 : 1)
+                )
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+        }
+      }
+
+      // Custom Amount
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Custom Amount")
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Text("₦")
+            .font(.system(size: 26, weight: .bold, design: .rounded))
+            .foregroundColor(secondaryText)
+          TextField("2000", text: Binding(
+            get: { state.amount },
+            set: { newVal in
+              let digits = newVal.filter { $0.isNumber }
+              state.amount = digits
+              onAction("amountChanged", ["amount": digits])
+            }
+          ))
+          .keyboardType(.numberPad)
+          .font(.system(size: 32, weight: .bold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(primaryText)
+          .focused($activeField, equals: .amount)
+        }
+        Divider().opacity(0.45)
+        Text("Minimum ₦500")
+          .font(.system(size: 11.5))
+          .foregroundColor(secondaryText)
+      }
+      .padding(16)
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+          .stroke(activeField == .amount ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .amount ? 1.5 : 1)
+      )
+
+      // Phone for Token SMS
+      VStack(alignment: .leading, spacing: 7) {
+        Text("Phone Number (for token SMS)")
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+        TextField("0803 123 4567", text: Binding(
+          get: { state.phone },
+          set: { newVal in
+            state.phone = newVal
+            onAction("phoneChanged", ["phone": newVal])
+          }
+        ))
+        .keyboardType(.phonePad)
+        .font(.system(size: 17, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundColor(primaryText)
+        .focused($activeField, equals: .phone)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .stroke(activeField == .phone ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .phone ? 1.5 : 1)
+        )
+      }
+
+      if !state.errorMessage.isEmpty {
+        Text(state.errorMessage)
+          .font(.system(size: 12.5, weight: .medium, design: .rounded))
+          .foregroundColor(.red)
+          .padding(.horizontal, 4)
+      }
+    }
+  }
+
+  private var stickyPayBar: some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text("\(state.selectedDiscoName) • \(state.meterType.capitalized)")
+          .font(.system(size: 11.5, weight: .medium, design: .rounded))
+          .foregroundColor(secondaryText)
+          .lineLimit(1)
+        Text("₦\(formattedAmount(state.numericAmount))")
+          .font(.system(size: 19, weight: .bold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(primaryText)
+      }
+
+      Spacer()
+
+      Button {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        activeField = nil
+        onAction("buy", [:])
+      } label: {
+        HStack(spacing: 6) {
+          if state.submitting {
+            ProgressView().tint(.white)
+          } else {
+            Text("Pay Now")
+              .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+            Image(systemName: "arrow.right")
+              .font(.system(size: 12.5, weight: .bold))
+          }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 24)
+        .frame(height: 48)
+        .background(state.accent)
+        .clipShape(Capsule())
+      }
+      .disabled(state.submitting)
+      .buttonStyle(NativeSpringButtonStyle())
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 13)
+    .background(
+      Rectangle()
+        .fill(.ultraThinMaterial)
+        .overlay(Rectangle().fill(state.isDark ? Color(hexString: "#0F172A").opacity(0.75) : Color.white.opacity(0.80)))
+        .ignoresSafeArea(edges: .bottom)
+    )
+    .overlay(Rectangle().fill(subtleStroke).frame(height: 1), alignment: .top)
+  }
+
+  private func discoAvatar(path: String, size: CGFloat) -> some View {
+    Group {
+      if let img = discoImage(for: path) {
+        Image(uiImage: img)
+          .resizable()
+          .scaledToFill()
+          .frame(width: size, height: size)
+          .background(Color.white)
+          .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+              .stroke(subtleStroke, lineWidth: 1)
+          )
+      } else {
+        RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+          .fill(Color(hexString: "#EA580C").opacity(0.14))
+          .frame(width: size, height: size)
+          .overlay(
+            Image(systemName: "bolt.fill")
+              .font(.system(size: size * 0.44, weight: .bold))
+              .foregroundColor(Color(hexString: "#EA580C"))
+          )
+      }
+    }
   }
 }

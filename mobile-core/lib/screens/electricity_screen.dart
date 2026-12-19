@@ -1,8 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../config.dart';
+import '../services/api_client.dart';
+import '../services/ios_native_bridge.dart';
+import '../services/purchase_auth_service.dart';
+import '../services/request_id.dart';
 import '../services/services_service.dart';
+import '../services/transactions_service.dart';
 import '../state/session.dart';
+import '../utils/balance_util.dart';
+import '../widgets/ios_native_electricity_view.dart';
+import '../widgets/purchase_loading_overlay.dart';
 import 'electricity_meter_screen.dart';
+import 'history_screen.dart';
 import '../widgets/dynamic_brand_loader.dart';
 
 
@@ -47,10 +58,27 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
   List<ElectricityProvider> _filteredProviders = [];
   bool _loading = true;
 
+  // iOS unified SwiftUI flow state
+  int _iosStep = 0;
+  ElectricityProvider? _iosSelectedDisco;
+  String _iosMeterType = 'prepaid';
+  String _iosMeterNumber = '';
+  bool _iosVerifying = false;
+  String _iosCustomerName = '';
+  String _iosCustomerAddress = '';
+  String _iosAmount = '2000';
+  String _iosPhone = '';
+  bool _iosSubmitting = false;
+  String _iosError = '';
+  String? _iosRequestId;
+
   @override
   void initState() {
     super.initState();
     _searchCtrl.addListener(_onSearch);
+    final user = context.read<SessionController>().user;
+    final phone = (user?['phone_number'] ?? user?['phone'] ?? '').toString().trim();
+    if (phone.isNotEmpty) _iosPhone = phone;
     _loadCatalog();
   }
 
@@ -179,9 +207,323 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
     );
   }
 
+  Future<void> _iosVerifyMeter() async {
+    final disco = _iosSelectedDisco;
+    if (disco == null || _iosVerifying) return;
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+
+    final meterNumber = _iosMeterNumber.replaceAll(RegExp(r'\D'), '');
+    if (meterNumber.length < 5) {
+      setState(() => _iosError = 'Enter a valid meter number.');
+      return;
+    }
+
+    setState(() {
+      _iosVerifying = true;
+      _iosError = '';
+    });
+
+    try {
+      final res = await ServicesService(token: token).verifyElectricity(
+        disco: disco.discoId,
+        meterType: _iosMeterType,
+        meterNumber: meterNumber,
+      );
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        setState(() {
+          _iosCustomerName = (res['customer_name'] ?? '').toString().trim();
+          _iosCustomerAddress = (res['address'] ?? '').toString().trim();
+          _iosError = '';
+          _iosStep = 2;
+        });
+      } else {
+        setState(() {
+          _iosError = (res['message'] ?? 'Unable to verify meter number.').toString();
+        });
+      }
+    } catch (e) {
+      final msg = e is ApiException ? e.message : e.toString();
+      if (!mounted) return;
+      setState(() {
+        _iosError = msg.isNotEmpty ? msg : 'Unable to verify meter number right now.';
+      });
+    } finally {
+      if (mounted) setState(() => _iosVerifying = false);
+    }
+  }
+
+  String _formatTokenGroups(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return raw;
+    final buf = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) buf.write(' ');
+      buf.write(digits[i]);
+    }
+    return buf.toString();
+  }
+
+  Future<void> _iosPurchaseElectricity() async {
+    final disco = _iosSelectedDisco;
+    if (disco == null || _iosSubmitting) return;
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+
+    final amount = double.tryParse(_iosAmount.replaceAll(',', '').trim()) ?? 0;
+    if (amount < 500) {
+      setState(() => _iosError = 'Minimum electricity purchase is ₦500.');
+      return;
+    }
+    final phone = _iosPhone.replaceAll(RegExp(r'\D'), '').trim();
+    if (phone.length < 10) {
+      setState(() => _iosError = 'Enter a valid phone number (min 10 digits) to receive your token.');
+      return;
+    }
+
+    final authorized = await PurchaseAuthService.authorizePin(
+      context: context,
+      reason: 'electricity purchase',
+      preferredMethod: PurchaseAuthService.methodAuto,
+    );
+    if (!mounted || !authorized) return;
+
+    setState(() {
+      _iosSubmitting = true;
+      _iosError = '';
+    });
+    PurchaseLoadingOverlay.show(context, title: 'Processing order');
+
+    try {
+      _iosRequestId ??= buildRequestId('electricity');
+      final res = await ServicesService(token: token).purchaseElectricity(
+        disco: disco.discoId,
+        meterType: _iosMeterType,
+        meterNumber: _iosMeterNumber,
+        phoneNumber: phone,
+        amount: amount,
+        clientRequestId: _iosRequestId,
+      );
+
+      final rawStatus = (res['status'] ?? 'failed').toString().toLowerCase();
+      String status = (rawStatus == 'success' || rawStatus == 'completed' || rawStatus == 'delivered')
+          ? 'success'
+          : ((rawStatus == 'pending' || rawStatus == 'processing') ? 'pending' : 'failed');
+
+      String tokenStr = '';
+      if (res['token'] != null && res['token'].toString().trim().isNotEmpty) {
+        tokenStr = res['token'].toString().trim();
+      } else if (res['meta'] is Map && res['meta']['token'] != null) {
+        tokenStr = res['meta']['token'].toString().trim();
+      } else if (res['data'] is Map && res['data']['token'] != null) {
+        tokenStr = res['data']['token'].toString().trim();
+      }
+      if (tokenStr.isEmpty) {
+        final fullText = '${res['response']} ${res['api_response']} ${res['message']}';
+        final match = RegExp(r'\b(\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4})\b').firstMatch(fullText);
+        if (match != null) tokenStr = match.group(1) ?? '';
+      }
+
+      final txRef = (res['reference'] ?? _iosRequestId ?? '').toString().trim();
+      if ((status == 'pending' || tokenStr.isEmpty) && status != 'failed' && txRef.isNotEmpty) {
+        for (int i = 0; i < 4; i++) {
+          await Future.delayed(const Duration(seconds: 2));
+          if (!mounted) break;
+          try {
+            final latest = await TransactionsService(token: token).getTransactions(forceRefresh: true);
+            final match = latest.firstWhere(
+              (t) => (t['reference'] ?? '').toString() == txRef || (t['external_reference'] ?? '').toString() == txRef,
+              orElse: () => null,
+            );
+            if (match != null) {
+              final mStatus = (match['status'] ?? '').toString().toLowerCase();
+              final mMeta = match['meta'] is Map ? match['meta'] : {};
+              final mToken = (mMeta['token'] ?? match['token'] ?? '').toString().trim();
+              if (mStatus == 'success' || mToken.isNotEmpty) {
+                status = 'success';
+                if (mToken.isNotEmpty) tokenStr = mToken;
+                break;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!mounted) return;
+      PurchaseLoadingOverlay.hide();
+
+      if (status != 'failed') {
+        ApiClient.invalidate('/transactions/me');
+        ApiClient.invalidate('/wallet/me');
+        context.read<SessionController>().refreshBalance();
+        _iosRequestId = null;
+      }
+
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final userName = (context.read<SessionController>().user?['full_name'] ?? 'User').toString();
+      final amountFormatted = amount.toStringAsFixed(2).replaceAllMapped(
+            RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+            (m) => '${m[1]},',
+          );
+      final isSuccess = status != 'failed';
+
+      await IosNativeBridge.showReceiptSheet(
+        appName: AppConfig.appName,
+        title: status == 'success'
+            ? 'Electricity Token'
+            : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+        subtitle: status == 'success'
+            ? 'Your electricity token purchase was successful.'
+            : (status == 'pending'
+                ? 'Order submitted. Pending confirmation.'
+                : (res['message'] ?? 'Transaction failed').toString()),
+        amount: '₦$amountFormatted',
+        status: status,
+        primaryHex: primaryHex,
+        token: tokenStr.isNotEmpty ? _formatTokenGroups(tokenStr) : '',
+        logoAsset: AppConfig.logoAssetPath,
+        rows: [
+          {'label': 'Provider', 'value': disco.name},
+          {'label': 'Meter Type', 'value': _iosMeterType.toUpperCase()},
+          {'label': 'Meter Number', 'value': _iosMeterNumber},
+          if (_iosCustomerName.isNotEmpty) {'label': 'Customer', 'value': _iosCustomerName},
+          if (_iosCustomerAddress.isNotEmpty) {'label': 'Address', 'value': _iosCustomerAddress},
+          {'label': 'Sender', 'value': userName},
+          {'label': 'Phone', 'value': phone},
+          {'label': 'Reference', 'value': txRef.isNotEmpty ? txRef : '—'},
+        ],
+      );
+      if (isSuccess && mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      PurchaseLoadingOverlay.hide();
+      final msg = e is ApiException ? e.message : e.toString();
+      setState(() => _iosError = msg.isNotEmpty ? msg : 'Unable to complete purchase.');
+    } finally {
+      PurchaseLoadingOverlay.hide();
+      if (mounted) setState(() => _iosSubmitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final walletBal = getUserBalance(context);
+      final balStr = walletBal.toStringAsFixed(2);
+      final parts = balStr.split('.');
+      final intPart = parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+      final formattedBal = '₦$intPart.${parts[1]}';
+
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'walletBalance': formattedBal,
+        'step': _iosStep,
+        'loadingCatalog': _loading,
+        'discos': _allProviders
+            .map((p) => {
+                  'id': p.discoId,
+                  'name': p.name,
+                  'imagePath': p.imagePath,
+                })
+            .toList(),
+        'selectedDiscoId': _iosSelectedDisco?.discoId ?? '',
+        'selectedDiscoName': _iosSelectedDisco?.name ?? '',
+        'selectedDiscoImage': _iosSelectedDisco?.imagePath ?? '',
+        'meterType': _iosMeterType,
+        'meterNumber': _iosMeterNumber,
+        'verifying': _iosVerifying,
+        'customerName': _iosCustomerName,
+        'customerAddress': _iosCustomerAddress,
+        'amount': _iosAmount,
+        'phone': _iosPhone,
+        'submitting': _iosSubmitting,
+        'errorMessage': _iosError,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeElectricityView(
+              payload: payload,
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'stepBack':
+                    setState(() {
+                      _iosError = '';
+                      _iosStep = (_iosStep - 1).clamp(0, 2);
+                    });
+                    break;
+                  case 'openHistory':
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+                    );
+                    break;
+                  case 'selectDisco':
+                    final id = (args['id'] ?? '').toString();
+                    final match = _allProviders.where((p) => p.discoId == id).toList();
+                    if (match.isNotEmpty) {
+                      setState(() {
+                        _iosSelectedDisco = match.first;
+                        _iosError = '';
+                        _iosCustomerName = '';
+                        _iosCustomerAddress = '';
+                        _iosStep = 1;
+                      });
+                    }
+                    break;
+                  case 'meterTypeChanged':
+                    setState(() {
+                      _iosMeterType = (args['meterType'] ?? 'prepaid').toString();
+                      _iosError = '';
+                    });
+                    break;
+                  case 'meterChanged':
+                    setState(() {
+                      _iosMeterNumber = (args['meterNumber'] ?? '').toString();
+                      _iosError = '';
+                    });
+                    break;
+                  case 'verifyMeter':
+                    _iosVerifyMeter();
+                    break;
+                  case 'amountChanged':
+                    setState(() {
+                      _iosAmount = (args['amount'] ?? '').toString();
+                      _iosError = '';
+                    });
+                    break;
+                  case 'phoneChanged':
+                    setState(() {
+                      _iosPhone = (args['phone'] ?? '').toString();
+                      _iosError = '';
+                    });
+                    break;
+                  case 'buy':
+                    _iosPurchaseElectricity();
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
     
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
