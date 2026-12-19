@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../state/session.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../services/biometric_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/transaction_pin_service.dart';
 
 class AppLockScreen extends StatefulWidget {
@@ -80,6 +81,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       );
       if (success && mounted) {
         BiometricService.lastSuccessfulAuthAt = DateTime.now();
+        IosNativeBridge.haptic('success');
         final session = context.read<SessionController>();
         if (session.isAuthenticated && !session.tokenNeedsRefresh) {
           session.unlock();
@@ -101,6 +103,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       }
     } catch (e) {
       if (mounted) {
+        IosNativeBridge.haptic('error');
         setState(() => _errorMessage = 'Biometric authentication failed.');
       }
     } finally {
@@ -114,6 +117,8 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
   void _handleKeyPress(String value) {
     if (_isVerifyingPin || _pinCode.length >= 4) return;
+    HapticFeedback.lightImpact();
+    IosNativeBridge.haptic('light');
 
     setState(() {
       _pinCode += value;
@@ -127,6 +132,8 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
   void _handleBackspace() {
     if (_isVerifyingPin || _pinCode.isEmpty) return;
+    HapticFeedback.selectionClick();
+    IosNativeBridge.haptic('selection');
     setState(() {
       _pinCode = _pinCode.substring(0, _pinCode.length - 1);
       _errorMessage = null;

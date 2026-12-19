@@ -5,6 +5,7 @@ import '../state/session.dart';
 import '../widgets/pin_entry_sheet.dart';
 import '../widgets/purchase_loading_overlay.dart';
 import 'api_client.dart';
+import 'ios_native_bridge.dart';
 import 'transaction_pin_service.dart';
 import 'biometric_service.dart';
 
@@ -155,76 +156,58 @@ class PurchaseAuthService {
     required int pinLength,
     required String preferredMethod,
   }) async {
-    // 1. Check for Biometric Unlock configuration
-    final bioEnabled = await BiometricService.isAppLockEnabled;
+    // 1. Check for Biometric Payment configuration (OPay-style direct Face ID / Touch ID)
+    final bioEnabled = await BiometricService.isTransactionAuthEnabled;
     final savedPin = await BiometricService.getPin();
     final availability = await BiometricService.getAvailability();
 
-
-    if (bioEnabled && availability.ready && context.mounted) {
-      bool useBiometric = false;
-      if (preferredMethod == methodBiometric) {
-        useBiometric = true;
-      } else if (preferredMethod == methodPin) {
-        useBiometric = false;
-      } else {
-        final choice = await _askAuthMethod(context, reason);
-        if (choice == null) return false; // Cancelled
-        useBiometric = choice == true;
-      }
-
-      if (useBiometric) {
-        final success = await BiometricService.authenticate(
-          reason: 'Confirm your $reason via Biometrics',
-        );
-        if (success) {
-          if (savedPin != null && savedPin.length == pinLength) {
-            try {
-              if (context.mounted) {
-                PurchaseLoadingOverlay.show(context, title: 'Verifying biometric...');
-              }
-              await service.verify(savedPin);
-              PurchaseLoadingOverlay.hide();
-              return true;
-            } on ApiException catch (e) {
-              PurchaseLoadingOverlay.hide();
-              if (e.statusCode == 404 || e.message.toLowerCase().contains('not set')) {
-                 await BiometricService.deletePin();
-                 return _setupFlow(context: context, service: service, reason: reason, pinLength: pinLength);
-              }
-              final isValidationError = e.statusCode == 400 ||
-                  e.statusCode == 401 ||
-                  e.statusCode == 403 ||
-                  e.statusCode == 422 ||
-                  e.statusCode == 423 ||
-                  e.statusCode == 429;
-              if (isValidationError) {
-                await BiometricService.deletePin();
-              } else {
-                if (context.mounted) {
-                  _showSnack(context, _friendlyError(e.message, e.statusCode));
-                }
-                return false;
-              }
-            } catch (e) {
-              PurchaseLoadingOverlay.hide();
-              if (context.mounted) {
-                _showSnack(context, _friendlyError(e.toString()));
-              }
-              return false;
-            }
-          }
-          // Biometric worked but no valid saved PIN — continue to manual entry
+    if (bioEnabled &&
+        availability.ready &&
+        savedPin != null &&
+        savedPin.length == pinLength &&
+        preferredMethod != methodPin &&
+        context.mounted) {
+      final success = await BiometricService.authenticate(
+        reason: 'Confirm your $reason with ${availability.label}',
+      );
+      if (success) {
+        try {
           if (context.mounted) {
-            _showSnack(
-              context,
-              'Biometric verified. Please enter your PIN once to enable touch purchase.',
-            );
+            PurchaseLoadingOverlay.show(context, title: 'Verifying ${availability.label}...');
           }
-        } else if (preferredMethod == methodBiometric) {
-          // Fall back to manual PIN entry if biometric fails or is cancelled
+          await service.verify(savedPin);
+          PurchaseLoadingOverlay.hide();
+          IosNativeBridge.haptic('success');
+          return true;
+        } on ApiException catch (e) {
+          PurchaseLoadingOverlay.hide();
+          if (e.statusCode == 404 || e.message.toLowerCase().contains('not set')) {
+            await BiometricService.deletePin();
+            return _setupFlow(context: context, service: service, reason: reason, pinLength: pinLength);
+          }
+          final isValidationError = e.statusCode == 400 ||
+              e.statusCode == 401 ||
+              e.statusCode == 403 ||
+              e.statusCode == 422 ||
+              e.statusCode == 423 ||
+              e.statusCode == 429;
+          if (isValidationError) {
+            await BiometricService.deletePin();
+          } else {
+            if (context.mounted) {
+              _showSnack(context, _friendlyError(e.message, e.statusCode));
+            }
+            return false;
+          }
+        } catch (e) {
+          PurchaseLoadingOverlay.hide();
+          if (context.mounted) {
+            _showSnack(context, _friendlyError(e.toString()));
+          }
+          return false;
         }
       }
+      // Biometric cancelled or failed — fall back smoothly to manual PIN entry
     }
 
     // 3. Manual PIN entry
@@ -273,6 +256,7 @@ class PurchaseAuthService {
     if (bioEnabled && availability.ready) {
       await BiometricService.savePin(pin);
     }
+    IosNativeBridge.haptic('success');
     
     return true;
   }

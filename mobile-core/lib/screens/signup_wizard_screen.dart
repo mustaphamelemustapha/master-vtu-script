@@ -58,7 +58,7 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
   bool _obscurePassword = true;
   bool _obscurePin = true;
   bool _obscureConfirmPin = true;
-  bool _showReferralField = false;
+  bool _showReferralField = true;
   bool _loading = false;
   String? _emailInlineError;
   String _stateSearchQuery = '';
@@ -1344,30 +1344,9 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
 
                 const SizedBox(height: 20),
 
-                // Referral Section (Optional)
+                // Referral Section (Optional - always visible)
                 if (!_showReferralField)
-                  InkWell(
-                    onTap: () => setState(() => _showReferralField = true),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.card_giftcard_rounded, size: 16, color: theme.colorScheme.primary),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Have a referral code? (Optional)',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: theme.colorScheme.primary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
+                  const SizedBox.shrink()
                 else ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8, left: 4),
