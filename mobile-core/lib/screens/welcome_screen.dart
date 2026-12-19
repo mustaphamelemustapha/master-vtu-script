@@ -761,9 +761,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              const Text(
-                                                '🇳🇬',
-                                                style: TextStyle(fontSize: 13),
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(2.5),
+                                                child: SizedBox(
+                                                  width: 18,
+                                                  height: 12,
+                                                  child: Row(
+                                                    children: [
+                                                      Expanded(child: Container(color: const Color(0xFF008751))),
+                                                      Expanded(child: Container(color: Colors.white)),
+                                                      Expanded(child: Container(color: const Color(0xFF008751))),
+                                                    ],
+                                                  ),
+                                                ),
                                               ),
                                               const SizedBox(width: 5),
                                               Text(
@@ -881,28 +891,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               onPressed: _handleContinue,
                             ),
 
-                            const SizedBox(height: 14),
-
-                            Center(
-                              child: TextButton.icon(
-                                onPressed: _openSupport,
-                                icon: Icon(
-                                  Icons.support_agent_rounded,
-                                  size: 16,
-                                  color: theme.colorScheme.primary,
-                                ),
-                                label: Text(
-                                  'Need help? Chat with Support',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 20),
 
                             // Minimal Trust Footer Pill
                             Center(
