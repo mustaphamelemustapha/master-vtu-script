@@ -64,7 +64,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     }
     if (IosNativeBridge.isIos) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _presentNativeIosLock(canUseBio, availability.label);
+        _presentNativeIosLock(availability.ready, availability.label);
       });
       return;
     }
@@ -287,6 +287,49 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF8FAFC),
+        body: ConcentricCirclesBg(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF131B2E) : Colors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Image.asset(AppConfig.logoAssetPath, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: ConcentricCirclesBg(
