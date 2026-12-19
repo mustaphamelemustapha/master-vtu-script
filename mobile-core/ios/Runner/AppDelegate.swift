@@ -200,6 +200,9 @@ import UIKit
         let initialPhone = args["initialPhone"] as? String ?? ""
         let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
         let logoAsset = args["logoAsset"] as? String ?? ""
+        let supportWhatsApp = args["supportWhatsApp"] as? String ?? ""
+        let supportEmail = args["supportEmail"] as? String ?? ""
+        let supportPhone = args["supportPhone"] as? String ?? ""
         DispatchQueue.main.async {
           self?.presentSwiftUIWelcomePhone(
             appName: appName,
@@ -207,6 +210,9 @@ import UIKit
             initialPhone: initialPhone,
             primaryHex: primaryHex,
             logoAsset: logoAsset,
+            supportWhatsApp: supportWhatsApp,
+            supportEmail: supportEmail,
+            supportPhone: supportPhone,
             completion: { phoneOrAction in
               result(phoneOrAction)
             }
@@ -587,6 +593,9 @@ import UIKit
     initialPhone: String,
     primaryHex: String,
     logoAsset: String,
+    supportWhatsApp: String,
+    supportEmail: String,
+    supportPhone: String,
     completion: @escaping (String?) -> Void
   ) {
     guard let root = activeViewController() else {
@@ -607,6 +616,9 @@ import UIKit
       initialPhone: initialPhone,
       accent: Color(hexString: primaryHex),
       logoImage: loadFlutterLogo(logoAsset: logoAsset),
+      supportWhatsApp: supportWhatsApp,
+      supportEmail: supportEmail,
+      supportPhone: supportPhone,
       onContinue: { [weak self] normalizedPhone, done in
         guard let ch = self?.nativeChannel else {
           finish(normalizedPhone)
@@ -1206,12 +1218,16 @@ private struct NativeWelcomeView: View {
   let initialPhone: String
   let accent: Color
   let logoImage: UIImage?
+  let supportWhatsApp: String
+  let supportEmail: String
+  let supportPhone: String
   let onContinue: (String, @escaping (String) -> Void) -> Void
   let onSupport: () -> Void
 
   @State private var phoneInput = ""
   @State private var errorText = ""
   @State private var loading = false
+  @State private var showSupportSheet = false
 
   private var detectedNetwork: (name: String, color: Color)? {
     var digits = phoneInput.filter { $0.isNumber }
@@ -1395,7 +1411,7 @@ private struct NativeWelcomeView: View {
 
           Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            onSupport()
+            showSupportSheet = true
           } label: {
             HStack(spacing: 6) {
               Image(systemName: "headphones")
@@ -1416,6 +1432,15 @@ private struct NativeWelcomeView: View {
       if phoneInput.isEmpty && !initialPhone.isEmpty {
         phoneInput = initialPhone.filter { $0.isNumber }
       }
+    }
+    .sheet(isPresented: $showSupportSheet) {
+      NativeSupportSheetView(
+        appName: appName,
+        whatsapp: supportWhatsApp,
+        email: supportEmail,
+        phone: supportPhone,
+        onDismiss: { showSupportSheet = false }
+      )
     }
   }
 }

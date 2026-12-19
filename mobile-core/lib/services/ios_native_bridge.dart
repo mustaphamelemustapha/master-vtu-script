@@ -269,6 +269,9 @@ class IosNativeBridge {
     String initialPhone = '',
     required String primaryHex,
     String logoAsset = '',
+    String supportWhatsApp = '',
+    String supportEmail = '',
+    String supportPhone = '',
   }) async {
     if (!isIos) return null;
     try {
@@ -278,6 +281,9 @@ class IosNativeBridge {
         'initialPhone': initialPhone,
         'primaryHex': primaryHex,
         'logoAsset': logoAsset,
+        'supportWhatsApp': supportWhatsApp,
+        'supportEmail': supportEmail,
+        'supportPhone': supportPhone,
       });
       return res;
     } catch (_) {

@@ -91,6 +91,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           initialPhone: _phoneCtrl.text,
           primaryHex: AppConfig.primaryHex,
           logoAsset: AppConfig.logoAssetPath,
+          supportWhatsApp: AppConfig.supportWhatsApp,
+          supportEmail: AppConfig.supportEmail,
+          supportPhone: AppConfig.supportPhone,
         );
         if (!mounted) return;
         if (result == '__SUPPORT__') {
