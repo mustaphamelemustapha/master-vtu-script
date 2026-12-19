@@ -12,8 +12,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
 import '../services/data_service.dart';
+import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../services/biometric_service.dart';
+import '../widgets/ios_native_data_view.dart';
 import '../state/session.dart';
 import '../theme/app_theme.dart';
 import '../theme/axis_tokens.dart';
@@ -891,6 +893,39 @@ class _DataScreenState extends State<DataScreen> {
         : 'Data order failed.';
 
     final isSuccess = status.toLowerCase() != 'failed';
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final planLabel = selected == null
+          ? '—'
+          : '${selected['name'] ?? selected['plan_name'] ?? _planDisplayTitle(selected, _network)} (${_planValidity(selected)})';
+      final amountLabel = selected == null ? '₦0.00' : '₦${_planPrice(selected)}';
+      IosNativeBridge.showReceiptSheet(
+        appName: AppConfig.appName,
+        title: status == 'success'
+            ? 'Data Order Successful'
+            : (status == 'pending' ? 'Data Order Pending' : 'Data Order Failed'),
+        subtitle: subtitle,
+        amount: amountLabel,
+        status: status,
+        primaryHex: primaryHex,
+        logoAsset: AppConfig.logoAssetPath,
+        rows: [
+          {'label': 'Time', 'value': _formatDate(DateTime.now())},
+          {'label': 'Sender Name', 'value': userName.toString()},
+          {'label': 'Network', 'value': _network.toUpperCase()},
+          {'label': 'Recipient', 'value': phone},
+          {'label': 'Plan', 'value': planLabel},
+          {'label': 'Reference', 'value': reference},
+        ],
+      ).then((_) {
+        if (isSuccess && mounted) {
+          Navigator.pop(context);
+        }
+      });
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1067,7 +1102,111 @@ class _DataScreenState extends State<DataScreen> {
     final selected = _selectedPlan;
     final hasPhone = _normalizePhone(_phoneCtrl.text).length >= 10;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final walletBal = getUserBalance(context);
+      final netCats = _networkPlans.map((p) => _extractCategory(p)).toSet().toList();
+      final planItems = _sortedNetworkPlans.map((p) {
+        final code = (p['plan_code'] ?? '').toString();
+        final cap = _planCapacity(p).trim();
+        final title = _planDisplayTitle(p, _network);
+        return <String, dynamic>{
+          'planCode': code,
+          'capacity': cap.isNotEmpty ? cap : title,
+          'title': title,
+          'price': _planPrice(p),
+          'validity': _planValidity(p),
+          'category': _extractCategory(p),
+        };
+      }).toList();
+
+      final payload = <String, dynamic>{
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'walletBalance': '₦${_formatMoney(walletBal)}',
+        'phone': _phoneCtrl.text,
+        'phoneError': _phoneErrorMsg ?? '',
+        'network': _network,
+        'categories': netCats,
+        'selectedCategory': _selectedCategory ?? (netCats.isNotEmpty ? netCats.first : ''),
+        'selectedPlanCode': _selectedPlanCode ?? '',
+        'recentNumbers': _recentNumbers,
+        'loadingPlans': _loadingPlans,
+        'submitting': _submitting,
+        'errorMessage': _error ?? '',
+        'plans': planItems,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeDataView(
+              payload: payload,
+              onRefresh: () => _loadPlans(forceRefresh: true, silent: true),
+              onAction: (action, args) {
+                switch (action) {
+                  case 'back':
+                    Navigator.pop(context);
+                    break;
+                  case 'openHistory':
+                    Navigator.push(context, FastRoute(page: const HistoryScreen(isTab: false)));
+                    break;
+                  case 'pickContact':
+                    _pickContact();
+                    break;
+                  case 'phoneChanged':
+                    final next = (args['phone'] ?? '').toString();
+                    if (_phoneCtrl.text != next) {
+                      _phoneCtrl.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    }
+                    break;
+                  case 'selectNetwork':
+                    final net = (args['network'] ?? '').toString();
+                    if (net.isNotEmpty) _selectNetwork(net);
+                    break;
+                  case 'selectCategory':
+                    final cat = (args['category'] ?? '').toString();
+                    if (cat.isNotEmpty) {
+                      setState(() {
+                        _selectedCategory = cat;
+                        _selectedPlanCode = null;
+                      });
+                    }
+                    break;
+                  case 'selectPlan':
+                    final code = (args['planCode'] ?? '').toString();
+                    if (code.isNotEmpty) {
+                      setState(() => _selectedPlanCode = code);
+                    }
+                    break;
+                  case 'retryPlans':
+                    _loadPlans(forceRefresh: true, silent: false);
+                    break;
+                  case 'buy':
+                    final normalized = _normalizePhone(_phoneCtrl.text);
+                    if (normalized.length < 10) {
+                      setState(() => _phoneErrorMsg = 'Enter a valid 11-digit phone number');
+                    } else {
+                      setState(() => _phoneErrorMsg = null);
+                      _showSummaryModal();
+                    }
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
