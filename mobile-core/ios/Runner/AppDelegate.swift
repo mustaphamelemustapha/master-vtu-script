@@ -46,6 +46,8 @@ import UIKit
       registrar.register(leaderboardFactory, withId: "com.vtu.native_ios/leaderboard_view")
       let servicesFactory = NativeServicesViewFactory(messenger: registrar.messenger())
       registrar.register(servicesFactory, withId: "com.vtu.native_ios/services_view")
+      let historyFactory = NativeHistoryViewFactory(messenger: registrar.messenger())
+      registrar.register(historyFactory, withId: "com.vtu.native_ios/history_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -8876,6 +8878,376 @@ struct NativeServicesView: View {
           Spacer().frame(height: 100)
         }
         .padding(.horizontal, 16)
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+
+// MARK: - Native SwiftUI Transaction History Page (PlatformView)
+
+struct NativeHistoryItem: Identifiable {
+  let id: String
+  let index: Int
+  let title: String
+  let subtitle: String
+  let amount: String
+  let date: String
+  let reference: String
+  let status: String
+  let isCredit: Bool
+  let category: String
+}
+
+final class NativeHistoryState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var isTab: Bool = true
+  @Published var isLoading: Bool = false
+  @Published var errorMessage: String = ""
+  @Published var items: [NativeHistoryItem] = []
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["isTab"] as? Bool { isTab = v }
+    if let v = dict["isLoading"] as? Bool { isLoading = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+
+    if let raw = dict["items"] as? [[String: Any]] {
+      items = raw.enumerated().map { idx, item in
+        NativeHistoryItem(
+          id: (item["id"] as? String) ?? "\(idx)",
+          index: idx,
+          title: (item["title"] as? String) ?? "Transaction",
+          subtitle: (item["subtitle"] as? String) ?? "",
+          amount: (item["amount"] as? String) ?? "₦0.00",
+          date: (item["date"] as? String) ?? "",
+          reference: (item["reference"] as? String) ?? "",
+          status: (item["status"] as? String) ?? "success",
+          isCredit: (item["isCredit"] as? Bool) ?? false,
+          category: (item["category"] as? String) ?? "general"
+        )
+      }
+    }
+  }
+}
+
+final class NativeHistoryViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    return NativeHistoryPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeHistoryPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeHistoryState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeHistoryView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    self.channel = FlutterMethodChannel(name: "com.vtu.native_ios/history_view_\(viewId)", binaryMessenger: messenger)
+    if let dict = args as? [String: Any] { self.state.apply(dict) }
+    let captured = self.channel
+    self.hostingController = UIHostingController(rootView: NativeHistoryView(
+      state: self.state,
+      onAction: { action, extra in
+        var p = extra
+        p["name"] = action
+        captured.invokeMethod("action", arguments: p)
+      },
+      onRefresh: {
+        await withCheckedContinuation { cont in
+          captured.invokeMethod("refresh", arguments: nil) { _ in cont.resume() }
+        }
+      }
+    ))
+    super.init()
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(dict) }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView { hostingController.view }
+}
+
+struct NativeHistoryView: View {
+  @ObservedObject var state: NativeHistoryState
+  let onAction: (String, [String: Any]) -> Void
+  let onRefresh: () async -> Void
+
+  @State private var searchQuery: String = ""
+  @State private var selectedFilter: String = "all"
+
+  private let filters: [(id: String, label: String)] = [
+    ("all", "All"),
+    ("data", "Data"),
+    ("airtime", "Airtime"),
+    ("electricity", "Electricity"),
+    ("cable", "Cable"),
+    ("credit", "Credits"),
+  ]
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  private var filteredItems: [NativeHistoryItem] {
+    let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return state.items.filter { item in
+      let matchesFilter: Bool
+      switch selectedFilter {
+      case "all": matchesFilter = true
+      case "credit": matchesFilter = item.isCredit
+      default: matchesFilter = item.category == selectedFilter
+      }
+      if !matchesFilter { return false }
+      if q.isEmpty { return true }
+      return item.title.lowercased().contains(q)
+        || item.subtitle.lowercased().contains(q)
+        || item.reference.lowercased().contains(q)
+    }
+  }
+
+  private func statusColor(_ status: String) -> Color {
+    switch status.lowercased() {
+    case "success", "completed", "delivered": return Color(hexString: "#10B981")
+    case "pending", "processing", "queued": return Color(hexString: "#F59E0B")
+    case "refunded": return Color(hexString: "#0EA5E9")
+    default: return Color(hexString: "#EF4444")
+    }
+  }
+
+  private func iconFor(_ item: NativeHistoryItem) -> (String, Color) {
+    if item.isCredit { return ("arrow.down.left", Color(hexString: "#16A34A")) }
+    switch item.category {
+    case "data": return ("wifi", Color(hexString: "#2563EB"))
+    case "airtime": return ("iphone", Color(hexString: "#059669"))
+    case "electricity": return ("bolt.fill", Color(hexString: "#EA580C"))
+    case "cable": return ("tv.fill", Color(hexString: "#7C3AED"))
+    case "exam": return ("graduationcap.fill", Color(hexString: "#DC2626"))
+    default: return ("arrow.up.right", Color(hexString: "#64748B"))
+    }
+  }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+
+      VStack(spacing: 0) {
+        HStack {
+          if !state.isTab {
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("back", [:])
+            } label: {
+              Image(systemName: "chevron.left")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(primaryText)
+                .frame(width: 38, height: 38)
+                .background(cardBg)
+                .clipShape(Circle())
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+            Spacer()
+          }
+
+          VStack(alignment: state.isTab ? .leading : .center, spacing: 2) {
+            Text("History")
+              .font(.system(size: state.isTab ? 30 : 18, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+            if state.isTab {
+              Text("\(filteredItems.count) transaction\(filteredItems.count == 1 ? "" : "s")")
+                .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                .foregroundColor(secondaryText)
+            }
+          }
+
+          Spacer()
+
+          if !state.isTab {
+            Color.clear.frame(width: 38, height: 38)
+          }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+
+        ScrollView(.vertical, showsIndicators: false) {
+          VStack(spacing: 14) {
+            // Search Bar
+            HStack(spacing: 9) {
+              Image(systemName: "magnifyingglass")
+                .foregroundColor(secondaryText)
+              TextField("Search phone, plan, or ref", text: $searchQuery)
+                .font(.system(size: 15, design: .rounded))
+                .foregroundColor(primaryText)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+              if !searchQuery.isEmpty {
+                Button { searchQuery = "" } label: {
+                  Image(systemName: "xmark.circle.fill")
+                    .foregroundColor(secondaryText.opacity(0.6))
+                }
+              }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+            // Filter Pills
+            ScrollView(.horizontal, showsIndicators: false) {
+              HStack(spacing: 8) {
+                ForEach(filters, id: \.id) { f in
+                  let active = selectedFilter == f.id
+                  Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                      selectedFilter = f.id
+                    }
+                  } label: {
+                    Text(f.label)
+                      .font(.system(size: 12.5, weight: active ? .semibold : .medium, design: .rounded))
+                      .foregroundColor(active ? .white : secondaryText)
+                      .padding(.horizontal, 14)
+                      .padding(.vertical, 7.5)
+                      .background(active ? state.accent : cardBg)
+                      .clipShape(Capsule())
+                  }
+                  .buttonStyle(NativeSpringButtonStyle())
+                }
+              }
+            }
+
+            if state.isLoading && state.items.isEmpty {
+              VStack(spacing: 10) {
+                ProgressView()
+                Text("Loading transactions...")
+                  .font(.system(size: 13.5, design: .rounded))
+                  .foregroundColor(secondaryText)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 54)
+            } else if filteredItems.isEmpty {
+              VStack(spacing: 10) {
+                Image(systemName: "clock.arrow.circlepath")
+                  .font(.system(size: 30))
+                  .foregroundColor(secondaryText.opacity(0.55))
+                Text("No transactions found")
+                  .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+                  .foregroundColor(secondaryText)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 48)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+            } else {
+              VStack(spacing: 0) {
+                ForEach(Array(filteredItems.enumerated()), id: \.element.id) { idx, item in
+                  let (icon, tint) = iconFor(item)
+                  let dotColor = statusColor(item.status)
+                  Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onAction("openReceipt", ["index": item.index])
+                  } label: {
+                    HStack(spacing: 12) {
+                      ZStack {
+                        Circle()
+                          .fill(tint.opacity(state.isDark ? 0.20 : 0.12))
+                          .frame(width: 40, height: 40)
+                        Image(systemName: icon)
+                          .font(.system(size: 15, weight: .bold))
+                          .foregroundColor(tint)
+                      }
+
+                      VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title)
+                          .font(.system(size: 14.5, weight: .semibold, design: .rounded))
+                          .foregroundColor(primaryText)
+                          .lineLimit(1)
+                        Text(item.subtitle.isEmpty ? item.reference : item.subtitle)
+                          .font(.system(size: 11.5))
+                          .foregroundColor(secondaryText)
+                          .lineLimit(1)
+                          .truncationMode(.middle)
+                      }
+
+                      Spacer(minLength: 8)
+
+                      VStack(alignment: .trailing, spacing: 3) {
+                        Text(item.amount)
+                          .font(.system(size: 14, weight: .bold, design: .rounded))
+                          .monospacedDigit()
+                          .foregroundColor(item.isCredit ? Color(hexString: "#16A34A") : primaryText)
+                          .lineLimit(1)
+
+                        HStack(spacing: 4) {
+                          Circle()
+                            .fill(dotColor)
+                            .frame(width: 5.5, height: 5.5)
+                          Text(item.date)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(secondaryText.opacity(0.88))
+                            .lineLimit(1)
+                        }
+                      }
+                      .layoutPriority(1)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                  }
+                  .buttonStyle(.plain)
+
+                  if idx < filteredItems.count - 1 {
+                    Divider()
+                      .padding(.leading, 66)
+                      .padding(.trailing, 14)
+                      .opacity(state.isDark ? 0.25 : 0.55)
+                  }
+                }
+              }
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+            }
+
+            Spacer().frame(height: state.isTab ? 104 : 36)
+          }
+          .padding(.horizontal, 16)
+        }
+        .refreshable {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          await onRefresh()
+        }
       }
     }
     .preferredColorScheme(state.isDark ? .dark : .light)

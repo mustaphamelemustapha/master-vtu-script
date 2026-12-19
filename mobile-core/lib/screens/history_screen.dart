@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../services/ios_native_bridge.dart';
 import '../services/transactions_service.dart';
 import '../state/session.dart';
 import '../theme/app_theme.dart';
 import '../theme/axis_tokens.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/ios_native_history_view.dart';
 import '../widgets/purchase_result_sheet.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -755,6 +757,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
       }
     }
 
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final userName = (context.read<SessionController>().user?['full_name'] ?? 'User').toString();
+      final amountClean = _amountLabel(tx).replaceAll('+', '').replaceAll('-', '');
+      final rows = <Map<String, String>>[
+        {'label': 'Date & Time', 'value': created},
+        {'label': 'Sender', 'value': userName},
+        if (summaryLine.isNotEmpty) {'label': 'Details', 'value': summaryLine},
+        if (units.isNotEmpty) {'label': 'Units', 'value': '$units kWh'},
+        if (failure.isNotEmpty && status == 'failed') {'label': 'Reason', 'value': failure},
+        {'label': 'Reference', 'value': receiptRef.isNotEmpty ? receiptRef : '—'},
+      ];
+      IosNativeBridge.showReceiptSheet(
+        appName: AppConfig.appName,
+        title: isCredit ? 'Credit Added' : typeLabel,
+        subtitle: summaryLine.isNotEmpty ? summaryLine : 'Transaction Receipt',
+        amount: amountClean,
+        status: status,
+        primaryHex: primaryHex,
+        token: token.isNotEmpty ? token : (pins.isNotEmpty ? pins.join('\n') : ''),
+        logoAsset: AppConfig.logoAssetPath,
+        rows: rows,
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1233,6 +1262,82 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final muted = Theme.of(
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.64);
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+
+      String txCategory(Map<String, dynamic> tx) {
+        final raw = '${tx['tx_type'] ?? ''} ${tx['service'] ?? ''} ${_titleFor(tx)}'.toLowerCase();
+        if (raw.contains('data')) return 'data';
+        if (raw.contains('airtime') || raw.contains('vtu')) return 'airtime';
+        if (raw.contains('electric') || raw.contains('power') || raw.contains('meter')) return 'electricity';
+        if (raw.contains('cable') || raw.contains('dstv') || raw.contains('gotv') || raw.contains('startimes')) return 'cable';
+        if (raw.contains('exam') || raw.contains('waec') || raw.contains('neco') || raw.contains('jamb')) return 'exam';
+        return 'general';
+      }
+
+      return FutureBuilder<List<dynamic>>(
+        future: _txFuture,
+        builder: (context, snapshot) {
+          final isLoading = snapshot.connectionState == ConnectionState.waiting;
+          final raw = snapshot.data ?? const <dynamic>[];
+          final items = _normalize(raw);
+          final txPayload = [
+            for (int i = 0; i < items.length; i++)
+              {
+                'id': (items[i]['id'] ?? items[i]['reference'] ?? i).toString(),
+                'title': _titleFor(items[i]),
+                'subtitle': _subtitleFor(items[i]),
+                'amount': _amountLabel(items[i]),
+                'date': _formatDate(items[i]).split(' • ').first,
+                'reference': (items[i]['reference'] ?? '').toString(),
+                'status': _statusOf(items[i]),
+                'isCredit': _isCredit(items[i]),
+                'category': txCategory(items[i]),
+              },
+          ];
+
+          final payload = <String, dynamic>{
+            'primaryHex': primaryHex,
+            'isDark': isDark,
+            'isTab': widget.isTab,
+            'isLoading': isLoading && items.isEmpty,
+            'errorMessage': snapshot.hasError ? snapshot.error.toString() : '',
+            'items': txPayload,
+          };
+
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            child: Scaffold(
+              backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+              body: SafeArea(
+                bottom: false,
+                child: IosNativeHistoryView(
+                  payload: payload,
+                  onRefresh: _reload,
+                  onAction: (action, args) {
+                    if (action == 'back') {
+                      if (widget.isTab) {
+                        widget.onBackToHome?.call();
+                      } else {
+                        Navigator.pop(context);
+                      }
+                    } else if (action == 'openReceipt') {
+                      final idx = (args['index'] as num?)?.toInt() ?? -1;
+                      if (idx >= 0 && idx < items.length) {
+                        _openTxDetails(items[idx]);
+                      }
+                    }
+                  },
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     return ConcentricCirclesBg(
       child: RefreshIndicator(
         onRefresh: _reload,
