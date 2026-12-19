@@ -9,7 +9,7 @@ class ConfigService {
       final url = Uri.parse('${AppConfig.baseUrl}/auth/app-config');
       final response = await http.get(url, headers: {
         'X-App-Brand': BrandConfig.current.prefixName,
-      }).timeout(const Duration(seconds: 35));
+      }).timeout(const Duration(seconds: 6));
       
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -38,7 +38,7 @@ class ConfigService {
       final url = Uri.parse('$_masterFeatureBaseUrl/app-config?brand=$brandKey');
       final response = await http.get(url, headers: {
         'X-App-Brand': BrandConfig.current.prefixName,
-      }).timeout(const Duration(seconds: 12));
+      }).timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);

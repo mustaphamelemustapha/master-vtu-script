@@ -24,6 +24,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   bool _hasBiometrics = false;
   bool _hasAutoTriggeredBiometrics = false;
   bool _isVerifyingPin = false;
+  bool _nativeLockFallback = false;
   String? _errorMessage;
 
   late AnimationController _shakeController;
@@ -62,7 +63,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         _hasAutoTriggeredBiometrics = true;
       });
     }
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos && !_nativeLockFallback) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _presentNativeIosLock(availability.ready, availability.label);
       });
@@ -85,6 +86,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     });
 
     try {
+      int nullRetries = 0;
       while (mounted) {
         final result = await IosNativeBridge.showAppLock(
           appName: AppConfig.appName,
@@ -94,6 +96,17 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
           logoAsset: AppConfig.logoAssetPath,
         );
         if (!mounted) return;
+        if (result == null) {
+          nullRetries++;
+          if (nullRetries <= 5) {
+            await Future.delayed(const Duration(milliseconds: 250));
+            continue;
+          }
+          // Never leave user stuck on logo + spinner
+          setState(() => _nativeLockFallback = true);
+          return;
+        }
+        nullRetries = 0;
         if (result == '__VERIFIED__') {
           return;
         }
@@ -291,7 +304,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos && !_nativeLockFallback) {
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF8FAFC),
         body: ConcentricCirclesBg(

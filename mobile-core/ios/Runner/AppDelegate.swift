@@ -262,11 +262,11 @@ import UIKit
   }
 
   private func activeViewController() -> UIViewController? {
-    let sceneRoot = UIApplication.shared.connectedScenes
+    let windows = UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .flatMap { $0.windows }
-      .first(where: { $0.isKeyWindow })?
-      .rootViewController
+    let sceneRoot = windows.first(where: { $0.isKeyWindow })?.rootViewController
+      ?? windows.first?.rootViewController
     var top = sceneRoot ?? window?.rootViewController
     while let presented = top?.presentedViewController {
       top = presented
