@@ -48,6 +48,8 @@ import UIKit
       registrar.register(servicesFactory, withId: "com.vtu.native_ios/services_view")
       let historyFactory = NativeHistoryViewFactory(messenger: registrar.messenger())
       registrar.register(historyFactory, withId: "com.vtu.native_ios/history_view")
+      let profileFactory = NativeProfileViewFactory(messenger: registrar.messenger())
+      registrar.register(profileFactory, withId: "com.vtu.native_ios/profile_view")
     }
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
@@ -9251,5 +9253,392 @@ struct NativeHistoryView: View {
       }
     }
     .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+}
+
+
+// MARK: - Native SwiftUI Profile Page (PlatformView)
+
+final class NativeProfileState: ObservableObject {
+  @Published var appName: String = "VTU"
+  @Published var appVersion: String = "1.3.0"
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+
+  @Published var fullName: String = "User"
+  @Published var email: String = ""
+  @Published var avatarUrl: String = ""
+  @Published var initials: String = "U"
+  @Published var userState: String = ""
+  @Published var roleBadge: String = "" // ADMIN, AGENT, DEV, or ""
+  @Published var themeModeTitle: String = "System"
+  @Published var pushNotifications: Bool = true
+
+  @Published var isAdmin: Bool = false
+  @Published var isAgent: Bool = false
+  @Published var enablePromos: Bool = false
+  @Published var enableAgentDashboard: Bool = false
+  @Published var enableLeaderboard: Bool = true
+  @Published var enableAppLock: Bool = true
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["appName"] as? String { appName = v }
+    if let v = dict["appVersion"] as? String { appVersion = v }
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+
+    if let v = dict["fullName"] as? String, !v.isEmpty { fullName = v }
+    if let v = dict["email"] as? String { email = v }
+    if let v = dict["avatarUrl"] as? String { avatarUrl = v }
+    if let v = dict["initials"] as? String, !v.isEmpty { initials = v }
+    if let v = dict["userState"] as? String { userState = v }
+    if let v = dict["roleBadge"] as? String { roleBadge = v }
+    if let v = dict["themeModeTitle"] as? String { themeModeTitle = v }
+    if let v = dict["pushNotifications"] as? Bool { pushNotifications = v }
+
+    if let v = dict["isAdmin"] as? Bool { isAdmin = v }
+    if let v = dict["isAgent"] as? Bool { isAgent = v }
+    if let v = dict["enablePromos"] as? Bool { enablePromos = v }
+    if let v = dict["enableAgentDashboard"] as? Bool { enableAgentDashboard = v }
+    if let v = dict["enableLeaderboard"] as? Bool { enableLeaderboard = v }
+    if let v = dict["enableAppLock"] as? Bool { enableAppLock = v }
+  }
+}
+
+final class NativeProfileViewFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    super.init()
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    return FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    return NativeProfilePlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeProfilePlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeProfileState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeProfileView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    self.channel = FlutterMethodChannel(name: "com.vtu.native_ios/profile_view_\(viewId)", binaryMessenger: messenger)
+    if let dict = args as? [String: Any] { self.state.apply(dict) }
+    let captured = self.channel
+    self.hostingController = UIHostingController(rootView: NativeProfileView(state: self.state) { action, extra in
+      var p = extra
+      p["name"] = action
+      captured.invokeMethod("action", arguments: p)
+    })
+    super.init()
+    self.hostingController.view.frame = frame
+    self.hostingController.view.backgroundColor = .clear
+    self.hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    self.channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async {
+          withAnimation(.easeInOut(duration: 0.2)) { self?.state.apply(dict) }
+          result(true)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func view() -> UIView { hostingController.view }
+}
+
+struct NativeProfileView: View {
+  @ObservedObject var state: NativeProfileState
+  let onAction: (String, [String: Any]) -> Void
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#172033") : Color.white }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045) }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+
+  private var roleColor: Color {
+    switch state.roleBadge {
+    case "ADMIN": return Color(hexString: "#8B5CF6")
+    case "AGENT": return Color(hexString: "#F59E0B")
+    default: return state.accent
+    }
+  }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+
+      ScrollView(.vertical, showsIndicators: false) {
+        VStack(alignment: .leading, spacing: 20) {
+          Text("Profile")
+            .font(.system(size: 30, weight: .bold, design: .rounded))
+            .foregroundColor(primaryText)
+            .padding(.top, 10)
+            .padding(.horizontal, 4)
+
+          // Hero Account Card
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("personalInfo", [:])
+          } label: {
+            HStack(spacing: 14) {
+              ZStack {
+                Circle()
+                  .fill(
+                    LinearGradient(
+                      colors: [state.accent, state.accent.opacity(0.76)],
+                      startPoint: .topLeading,
+                      endPoint: .bottomTrailing
+                    )
+                  )
+                  .frame(width: 62, height: 62)
+
+                if let url = URL(string: state.avatarUrl), !state.avatarUrl.isEmpty {
+                  AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                  } placeholder: {
+                    Text(state.initials)
+                      .font(.system(size: 22, weight: .bold, design: .rounded))
+                      .foregroundColor(.white)
+                  }
+                  .frame(width: 62, height: 62)
+                  .clipShape(Circle())
+                } else {
+                  Text(state.initials)
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                }
+              }
+
+              VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                  Text(state.fullName)
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                  Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 14))
+                    .foregroundColor(roleColor)
+                }
+
+                if !state.email.isEmpty {
+                  Text(state.email)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+                }
+
+                if !state.roleBadge.isEmpty {
+                  Text(state.roleBadge)
+                    .font(.system(size: 9.5, weight: .black, design: .rounded))
+                    .foregroundColor(roleColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(roleColor.opacity(0.13))
+                    .clipShape(Capsule())
+                }
+              }
+
+              Spacer()
+
+              Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(secondaryText.opacity(0.55))
+            }
+            .padding(16)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+
+          // Admin / Agent Tools
+          if state.isAdmin || (state.isAgent && state.enableAgentDashboard) {
+            sectionGroup(title: "MANAGEMENT") {
+              if state.isAdmin {
+                profileRow(icon: "megaphone.fill", tint: "#3B82F6", title: "Manage Announcements", action: "adminAnnouncements")
+                rowDivider
+                profileRow(icon: "person.2.fill", tint: "#0EA5E9", title: "Manage Agents", action: "adminAgents")
+                if state.enablePromos {
+                  rowDivider
+                  profileRow(icon: "tag.fill", tint: "#EC4899", title: "Manage Promos", action: "adminPromos")
+                }
+              }
+              if state.isAgent && state.enableAgentDashboard {
+                if state.isAdmin { rowDivider }
+                profileRow(icon: "chart.bar.fill", tint: "#F59E0B", title: "Agent Dashboard", action: "agentDashboard")
+              }
+            }
+          }
+
+          // Account & Preferences
+          sectionGroup(title: "ACCOUNT & PREFERENCES") {
+            profileRow(icon: "circle.lefthalf.filled", tint: "#6366F1", title: "Appearance", value: state.themeModeTitle, action: "appearance")
+            rowDivider
+            profileRow(icon: "person.text.rectangle.fill", tint: "#2563EB", title: "Personal Info", value: state.userState, action: "personalInfo")
+            if state.enableLeaderboard {
+              rowDivider
+              profileRow(icon: "trophy.fill", tint: "#EA580C", title: "Senior Men Board", action: "leaderboard")
+            }
+            rowDivider
+            // Native SwiftUI Notifications Toggle Row
+            HStack(spacing: 13) {
+              iconBox("bell.badge.fill", tint: "#EF4444")
+              Text("Notifications")
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundColor(primaryText)
+              Spacer()
+              Toggle("", isOn: Binding(
+                get: { state.pushNotifications },
+                set: { newVal in
+                  UISelectionFeedbackGenerator().selectionChanged()
+                  state.pushNotifications = newVal
+                  onAction("togglePush", ["enabled": newVal])
+                }
+              ))
+              .labelsHidden()
+              .tint(state.accent)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            if state.enableAppLock {
+              rowDivider
+              profileRow(icon: "faceid", tint: "#10B981", title: "Lockscreen", action: "lockscreen")
+            }
+            rowDivider
+            profileRow(icon: "lock.shield.fill", tint: "#059669", title: "Security", action: "security")
+          }
+
+          // Support & Legal
+          sectionGroup(title: "SUPPORT & LEGAL") {
+            profileRow(icon: "info.circle.fill", tint: "#64748B", title: "About", action: "about")
+            rowDivider
+            profileRow(icon: "hand.raised.fill", tint: "#0284C7", title: "Privacy Policy", external: true, action: "privacy")
+            rowDivider
+            profileRow(icon: "doc.text.fill", tint: "#475569", title: "Terms of Service", external: true, action: "terms")
+            rowDivider
+            profileRow(icon: "questionmark.circle.fill", tint: "#0EA5E9", title: "Help & Support", action: "help")
+          }
+
+          // Social Media
+          sectionGroup(title: "COMMUNITY") {
+            profileRow(icon: "message.fill", tint: "#22C55E", title: "WhatsApp Channel", external: true, action: "whatsappChannel")
+            rowDivider
+            profileRow(icon: "camera.fill", tint: "#EC4899", title: "Instagram", external: true, action: "instagram")
+            rowDivider
+            profileRow(icon: "play.rectangle.fill", tint: "#111827", title: "TikTok", external: true, action: "tiktok")
+          }
+
+          // Danger Zone
+          sectionGroup(title: nil) {
+            profileRow(icon: "trash.fill", tint: "#EF4444", title: "Delete Account", destructive: true, action: "deleteAccount")
+            rowDivider
+            profileRow(icon: "rectangle.portrait.and.arrow.right", tint: "#EF4444", title: "Sign Out", destructive: true, action: "signOut")
+          }
+
+          HStack {
+            Spacer()
+            Text("\(state.appName) v\(state.appVersion)")
+              .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+              .foregroundColor(secondaryText.opacity(0.65))
+            Spacer()
+          }
+          .padding(.top, 2)
+
+          Spacer().frame(height: 104)
+        }
+        .padding(.horizontal, 16)
+      }
+    }
+    .preferredColorScheme(state.isDark ? .dark : .light)
+  }
+
+  private func sectionGroup<Content: View>(title: String?, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 7) {
+      if let title = title {
+        Text(title)
+          .font(.system(size: 11, weight: .bold, design: .rounded))
+          .tracking(0.8)
+          .foregroundColor(secondaryText)
+          .padding(.horizontal, 8)
+      }
+      VStack(spacing: 0) {
+        content()
+      }
+      .background(cardBg)
+      .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+    }
+  }
+
+  private func iconBox(_ icon: String, tint: String) -> some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+        .fill(Color(hexString: tint).opacity(state.isDark ? 0.24 : 0.14))
+        .frame(width: 30, height: 30)
+      Image(systemName: icon)
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundColor(Color(hexString: tint))
+    }
+  }
+
+  private var rowDivider: some View {
+    Divider()
+      .padding(.leading, 57)
+      .padding(.trailing, 14)
+      .opacity(state.isDark ? 0.25 : 0.55)
+  }
+
+  private func profileRow(
+    icon: String,
+    tint: String,
+    title: String,
+    value: String = "",
+    external: Bool = false,
+    destructive: Bool = false,
+    action: String
+  ) -> some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      onAction(action, [:])
+    } label: {
+      HStack(spacing: 13) {
+        iconBox(icon, tint: tint)
+
+        Text(title)
+          .font(.system(size: 15, weight: destructive ? .semibold : .medium, design: .rounded))
+          .foregroundColor(destructive ? Color(hexString: "#EF4444") : primaryText)
+
+        Spacer(minLength: 8)
+
+        if !value.isEmpty {
+          Text(value)
+            .font(.system(size: 13, weight: .medium, design: .rounded))
+            .foregroundColor(secondaryText)
+            .lineLimit(1)
+        }
+
+        if !destructive {
+          Image(systemName: external ? "arrow.up.right" : "chevron.right")
+            .font(.system(size: external ? 11.5 : 12.5, weight: .semibold))
+            .foregroundColor(secondaryText.opacity(0.5))
+        }
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 11.5)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
   }
 }

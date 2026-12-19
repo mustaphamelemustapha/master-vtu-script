@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_client.dart';
+import '../services/ios_native_bridge.dart';
+import '../widgets/ios_native_profile_view.dart';
 import '../services/auth_service.dart';
 import '../state/session.dart';
 import '../state/theme_controller.dart';
@@ -868,6 +870,120 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final profileImageUrl = user['profile_image_url'] as String?;
     final userState = (user['state'] ?? '').toString().trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (IosNativeBridge.isIos) {
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      final email = (user['email'] ?? user['phone_number'] ?? user['phone'] ?? '').toString().trim();
+      final roleBadge = session.isAdmin
+          ? 'ADMIN'
+          : (session.isAgent ? 'AGENT' : (session.isDeveloper ? 'DEV' : ''));
+
+      final payload = <String, dynamic>{
+        'appName': AppConfig.appName,
+        'appVersion': AppConfig.appVersion,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+        'fullName': name,
+        'email': email,
+        'avatarUrl': profileImageUrl ?? '',
+        'initials': initials.isNotEmpty ? initials : 'U',
+        'userState': userState,
+        'roleBadge': roleBadge,
+        'themeModeTitle': themeController.modeTitle,
+        'pushNotifications': _pushNotifications,
+        'isAdmin': session.isAdmin,
+        'isAgent': session.isAgent,
+        'enablePromos': AppConfig.features.enablePromos,
+        'enableAgentDashboard': AppConfig.features.enableAgentDashboard,
+        'enableLeaderboard': AppConfig.features.enableLeaderboard,
+        'enableAppLock': AppConfig.features.enableAppLock,
+      };
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          body: SafeArea(
+            bottom: false,
+            child: IosNativeProfileView(
+              payload: payload,
+              onAction: (action, args) async {
+                switch (action) {
+                  case 'adminAnnouncements':
+                    Navigator.push(context, FastRoute(page: const AdminAnnouncementsScreen()));
+                    break;
+                  case 'adminAgents':
+                    Navigator.push(context, FastRoute(page: const AdminAgentScreen()));
+                    break;
+                  case 'adminPromos':
+                    Navigator.push(context, FastRoute(page: const AdminPromoScreen()));
+                    break;
+                  case 'agentDashboard':
+                    Navigator.push(context, FastRoute(page: const AgentDashboardScreen()));
+                    break;
+                  case 'appearance':
+                    ThemePickerSheet.show(context);
+                    break;
+                  case 'personalInfo':
+                    Navigator.push(context, FastRoute(page: const PersonalInfoScreen()));
+                    break;
+                  case 'leaderboard':
+                    Navigator.push(context, FastRoute(page: const SeniorMenBoardScreen()));
+                    break;
+                  case 'togglePush':
+                    final enabled = args['enabled'] == true;
+                    _togglePushPreference(enabled);
+                    break;
+                  case 'lockscreen':
+                    Navigator.push(context, FastRoute(page: const LockscreenSettingsScreen()));
+                    break;
+                  case 'security':
+                    Navigator.push(context, FastRoute(page: const SecurityScreen()));
+                    break;
+                  case 'about':
+                    Navigator.push(context, FastRoute(page: const AboutScreen()));
+                    break;
+                  case 'privacy':
+                    await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
+                    break;
+                  case 'terms':
+                    await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
+                    break;
+                  case 'help':
+                    _contactSupport();
+                    break;
+                  case 'whatsappChannel':
+                    await launchUrl(Uri.parse(AppConfig.whatsappChannelUrl), mode: LaunchMode.externalApplication);
+                    break;
+                  case 'instagram':
+                    await launchUrl(
+                      Uri.parse('https://www.instagram.com/kullomadata.com?igsh=enNtb255MXpuemJ3&utm_source=qr'),
+                      mode: LaunchMode.externalApplication,
+                    );
+                    break;
+                  case 'tiktok':
+                    await launchUrl(
+                      Uri.parse('https://www.tiktok.com/@${AppConfig.prefixName}'),
+                      mode: LaunchMode.externalApplication,
+                    );
+                    break;
+                  case 'deleteAccount':
+                    _showDeleteAccountSheet();
+                    break;
+                  case 'signOut':
+                    await session.logout();
+                    if (!context.mounted) return;
+                    Navigator.of(context, rootNavigator: true)
+                        .pushNamedAndRemoveUntil(WelcomeScreen.route, (_) => false);
+                    break;
+                }
+              },
+            ),
+          ),
+        ),
+      );
+    }
     
     // Header Colors
     final cardBg = isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFF1F5F9);
