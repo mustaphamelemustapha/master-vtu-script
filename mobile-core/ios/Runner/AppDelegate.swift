@@ -172,6 +172,24 @@ import UIKit
           )
         }
 
+      case "showOnboarding":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let appName = args["appName"] as? String ?? "VTU"
+        let tagline = args["tagline"] as? String ?? "Buy data. Pay bills. Instantly."
+        let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
+        let logoAsset = args["logoAsset"] as? String ?? ""
+        DispatchQueue.main.async {
+          self?.presentSwiftUIOnboarding(
+            appName: appName,
+            tagline: tagline,
+            primaryHex: primaryHex,
+            logoAsset: logoAsset,
+            completion: { action in
+              result(action)
+            }
+          )
+        }
+
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -455,6 +473,422 @@ import UIKit
     hosting.modalPresentationStyle = .fullScreen
     hosting.isModalInPresentation = true
     root.present(hosting, animated: true)
+  }
+
+  private func presentSwiftUIOnboarding(
+    appName: String,
+    tagline: String,
+    primaryHex: String,
+    logoAsset: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let root = activeViewController() else {
+      completion(nil)
+      return
+    }
+    var finished = false
+    let finish: (String?) -> Void = { [weak root] action in
+      guard !finished else { return }
+      finished = true
+      root?.dismiss(animated: true) {
+        completion(action)
+      }
+    }
+    let view = NativeOnboardingView(
+      appName: appName,
+      tagline: tagline,
+      accent: Color(hexString: primaryHex),
+      logoImage: loadFlutterLogo(logoAsset: logoAsset),
+      onComplete: { action in finish(action) }
+    )
+    let hosting = UIHostingController(rootView: view)
+    hosting.modalPresentationStyle = .fullScreen
+    hosting.isModalInPresentation = true
+    root.present(hosting, animated: true)
+  }
+}
+
+private struct NativeOnboardingSlide {
+  let tag: String
+  let title: String
+  let body: String
+}
+
+private struct NativeOnboardingView: View {
+  let appName: String
+  let tagline: String
+  let accent: Color
+  let logoImage: UIImage?
+  let onComplete: (String) -> Void
+
+  @State private var page = 0
+  @State private var appeared = false
+
+  private var slides: [NativeOnboardingSlide] {
+    [
+      NativeOnboardingSlide(
+        tag: "DIRECT GATEWAY",
+        title: "Instant Data & Airtime",
+        body: "Automated sub-second delivery across MTN, Airtel, Glo, and 9mobile straight from your wallet."
+      ),
+      NativeOnboardingSlide(
+        tag: "SETTLEMENT ACCOUNTS",
+        title: "Automated Virtual Banking",
+        body: "Instant zero-fee wallet funding with dedicated personal bank accounts powered by leading Nigerian banks."
+      ),
+      NativeOnboardingSlide(
+        tag: "BUILT FOR SPEED",
+        title: "Bills, PINs & Security",
+        body: "Pay electricity, cable TV, and exam PINs in seconds—protected by Face ID, Touch ID, and your 4-digit PIN."
+      ),
+    ]
+  }
+
+  var body: some View {
+    ZStack {
+      Color(.systemGroupedBackground).ignoresSafeArea()
+
+      Circle()
+        .fill(accent.opacity(0.11))
+        .frame(width: 340, height: 340)
+        .blur(radius: 50)
+        .offset(x: page == 1 ? -110 : 110, y: -230)
+        .animation(.easeInOut(duration: 0.55), value: page)
+
+      VStack(spacing: 0) {
+        // Header: Brand Logo + Name + Skip Pill
+        HStack {
+          HStack(spacing: 10) {
+            if let logo = logoImage {
+              Image(uiImage: logo)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .shadow(color: accent.opacity(0.18), radius: 8, x: 0, y: 3)
+            }
+            Text(appName)
+              .font(.headline.weight(.bold))
+              .foregroundColor(.primary)
+          }
+
+          Spacer()
+
+          if page < 2 {
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onComplete("skip")
+            } label: {
+              HStack(spacing: 4) {
+                Text("Skip")
+                  .font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.right")
+                  .font(.caption2.weight(.bold))
+              }
+              .foregroundColor(.secondary)
+              .padding(.horizontal, 14)
+              .padding(.vertical, 7)
+              .background(Color(.secondarySystemGroupedBackground))
+              .clipShape(Capsule())
+              .overlay(
+                Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1)
+              )
+            }
+          }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
+
+        // Hero Carousel
+        TabView(selection: $page) {
+          telecomHeroCard
+            .tag(0)
+          bankingHeroCard
+            .tag(1)
+          utilitiesHeroCard
+            .tag(2)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(maxHeight: 330)
+        .onChange(of: page) { _ in
+          UISelectionFeedbackGenerator().selectionChanged()
+        }
+        .scaleEffect(appeared ? 1.0 : 0.94)
+        .opacity(appeared ? 1.0 : 0.0)
+        .animation(.spring(response: 0.55, dampingFraction: 0.78), value: appeared)
+
+        Spacer(minLength: 10)
+
+        // Text Content with smooth crossfade/slide
+        VStack(spacing: 12) {
+          Text(slides[page].tag)
+            .font(.caption2.weight(.bold))
+            .tracking(1.1)
+            .foregroundColor(accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(accent.opacity(0.11))
+            .clipShape(Capsule())
+
+          Text(slides[page].title)
+            .font(.system(size: 26, weight: .heavy, design: .rounded))
+            .multilineTextAlignment(.center)
+            .foregroundColor(.primary)
+
+          Text(slides[page].body)
+            .font(.subheadline)
+            .multilineTextAlignment(.center)
+            .foregroundColor(.secondary)
+            .lineSpacing(3)
+            .padding(.horizontal, 14)
+        }
+        .id(page)
+        .transition(.opacity.combined(with: .offset(y: 10)))
+        .animation(.easeOut(duration: 0.28), value: page)
+        .padding(.horizontal, 20)
+
+        Spacer(minLength: 20)
+
+        // Page Dots + CTA + Sign In
+        VStack(spacing: 16) {
+          HStack(spacing: 7) {
+            ForEach(0..<3, id: \.self) { idx in
+              Capsule()
+                .fill(idx == page ? accent : Color.primary.opacity(0.16))
+                .frame(width: idx == page ? 26 : 8, height: 8)
+                .animation(.spring(response: 0.3, dampingFraction: 0.72), value: page)
+            }
+          }
+
+          Button {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            if page < 2 {
+              withAnimation(.easeInOut(duration: 0.32)) {
+                page += 1
+              }
+            } else {
+              onComplete("start")
+            }
+          } label: {
+            HStack(spacing: 8) {
+              Text(page == 2 ? "Get Started" : "Continue")
+                .font(.headline.weight(.bold))
+              Image(systemName: page == 2 ? "arrow.right.circle.fill" : "arrow.right")
+                .font(.body.weight(.bold))
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(
+              LinearGradient(
+                colors: [accent, accent.opacity(0.82)],
+                startPoint: .leading,
+                endPoint: .trailing
+              )
+            )
+            .clipShape(Capsule())
+            .shadow(color: accent.opacity(0.32), radius: 14, x: 0, y: 6)
+          }
+
+          HStack(spacing: 4) {
+            Text("Already have an account?")
+              .font(.footnote)
+              .foregroundColor(.secondary)
+            Button("Sign In") {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onComplete("signin")
+            }
+            .font(.footnote.weight(.bold))
+            .foregroundColor(accent)
+          }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 22)
+      }
+    }
+    .onAppear {
+      appeared = true
+    }
+  }
+
+  private var telecomHeroCard: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      HStack {
+        Text("NETWORK GATEWAY")
+          .font(.caption2.weight(.bold))
+          .tracking(1.0)
+          .foregroundColor(.secondary)
+        Spacer()
+        HStack(spacing: 4) {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.caption2)
+          Text("ACTIVE")
+            .font(.caption2.weight(.bold))
+        }
+        .foregroundColor(.green)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.green.opacity(0.12))
+        .clipShape(Capsule())
+      }
+
+      HStack(spacing: 12) {
+        networkChip(name: "MTN", color: Color(red: 0.96, green: 0.76, blue: 0.08))
+        networkChip(name: "Airtel", color: Color(red: 0.90, green: 0.16, blue: 0.22))
+      }
+      HStack(spacing: 12) {
+        networkChip(name: "GLO", color: Color(red: 0.08, green: 0.64, blue: 0.34))
+        networkChip(name: "9mobile", color: Color(red: 0.05, green: 0.48, blue: 0.38))
+      }
+
+      HStack {
+        Image(systemName: "bolt.fill")
+          .foregroundColor(accent)
+        Text("Sub-second automated delivery")
+          .font(.caption.weight(.semibold))
+          .foregroundColor(.secondary)
+        Spacer()
+      }
+    }
+    .padding(22)
+    .background(Color(.secondarySystemGroupedBackground))
+    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 24, style: .continuous)
+        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+    )
+    .shadow(color: Color.black.opacity(0.07), radius: 22, x: 0, y: 10)
+    .padding(.horizontal, 26)
+  }
+
+  private func networkChip(name: String, color: Color) -> some View {
+    HStack(spacing: 8) {
+      Circle()
+        .fill(color)
+        .frame(width: 10, height: 10)
+      Text(name)
+        .font(.subheadline.weight(.bold))
+        .foregroundColor(.primary)
+      Spacer()
+      Image(systemName: "antenna.radiowaves.left.and.right")
+        .font(.caption)
+        .foregroundColor(color)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .background(color.opacity(0.10))
+    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+  }
+
+  private var bankingHeroCard: some View {
+    VStack(alignment: .leading, spacing: 22) {
+      HStack {
+        Text("VIRTUAL BANKING • AUTO CREDIT")
+          .font(.caption2.weight(.bold))
+          .tracking(0.8)
+          .foregroundColor(.white.opacity(0.75))
+        Spacer()
+        Image(systemName: "wave.3.right")
+          .font(.subheadline.weight(.semibold))
+          .foregroundColor(.white.opacity(0.75))
+      }
+
+      HStack(spacing: 14) {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+          .fill(
+            LinearGradient(
+              colors: [Color(red: 0.98, green: 0.80, blue: 0.34), Color(red: 0.86, green: 0.56, blue: 0.14)],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            )
+          )
+          .frame(width: 38, height: 28)
+
+        VStack(alignment: .leading, spacing: 3) {
+          Text("DEDICATED ACCOUNT NUMBER")
+            .font(.system(size: 9, weight: .bold))
+            .tracking(0.8)
+            .foregroundColor(.white.opacity(0.62))
+          Text("9012  3456  78")
+            .font(.system(size: 21, weight: .heavy, design: .rounded))
+            .foregroundColor(.white)
+        }
+      }
+
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("ACCOUNT HOLDER")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(.white.opacity(0.6))
+          Text(appName.uppercased())
+            .font(.caption.weight(.bold))
+            .foregroundColor(.white)
+        }
+        Spacer()
+        Text("ZERO-FEE CREDIT")
+          .font(.system(size: 9, weight: .bold))
+          .foregroundColor(.green)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 5)
+          .background(Color.green.opacity(0.18))
+          .clipShape(Capsule())
+      }
+    }
+    .padding(24)
+    .background(
+      LinearGradient(
+        colors: [Color(red: 0.06, green: 0.09, blue: 0.16), Color(red: 0.11, green: 0.16, blue: 0.28)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+    )
+    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .shadow(color: Color.black.opacity(0.22), radius: 22, x: 0, y: 12)
+    .padding(.horizontal, 26)
+  }
+
+  private var utilitiesHeroCard: some View {
+    VStack(spacing: 14) {
+      HStack(spacing: 14) {
+        utilityTile(icon: "wifi", title: "Data", color: accent)
+        utilityTile(icon: "phone.fill", title: "Airtime", color: .green)
+        utilityTile(icon: "bolt.fill", title: "Power", color: .orange)
+      }
+      HStack(spacing: 14) {
+        utilityTile(icon: "tv.fill", title: "Cable TV", color: .purple)
+        utilityTile(icon: "graduationcap.fill", title: "Exams", color: .blue)
+        utilityTile(icon: "faceid", title: "Biometrics", color: .teal)
+      }
+    }
+    .padding(20)
+    .background(Color(.secondarySystemGroupedBackground))
+    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 24, style: .continuous)
+        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+    )
+    .shadow(color: Color.black.opacity(0.07), radius: 22, x: 0, y: 10)
+    .padding(.horizontal, 26)
+  }
+
+  private func utilityTile(icon: String, title: String, color: Color) -> some View {
+    VStack(spacing: 8) {
+      ZStack {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .fill(color.opacity(0.14))
+          .frame(width: 48, height: 48)
+        Image(systemName: icon)
+          .font(.system(size: 20, weight: .semibold))
+          .foregroundColor(color)
+      }
+      Text(title)
+        .font(.caption.weight(.bold))
+        .foregroundColor(.primary)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 10)
+    .background(color.opacity(0.05))
+    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }
 

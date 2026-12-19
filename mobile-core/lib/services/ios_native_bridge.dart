@@ -163,4 +163,24 @@ class IosNativeBridge {
       return null;
     }
   }
+
+  static Future<String?> showOnboarding({
+    required String appName,
+    required String tagline,
+    required String primaryHex,
+    String logoAsset = '',
+  }) async {
+    if (!isIos) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('showOnboarding', {
+        'appName': appName,
+        'tagline': tagline,
+        'primaryHex': primaryHex,
+        'logoAsset': logoAsset,
+      });
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
 }

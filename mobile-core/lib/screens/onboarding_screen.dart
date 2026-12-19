@@ -28,6 +28,28 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final _pageController = PageController();
   int _page = 0;
+  bool _launchedNative = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (IosNativeBridge.isIos) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _launchSwiftUIOnboarding());
+    }
+  }
+
+  Future<void> _launchSwiftUIOnboarding() async {
+    if (_launchedNative || !mounted) return;
+    _launchedNative = true;
+    final action = await IosNativeBridge.showOnboarding(
+      appName: AppConfig.appName,
+      tagline: AppConfig.tagline,
+      primaryHex: AppConfig.primaryHex,
+      logoAsset: AppConfig.logoAssetPath,
+    );
+    if (!mounted) return;
+    await _markAndGo(action == 'signin');
+  }
 
   @override
   void dispose() {
@@ -535,6 +557,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ];
 
     final currentContent = contentData[_page];
+
+    if (IosNativeBridge.isIos) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7),
+        body: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              AppConfig.logoAssetPath,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0A0E17) : const Color(0xFFF8FAFC),
