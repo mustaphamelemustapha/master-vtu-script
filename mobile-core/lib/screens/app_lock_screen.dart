@@ -32,7 +32,6 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
   @override
   void initState() {
-    super.didChangeDependencies();
     super.initState();
     
     // Set up shake animation for incorrect PIN feedback
@@ -54,13 +53,35 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
 
   Future<void> _checkAndTriggerBiometrics() async {
     if (_hasAutoTriggeredBiometrics) return;
-    final bioEnabled = await BiometricService.isAppLockEnabled;
-    final availability = await BiometricService.getAvailability();
+    _hasAutoTriggeredBiometrics = true;
+    debugPrint('[AppLock] Checking biometric availability...');
+    bool bioEnabled = false;
+    BiometricAvailability availability = const BiometricAvailability(
+      supported: false,
+      canCheck: false,
+      hasEnrolled: false,
+    );
+    try {
+      bioEnabled = await BiometricService.isAppLockEnabled.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+      availability = await BiometricService.getAvailability().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => const BiometricAvailability(
+          supported: false,
+          canCheck: false,
+          hasEnrolled: false,
+        ),
+      );
+    } catch (e) {
+      debugPrint('[AppLock] Biometric check error: $e');
+    }
+    debugPrint('[AppLock] bioEnabled=$bioEnabled ready=${availability.ready} label=${availability.label}');
     final canUseBio = bioEnabled && availability.ready;
     if (mounted) {
       setState(() {
         _hasBiometrics = availability.ready;
-        _hasAutoTriggeredBiometrics = true;
       });
     }
     if (IosNativeBridge.isIos && !_nativeLockFallback) {
@@ -85,9 +106,11 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       return !session.isLocked;
     });
 
+    BiometricService.isAuthenticating = true;
     try {
       int nullRetries = 0;
       while (mounted) {
+        debugPrint('[AppLock] Calling IosNativeBridge.showAppLock (retry=$nullRetries)...');
         final result = await IosNativeBridge.showAppLock(
           appName: AppConfig.appName,
           hasBiometrics: canUseBio,
@@ -95,6 +118,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
           primaryHex: AppConfig.primaryHex,
           logoAsset: AppConfig.logoAssetPath,
         );
+        debugPrint('[AppLock] showAppLock returned: $result');
         if (!mounted) return;
         if (result == null) {
           nullRetries++;
@@ -108,6 +132,8 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         }
         nullRetries = 0;
         if (result == '__VERIFIED__') {
+          BiometricService.lastSuccessfulAuthAt = DateTime.now();
+          context.read<SessionController>().unlock();
           return;
         }
         if (result == '__SIGN_OUT__') {
@@ -136,6 +162,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
         return;
       }
     } finally {
+      BiometricService.isAuthenticating = false;
       IosNativeBridge.setAppLockPinVerifier(null);
     }
   }
