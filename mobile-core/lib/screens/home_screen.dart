@@ -28,6 +28,7 @@ import '../widgets/fund_wallet_sheet.dart';
 import '../widgets/purchase_result_sheet.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/startup_popup_dialog.dart';
+import '../widgets/support_sheet.dart';
 import 'notification_center_screen.dart';
 import 'promo_screen.dart';
 import 'airtime_screen.dart';
@@ -500,25 +501,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final rawWa = session.supportWhatsApp.isNotEmpty
         ? session.supportWhatsApp
         : AppConfig.supportWhatsApp;
-    if (IosNativeBridge.isIos) {
-      final shown = await IosNativeBridge.showSupportSheet(
-        appName: AppConfig.appName,
-        whatsapp: rawWa,
-        email: AppConfig.supportEmail,
-        phone: AppConfig.supportPhone,
-      );
-      if (shown) return;
-    }
-    final cleanPhone = rawWa.replaceAll(RegExp(r'[^0-9]'), '');
-    final normalized = cleanPhone.startsWith('0') ? '234${cleanPhone.substring(1)}' : cleanPhone;
-    final url = Uri.parse('https://wa.me/$normalized');
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not launch WhatsApp')),
-        );
-      }
-    }
+    await SupportSheet.show(
+      context,
+      appName: AppConfig.appName,
+      whatsapp: rawWa,
+      email: AppConfig.supportEmail,
+      phone: AppConfig.supportPhone,
+    );
   }
 
   Future<void> _toggleBalanceVisibility() async {

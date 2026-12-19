@@ -58,7 +58,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     final canUseBio = bioEnabled && availability.ready;
     if (mounted) {
       setState(() {
-        _hasBiometrics = canUseBio;
+        _hasBiometrics = availability.ready;
         _hasAutoTriggeredBiometrics = true;
       });
     }
@@ -335,6 +335,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     }
 
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7),
       body: ConcentricCirclesBg(
         child: SafeArea(
           child: LayoutBuilder(

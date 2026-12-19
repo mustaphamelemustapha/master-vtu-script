@@ -10,6 +10,7 @@ import '../services/ios_native_bridge.dart';
 import '../services/user_lookup_service.dart';
 import '../utils/phone_validator.dart';
 import '../widgets/auth_liquid_glass.dart';
+import '../widgets/support_sheet.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'auth_password_screen.dart';
 import 'signup_wizard_screen.dart';
@@ -127,22 +128,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Future<void> _openSupport() async {
     HapticFeedback.selectionClick();
     IosNativeBridge.haptic('light');
-    if (IosNativeBridge.isIos) {
-      final shown = await IosNativeBridge.showSupportSheet(
-        appName: AppConfig.appName,
-        whatsapp: AppConfig.supportWhatsApp,
-        email: AppConfig.supportEmail,
-        phone: AppConfig.supportPhone,
-      );
-      if (shown) return;
-    }
-    final clean = AppConfig.supportWhatsApp.replaceAll(RegExp(r'[^0-9]'), '');
-    if (clean.isEmpty) return;
-    final normalized = clean.startsWith('0') ? '234${clean.substring(1)}' : clean;
-    final uri = Uri.parse('https://wa.me/$normalized');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    await SupportSheet.show(
+      context,
+      appName: AppConfig.appName,
+      whatsapp: AppConfig.supportWhatsApp,
+      email: AppConfig.supportEmail,
+      phone: AppConfig.supportPhone,
+    );
   }
 
   @override
