@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../services/ios_native_bridge.dart';
+
 class PurchaseLoadingOverlay {
   static OverlayEntry? _entry;
   static final ValueNotifier<String> _titleNotifier =
@@ -15,8 +17,21 @@ class PurchaseLoadingOverlay {
     String title = 'Processing request',
   }) {
     _titleNotifier.value = title;
-    if (_entry != null) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    if (IosNativeBridge.isIos) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final primaryHex =
+          '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+      unawaited(
+        IosNativeBridge.showProcessingOverlay(
+          title: title,
+          primaryHex: primaryHex,
+          isDark: isDark,
+        ),
+      );
+      return;
+    }
+    if (_entry != null) return;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
 
@@ -31,6 +46,10 @@ class PurchaseLoadingOverlay {
   }
 
   static void hide() {
+    if (IosNativeBridge.isIos) {
+      unawaited(IosNativeBridge.hideProcessingOverlay());
+      return;
+    }
     _entry?.remove();
     _entry = null;
   }

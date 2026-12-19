@@ -311,6 +311,28 @@ class IosNativeBridge {
     }
   }
 
+  static Future<void> showProcessingOverlay({
+    required String title,
+    required String primaryHex,
+    bool isDark = false,
+  }) async {
+    if (!isIos) return;
+    try {
+      await _channel.invokeMethod('showProcessingOverlay', {
+        'title': title,
+        'primaryHex': primaryHex,
+        'isDark': isDark,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> hideProcessingOverlay() async {
+    if (!isIos) return;
+    try {
+      await _channel.invokeMethod('hideProcessingOverlay');
+    } catch (_) {}
+  }
+
   static Future<bool> showReceiptSheet({
     required String appName,
     required String title,

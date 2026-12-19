@@ -7,6 +7,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var nativeChannel: FlutterMethodChannel?
   private var isAppLockPresented = false
+  private var processingOverlayWindow: UIWindow?
 
   override func application(
     _ application: UIApplication,
@@ -268,6 +269,22 @@ import UIKit
           )
         }
 
+      case "showProcessingOverlay":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let title = args["title"] as? String ?? "Processing order"
+        let primaryHex = args["primaryHex"] as? String ?? "#1E64F8"
+        let isDark = args["isDark"] as? Bool ?? false
+        DispatchQueue.main.async {
+          self?.presentNativeProcessingOverlay(title: title, primaryHex: primaryHex, isDark: isDark)
+          result(true)
+        }
+
+      case "hideProcessingOverlay":
+        DispatchQueue.main.async {
+          self?.dismissNativeProcessingOverlay()
+          result(true)
+        }
+
       case "showReceiptSheet":
         let args = call.arguments as? [String: Any] ?? [:]
         let appName = args["appName"] as? String ?? "VTU"
@@ -298,6 +315,43 @@ import UIKit
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private func presentNativeProcessingOverlay(title: String, primaryHex: String, isDark: Bool) {
+    if processingOverlayWindow != nil { return }
+    guard let scene = UIApplication.shared.connectedScenes
+      .compactMap({ $0 as? UIWindowScene })
+      .first else { return }
+
+    let overlayWin = UIWindow(windowScene: scene)
+    overlayWin.windowLevel = .alert + 1
+    overlayWin.backgroundColor = .clear
+    let host = UIHostingController(
+      rootView: NativeProcessingOverlayView(
+        title: title,
+        accent: Color(hexString: primaryHex),
+        isDark: isDark
+      )
+    )
+    host.view.backgroundColor = .clear
+    overlayWin.rootViewController = host
+    overlayWin.alpha = 0
+    overlayWin.isHidden = false
+    processingOverlayWindow = overlayWin
+    UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut]) {
+      overlayWin.alpha = 1
+    }
+  }
+
+  private func dismissNativeProcessingOverlay() {
+    guard let win = processingOverlayWindow else { return }
+    processingOverlayWindow = nil
+    UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseIn], animations: {
+      win.alpha = 0
+    }, completion: { _ in
+      win.isHidden = true
+      win.rootViewController = nil
+    })
   }
 
   private func presentSwiftUIReceiptSheet(
@@ -6444,6 +6498,117 @@ struct NativeElectricityView: View {
               .font(.system(size: size * 0.44, weight: .bold))
               .foregroundColor(Color(hexString: "#EA580C"))
           )
+      }
+    }
+  }
+}
+
+
+// MARK: - Native SwiftUI Processing Order Overlay
+
+private struct NativeProcessingOverlayView: View {
+  let title: String
+  let accent: Color
+  let isDark: Bool
+
+  @State private var rotation: Double = 0
+  @State private var pulse: Bool = false
+  @State private var stepIndex: Int = 0
+
+  private let steps = [
+    "Validating request…",
+    "Connecting to provider…",
+    "Securing transaction…",
+    "Almost done…",
+  ]
+
+  private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
+
+  var body: some View {
+    ZStack {
+      Rectangle()
+        .fill(.ultraThinMaterial)
+        .overlay(Color.black.opacity(isDark ? 0.34 : 0.16))
+        .ignoresSafeArea()
+
+      VStack(spacing: 18) {
+        ZStack {
+          // Soft track ring
+          Circle()
+            .stroke(accent.opacity(isDark ? 0.22 : 0.14), lineWidth: 5)
+            .frame(width: 68, height: 68)
+
+          // Crisp rotating gradient arc
+          Circle()
+            .trim(from: 0.0, to: 0.72)
+            .stroke(
+              AngularGradient(
+                gradient: Gradient(colors: [
+                  accent.opacity(0.05),
+                  accent.opacity(0.6),
+                  accent,
+                ]),
+                center: .center
+              ),
+              style: StrokeStyle(lineWidth: 5, lineCap: .round)
+            )
+            .frame(width: 68, height: 68)
+            .rotationEffect(.degrees(rotation))
+
+          // Calm pulsing shield center
+          Circle()
+            .fill(accent.opacity(isDark ? 0.20 : 0.10))
+            .frame(width: 44, height: 44)
+            .scaleEffect(pulse ? 1.06 : 0.94)
+
+          Image(systemName: "lock.shield.fill")
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundColor(accent)
+            .scaleEffect(pulse ? 1.04 : 0.96)
+        }
+
+        VStack(spacing: 5) {
+          Text(title)
+            .font(.system(size: 17.5, weight: .bold, design: .rounded))
+            .foregroundColor(isDark ? .white : Color(hexString: "#0F172A"))
+            .multilineTextAlignment(.center)
+
+          Text(steps[stepIndex])
+            .font(.system(size: 13, weight: .medium, design: .rounded))
+            .foregroundColor(isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B"))
+            .id(stepIndex)
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
+        }
+      }
+      .padding(.horizontal, 30)
+      .padding(.vertical, 28)
+      .frame(width: 268)
+      .background(
+        RoundedRectangle(cornerRadius: 26, style: .continuous)
+          .fill(.regularMaterial)
+          .overlay(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+              .fill(isDark ? Color(hexString: "#172033").opacity(0.72) : Color.white.opacity(0.84))
+          )
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 26, style: .continuous)
+          .stroke(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.06), lineWidth: 1)
+      )
+      .shadow(color: .black.opacity(isDark ? 0.45 : 0.14), radius: 28, y: 12)
+    }
+    .preferredColorScheme(isDark ? .dark : .light)
+    .onAppear {
+      withAnimation(.linear(duration: 0.95).repeatForever(autoreverses: false)) {
+        rotation = 360
+      }
+      withAnimation(.easeInOut(duration: 1.15).repeatForever(autoreverses: true)) {
+        pulse = true
+      }
+    }
+    .onReceive(timer) { _ in
+      withAnimation(.easeInOut(duration: 0.3)) {
+        stepIndex = (stepIndex + 1) % steps.count
       }
     }
   }
