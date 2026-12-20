@@ -7,6 +7,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
+import '../screens/notification_center_screen.dart';
+import '../screens/promo_screen.dart';
 import '../state/session.dart';
 import '../widgets/interactive_notification_banner.dart';
 
@@ -136,6 +138,7 @@ class PushNotificationService {
           if (session != null && session.isAuthenticated) {
             session.refreshBalance();
           }
+          _handleNotificationNavigation(message.data);
         });
 
         // Handle initial notification if app was terminated
@@ -145,11 +148,29 @@ class PushNotificationService {
             if (session != null && session.isAuthenticated) {
               session.refreshBalance();
             }
+            Future.delayed(const Duration(milliseconds: 600), () {
+              _handleNotificationNavigation(message.data);
+            });
           }
         });
       }
     } catch (e) {
       debugPrint("Failed to initialize Firebase Messaging: $e");
+    }
+  }
+
+  static void _handleNotificationNavigation(Map<String, dynamic> data) {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    final type = (data['type'] ?? '').toString().toLowerCase().trim();
+    if (type == 'promo') {
+      nav.push(MaterialPageRoute(builder: (_) => const PromoScreen()));
+      return;
+    }
+    if (type == 'announcement' || type == 'broadcast' || type == 'notification') {
+      nav.push(
+        MaterialPageRoute(builder: (_) => const NotificationCenterScreen()),
+      );
     }
   }
 

@@ -43,6 +43,7 @@ import 'opay_fund_screen.dart';
 import 'referral_screen.dart';
 import '../services/agent_service.dart';
 import '../models/agent_models.dart';
+import '../models/app_notification.dart';
 
 
 class HomeScreen extends StatefulWidget {
@@ -83,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static bool _hasShownStartupPopup = false;
 
   Set<String> _dismissedAnnouncementIds = {};
+  Set<String> _readNotificationIds = {};
   int _activeAccountIndex = 0;
   String _activeToken = '';
   String _activeDashboardKey = '';
@@ -166,10 +168,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadDismissedAnnouncements() async {
     final prefs = await SharedPreferences.getInstance();
     final list = prefs.getStringList('dismissed_announcements') ?? [];
+    final readList = prefs.getStringList('notification_read_ids') ?? [];
     final dismissedVer = prefs.getString('dismissed_app_version') ?? '';
     if (mounted) {
       setState(() {
         _dismissedAnnouncementIds = list.toSet();
+        _readNotificationIds = readList.toSet();
         _dismissedVersionStr = dismissedVer;
       });
     }
@@ -1157,6 +1161,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    await _loadDismissedAnnouncements();
   }
 
   Future<void> _openAnnouncementLink(String rawLink) async {
@@ -1767,6 +1772,14 @@ class _HomeScreenState extends State<HomeScreen> {
           }(),
       ];
 
+      final unreadCount = (_announcements ?? const <Map<String, dynamic>>[])
+          .where((a) {
+            if (_isAnnouncementOutdatedUpdateNotice(a)) return false;
+            final id = AppNotification.fromBroadcast(a).id;
+            return !_readNotificationIds.contains(id);
+          })
+          .length;
+
       final payload = <String, dynamic>{
         'appName': AppConfig.appName,
         'appVersion': AppConfig.appVersion,
@@ -1776,7 +1789,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'initials': initials.isNotEmpty ? initials : 'U',
         'profileImageUrl': profileImageUrl ?? '',
         'roleBadge': roleBadge,
-        'unreadCount': 0,
+        'unreadCount': unreadCount,
         'balanceFormatted': '₦${_formatNaira(balance)}',
         'hideBalance': _hideBalance,
         'balanceDiffText': _showBalanceDiff
