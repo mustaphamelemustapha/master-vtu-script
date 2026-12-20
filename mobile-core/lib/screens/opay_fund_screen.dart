@@ -140,20 +140,23 @@ class _OpayFundScreenState extends State<OpayFundScreen> {
   }
 
   void _handleAction(String action, Map<String, dynamic> args) {
+    final inner = args['args'] is Map
+        ? Map<String, dynamic>.from(args['args'] as Map)
+        : args;
     switch (action) {
       case 'back':
       case 'done':
         Navigator.pop(context, _stage == 'success');
         break;
       case 'amountChanged':
-        final next = (args['amount'] ?? '').toString();
+        final next = (inner['amount'] ?? '').toString();
         setState(() {
           _amountText = next;
           _errorMessage = '';
         });
         break;
       case 'submit':
-        final rawAmt = (args['amount'] ?? '').toString();
+        final rawAmt = (inner['amount'] ?? '').toString();
         if (rawAmt.isNotEmpty) {
           _amountText = rawAmt;
         }
