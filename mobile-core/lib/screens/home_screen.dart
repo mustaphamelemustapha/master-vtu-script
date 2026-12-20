@@ -1791,6 +1791,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'enableCableTv': AppConfig.features.enableCableTv,
         'enableExamPins': AppConfig.features.enableExamPins,
         'enableReferrals': AppConfig.features.enableReferrals,
+        'enableOpayFund': AppConfig.features.enableOpayFund,
         'referralCode': referralCode,
         'updateBannerTitle': (session.optionalUpdateAvailable && !_dismissedUpdateBanner)
             ? 'New Update Available'

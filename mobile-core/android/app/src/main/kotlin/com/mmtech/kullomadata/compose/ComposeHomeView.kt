@@ -73,6 +73,7 @@ fun ComposeHomeScreen(
     val enableElectricity = payload["enableElectricity"] as? Boolean ?: true
     val enableCableTv = payload["enableCableTv"] as? Boolean ?: true
     val enableReferrals = payload["enableReferrals"] as? Boolean ?: true
+    val enableOpayFund = payload["enableOpayFund"] as? Boolean ?: true
 
     val roleSubtitle = when (roleBadge.uppercase()) {
         "DEV" -> "$appName Developer"
@@ -491,33 +492,35 @@ fun ComposeHomeScreen(
                                     }
                                 }
 
-                                SpringPressable(
-                                    onClick = { onAction("openOpayFund", emptyMap()) },
-                                    modifier = Modifier
-                                        .weight(0.95f)
-                                        .height(46.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF00C48C).copy(alpha = 0.10f)),
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
-                                        Row(
-                                            modifier = Modifier.fillMaxSize(),
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            OpayLogoMark(
-                                                size = 16.dp,
-                                                textColor = if (isDark) Color.White else Color(0xFF0E1B3A),
+                                if (enableOpayFund) {
+                                    SpringPressable(
+                                        onClick = { onAction("openOpayFund", emptyMap()) },
+                                        modifier = Modifier
+                                            .weight(0.95f)
+                                            .height(46.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF00C48C).copy(alpha = 0.10f)),
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                OpayLogoMark(
+                                                    size = 16.dp,
+                                                    textColor = if (isDark) Color.White else Color(0xFF0E1B3A),
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(top = 6.dp, end = 8.dp)
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accent),
                                             )
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(top = 6.dp, end = 8.dp)
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(accent),
-                                        )
                                     }
                                 }
                             }

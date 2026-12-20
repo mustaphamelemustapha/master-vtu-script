@@ -3117,6 +3117,7 @@ final class NativeHomeState: ObservableObject {
   @Published var enableCableTv: Bool = true
   @Published var enableExamPins: Bool = false
   @Published var enableReferrals: Bool = false
+  @Published var enableOpayFund: Bool = true
   @Published var referralCode: String = ""
 
   @Published var updateBannerTitle: String = ""
@@ -3227,6 +3228,7 @@ final class NativeHomeState: ObservableObject {
     if let v = dict["enableCableTv"] as? Bool { enableCableTv = v }
     if let v = dict["enableExamPins"] as? Bool { enableExamPins = v }
     if let v = dict["enableReferrals"] as? Bool { enableReferrals = v }
+    if let v = dict["enableOpayFund"] as? Bool { enableOpayFund = v }
     if let v = dict["referralCode"] as? String { referralCode = v }
 
     if let v = dict["updateBannerTitle"] as? String { updateBannerTitle = v }
@@ -3688,37 +3690,39 @@ struct NativeHomeView: View {
         }
         .buttonStyle(NativeSpringButtonStyle())
 
-        Button {
-          UIImpactFeedbackGenerator(style: .light).impactOccurred()
-          onAction("openOpayFund", [:])
-        } label: {
-          ZStack(alignment: .topTrailing) {
-            NativeOpayLogoMark(
-              ringSize: 16,
-              textColor: state.isDark ? .white : Color(hexString: "#0E1B3A")
-            )
-            .frame(maxWidth: .infinity)
-            .frame(height: 46)
-            .background(
-              state.isDark
-                ? Color.white.opacity(0.08)
-                : Color(hexString: "#00C48C").opacity(0.11)
-            )
-            .clipShape(Capsule())
-            .overlay(
-              Capsule().stroke(
-                Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
-                lineWidth: 1
+        if state.enableOpayFund {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("openOpayFund", [:])
+          } label: {
+            ZStack(alignment: .topTrailing) {
+              NativeOpayLogoMark(
+                ringSize: 16,
+                textColor: state.isDark ? .white : Color(hexString: "#0E1B3A")
               )
-            )
+              .frame(maxWidth: .infinity)
+              .frame(height: 46)
+              .background(
+                state.isDark
+                  ? Color.white.opacity(0.08)
+                  : Color(hexString: "#00C48C").opacity(0.11)
+              )
+              .clipShape(Capsule())
+              .overlay(
+                Capsule().stroke(
+                  Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
+                  lineWidth: 1
+                )
+              )
 
-            Circle()
-              .fill(state.accent)
-              .frame(width: 6, height: 6)
-              .offset(x: -7, y: 6)
+              Circle()
+                .fill(state.accent)
+                .frame(width: 6, height: 6)
+                .offset(x: -7, y: 6)
+            }
           }
+          .buttonStyle(NativeSpringButtonStyle())
         }
-        .buttonStyle(NativeSpringButtonStyle())
       }
     }
     .padding(18)
@@ -8883,6 +8887,7 @@ final class NativeServicesState: ObservableObject {
     if let v = dict["enableExamPins"] as? Bool { enableExamPins = v }
     if let v = dict["enableLeaderboard"] as? Bool { enableLeaderboard = v }
     if let v = dict["enableReferrals"] as? Bool { enableReferrals = v }
+    if let v = dict["enableOpayFund"] as? Bool { enableOpayFund = v }
   }
 }
 

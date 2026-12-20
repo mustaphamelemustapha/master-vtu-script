@@ -34,6 +34,7 @@ class BrandFeatures {
   final bool enablePromos;
   final bool enableAgentDashboard;
   final bool enableAppLock;
+  final bool enableOpayFund;
 
   const BrandFeatures({
     this.enableData = true,
@@ -47,6 +48,7 @@ class BrandFeatures {
     this.enablePromos = true,
     this.enableAgentDashboard = true,
     this.enableAppLock = true,
+    this.enableOpayFund = true,
   });
 
   factory BrandFeatures.fromJson(
@@ -70,6 +72,7 @@ class BrandFeatures {
       enablePromos: readBool('enable_promos', fallback.enablePromos),
       enableAgentDashboard: readBool('enable_agent_dashboard', fallback.enableAgentDashboard),
       enableAppLock: readBool('enable_app_lock', fallback.enableAppLock),
+      enableOpayFund: readBool('enable_opay_fund', fallback.enableOpayFund),
     );
   }
 }
