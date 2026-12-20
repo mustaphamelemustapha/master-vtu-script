@@ -8887,7 +8887,6 @@ final class NativeServicesState: ObservableObject {
     if let v = dict["enableExamPins"] as? Bool { enableExamPins = v }
     if let v = dict["enableLeaderboard"] as? Bool { enableLeaderboard = v }
     if let v = dict["enableReferrals"] as? Bool { enableReferrals = v }
-    if let v = dict["enableOpayFund"] as? Bool { enableOpayFund = v }
   }
 }
 
