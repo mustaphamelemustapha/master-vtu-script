@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import '../config.dart';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../services/transactions_service.dart';
 import '../state/session.dart';
 import '../theme/app_theme.dart';
 import '../theme/axis_tokens.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_history_view.dart';
@@ -1263,7 +1265,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.64);
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
 
@@ -1307,30 +1309,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
             'items': txPayload,
           };
 
+          void handleHistoryAction(String action, Map<String, dynamic> args) {
+            if (action == 'back') {
+              if (widget.isTab) {
+                widget.onBackToHome?.call();
+              } else {
+                Navigator.pop(context);
+              }
+            } else if (action == 'openReceipt') {
+              final idx = (args['index'] as num?)?.toInt() ?? -1;
+              if (idx >= 0 && idx < items.length) {
+                _openTxDetails(items[idx]);
+              }
+            }
+          }
+
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
             child: Scaffold(
               backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
               body: SafeArea(
                 bottom: false,
-                child: IosNativeHistoryView(
-                  payload: payload,
-                  onRefresh: _reload,
-                  onAction: (action, args) {
-                    if (action == 'back') {
-                      if (widget.isTab) {
-                        widget.onBackToHome?.call();
-                      } else {
-                        Navigator.pop(context);
-                      }
-                    } else if (action == 'openReceipt') {
-                      final idx = (args['index'] as num?)?.toInt() ?? -1;
-                      if (idx >= 0 && idx < items.length) {
-                        _openTxDetails(items[idx]);
-                      }
-                    }
-                  },
-                ),
+                child: IosNativeBridge.isIos
+                    ? IosNativeHistoryView(
+                        payload: payload,
+                        onRefresh: _reload,
+                        onAction: handleHistoryAction,
+                      )
+                    : AndroidNativeSubpage(
+                        viewType: 'com.vtu.native_android/history_view',
+                        payload: payload,
+                        onRefresh: _reload,
+                        onAction: handleHistoryAction,
+                      ),
               ),
             ),
           );

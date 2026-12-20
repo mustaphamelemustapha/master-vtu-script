@@ -10,6 +10,7 @@ import '../services/promo_service.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
 import '../utils/fast_route.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_subpage.dart';
@@ -132,7 +133,7 @@ class _PromoScreenState extends State<PromoScreen> {
     final primary = BrandConfig.current.primaryColor;
     final textTheme = Theme.of(context).textTheme;
 
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final hex = '#${primary.toARGB32().toRadixString(16).substring(2)}';
       final promoItems = _promos.map((up) {
         final pc = up.promoCode;
@@ -152,51 +153,62 @@ class _PromoScreenState extends State<PromoScreen> {
         };
       }).toList();
 
+      void handlePromoAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.of(context).maybePop();
+            break;
+          case 'claim':
+            _codeController.text = (args['code'] ?? '').toString();
+            _claimCode();
+            break;
+          case 'copy':
+            _copyToClipboard((args['code'] ?? '').toString());
+            break;
+          case 'use':
+            final code = (args['code'] ?? '').toString();
+            final matched = _promos.where((p) => p.promoCode.code == code).toList();
+            final net = (args['network'] ?? 'ALL').toString().toUpperCase();
+            if (net.contains('AIRTIME')) {
+              Navigator.of(context).push(FastRoute(page: const AirtimeScreen()));
+            } else {
+              Navigator.of(context).push(
+                FastRoute(
+                  page: DataScreen(
+                    initialPromo: matched.isNotEmpty ? matched.first : null,
+                  ),
+                ),
+              );
+            }
+            break;
+        }
+      }
+
+      final promoPayload = <String, dynamic>{
+        'isDark': isDark,
+        'primaryHex': hex,
+        'loading': _isLoading,
+        'claiming': _isClaiming,
+        'errorMessage': _errorText,
+        'successMessage': _successText,
+        'promos': promoItems,
+      };
+
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-        body: IosNativeSubpage(
-          viewType: 'com.vtu.native_ios/promos_view',
-          payload: {
-            'isDark': isDark,
-            'primaryHex': hex,
-            'loading': _isLoading,
-            'claiming': _isClaiming,
-            'errorMessage': _errorText,
-            'successMessage': _successText,
-            'promos': promoItems,
-          },
-          onRefresh: _fetchPromos,
-          onAction: (action, args) {
-            switch (action) {
-              case 'back':
-                Navigator.of(context).maybePop();
-                break;
-              case 'claim':
-                _codeController.text = (args['code'] ?? '').toString();
-                _claimCode();
-                break;
-              case 'copy':
-                _copyToClipboard((args['code'] ?? '').toString());
-                break;
-              case 'use':
-                final code = (args['code'] ?? '').toString();
-                final matched = _promos.where((p) => p.promoCode.code == code).toList();
-                final net = (args['network'] ?? 'ALL').toString().toUpperCase();
-                if (net.contains('AIRTIME')) {
-                  Navigator.of(context).push(FastRoute(page: const AirtimeScreen()));
-                } else {
-                  Navigator.of(context).push(
-                    FastRoute(
-                      page: DataScreen(
-                        initialPromo: matched.isNotEmpty ? matched.first : null,
-                      ),
-                    ),
-                  );
-                }
-                break;
-            }
-          },
-        ),
+        body: Platform.isIOS
+            ? IosNativeSubpage(
+                viewType: 'com.vtu.native_ios/promos_view',
+                payload: promoPayload,
+                onRefresh: _fetchPromos,
+                onAction: handlePromoAction,
+              )
+            : AndroidNativeSubpage(
+                viewType: 'com.vtu.native_android/promos_view',
+                payload: promoPayload,
+                onRefresh: _fetchPromos,
+                onAction: handlePromoAction,
+              ),
       );
     }
 

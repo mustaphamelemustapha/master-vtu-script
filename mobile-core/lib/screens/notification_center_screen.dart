@@ -12,6 +12,7 @@ import '../services/notifications_service.dart';
 import '../services/transactions_service.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/notification_row.dart';
@@ -943,7 +944,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
     final future = _future;
 
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
       return Scaffold(
@@ -980,56 +981,69 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
               _NotificationFilter.security => 'security',
             };
 
-            return IosNativeSubpage(
-              viewType: 'com.vtu.native_ios/notifications_view',
-              payload: {
-                'isDark': isDark,
-                'primaryHex': hex,
-                'loading': isLoading,
-                'filter': filterName,
-                'unreadCount': unreadCount,
-                'items': payloadItems,
-              },
-              onRefresh: () async {
-                final token = (context.read<SessionController>().token ?? '').trim();
-                if (token.isEmpty) return;
-                setState(() {
-                  _future = _loadInbox(token);
-                });
-                await _future;
-              },
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.of(context).maybePop();
-                    break;
-                  case 'filter':
-                    final f = (args['filter'] ?? 'all').toString();
-                    setState(() {
-                      _filter = switch (f) {
-                        'unread' => _NotificationFilter.unread,
-                        'broadcast' => _NotificationFilter.broadcast,
-                        'transaction' => _NotificationFilter.transactions,
-                        'wallet' => _NotificationFilter.wallet,
-                        'security' => _NotificationFilter.security,
-                        _ => _NotificationFilter.all,
-                      };
-                    });
-                    break;
-                  case 'markAllRead':
-                    _markAllRead(allItems);
-                    break;
-                  case 'openItem':
-                    final id = (args['id'] ?? '').toString();
-                    final match = allItems.where((x) => x.id == id).toList();
-                    if (match.isNotEmpty) {
-                      _markRead(match.first);
-                      _openRoute(match.first);
-                    }
-                    break;
-                }
-              },
-            );
+            Future<void> handleNotifRefresh() async {
+              final token = (context.read<SessionController>().token ?? '').trim();
+              if (token.isEmpty) return;
+              setState(() {
+                _future = _loadInbox(token);
+              });
+              await _future;
+            }
+
+            void handleNotifAction(String action, Map<String, dynamic> args) {
+              switch (action) {
+                case 'back':
+                  Navigator.of(context).maybePop();
+                  break;
+                case 'filter':
+                  final f = (args['filter'] ?? 'all').toString();
+                  setState(() {
+                    _filter = switch (f) {
+                      'unread' => _NotificationFilter.unread,
+                      'broadcast' => _NotificationFilter.broadcast,
+                      'transaction' => _NotificationFilter.transactions,
+                      'wallet' => _NotificationFilter.wallet,
+                      'security' => _NotificationFilter.security,
+                      _ => _NotificationFilter.all,
+                    };
+                  });
+                  break;
+                case 'markAllRead':
+                  _markAllRead(allItems);
+                  break;
+                case 'openItem':
+                  final id = (args['id'] ?? '').toString();
+                  final match = allItems.where((x) => x.id == id).toList();
+                  if (match.isNotEmpty) {
+                    _markRead(match.first);
+                    _openRoute(match.first);
+                  }
+                  break;
+              }
+            }
+
+            final notifPayload = <String, dynamic>{
+              'isDark': isDark,
+              'primaryHex': hex,
+              'loading': isLoading,
+              'filter': filterName,
+              'unreadCount': unreadCount,
+              'items': payloadItems,
+            };
+
+            return Platform.isIOS
+                ? IosNativeSubpage(
+                    viewType: 'com.vtu.native_ios/notifications_view',
+                    payload: notifPayload,
+                    onRefresh: handleNotifRefresh,
+                    onAction: handleNotifAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/notifications_view',
+                    payload: notifPayload,
+                    onRefresh: handleNotifRefresh,
+                    onAction: handleNotifAction,
+                  );
           },
         ),
       );

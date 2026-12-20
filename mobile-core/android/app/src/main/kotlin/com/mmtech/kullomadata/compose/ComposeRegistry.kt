@@ -62,5 +62,31 @@ object ComposeRegistry {
                 ComposeExamScreen(payload = payload, onAction = onAction)
             },
         )
+
+        // Phase 4: History, Senior Men Board, Notifications, Promos
+        registry.registerViewFactory(
+            "com.vtu.native_android/history_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/history_view") { payload, onAction, onRefresh ->
+                ComposeHistoryScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/leaderboard_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/leaderboard_view") { payload, onAction, onRefresh ->
+                ComposeLeaderboardScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/notifications_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/notifications_view") { payload, onAction, onRefresh ->
+                ComposeNotificationsScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/promos_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/promos_view") { payload, onAction, onRefresh ->
+                ComposePromosScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
     }
 }

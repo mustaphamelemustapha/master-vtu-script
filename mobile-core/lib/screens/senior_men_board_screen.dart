@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../state/session.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/leaderboard_service.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_leaderboard_view.dart';
@@ -325,7 +327,7 @@ class _SeniorMenBoardScreenState extends State<SeniorMenBoardScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final currentId = (_currentUser?['id'] is num)
@@ -360,15 +362,26 @@ class _SeniorMenBoardScreenState extends State<SeniorMenBoardScreen> {
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeLeaderboardView(
-              payload: payload,
-              onRefresh: _fetchData,
-              onAction: (action, args) {
-                if (action == 'back') {
-                  Navigator.pop(context);
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeLeaderboardView(
+                    payload: payload,
+                    onRefresh: _fetchData,
+                    onAction: (action, args) {
+                      if (action == 'back') {
+                        Navigator.pop(context);
+                      }
+                    },
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/leaderboard_view',
+                    payload: payload,
+                    onRefresh: _fetchData,
+                    onAction: (action, args) {
+                      if (action == 'back') {
+                        Navigator.pop(context);
+                      }
+                    },
+                  ),
           ),
         ),
       );
