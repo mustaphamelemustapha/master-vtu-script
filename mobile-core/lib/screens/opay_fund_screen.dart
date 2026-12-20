@@ -50,7 +50,7 @@ class _OpayFundScreenState extends State<OpayFundScreen> {
       final client = ApiClient(baseUrl: AppConfig.baseUrl, token: session.token);
       final res = await client.post('/wallet/fund', {
         'amount': amount,
-        'channels': ['opay'],
+        'channels': ['bank'],
         'callback_url': _callbackUrl,
       });
 
