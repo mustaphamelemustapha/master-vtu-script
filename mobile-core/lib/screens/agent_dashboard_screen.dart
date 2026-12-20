@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../utils/fast_route.dart';
@@ -7,6 +8,7 @@ import '../services/agent_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../models/agent_models.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_subpage.dart';
 import 'referral_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -192,7 +194,7 @@ class _AgentDashboardScreenState extends State<AgentDashboardScreen> with Single
     final textSecondary = isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
     final primaryColor = Theme.of(context).colorScheme.primary;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       String fmtMoney(double v) {
@@ -238,28 +240,51 @@ class _AgentDashboardScreenState extends State<AgentDashboardScreen> with Single
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeSubpage(
-              viewType: 'com.vtu.native_ios/agent_dashboard_view',
-              payload: payload,
-              onRefresh: _fetchData,
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'openReferrals':
-                    Navigator.push(context, FastRoute(page: const ReferralScreen()));
-                    break;
-                  case 'claimReward':
-                    final id = (args['campaignId'] as num?)?.toInt();
-                    if (id != null) {
-                      final match = _campaigns.where((c) => c.id == id).toList();
-                      if (match.isNotEmpty) _claimReward(match.first);
-                    }
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeSubpage(
+                    viewType: 'com.vtu.native_ios/agent_dashboard_view',
+                    payload: payload,
+                    onRefresh: _fetchData,
+                    onAction: (action, args) {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'openReferrals':
+                          Navigator.push(context, FastRoute(page: const ReferralScreen()));
+                          break;
+                        case 'claimReward':
+                          final id = (args['campaignId'] as num?)?.toInt();
+                          if (id != null) {
+                            final match = _campaigns.where((c) => c.id == id).toList();
+                            if (match.isNotEmpty) _claimReward(match.first);
+                          }
+                          break;
+                      }
+                    },
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/agent_dashboard_view',
+                    payload: payload,
+                    onRefresh: _fetchData,
+                    onAction: (action, args) {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'openReferrals':
+                          Navigator.push(context, FastRoute(page: const ReferralScreen()));
+                          break;
+                        case 'claimReward':
+                          final id = (args['campaignId'] as num?)?.toInt();
+                          if (id != null) {
+                            final match = _campaigns.where((c) => c.id == id).toList();
+                            if (match.isNotEmpty) _claimReward(match.first);
+                          }
+                          break;
+                      }
+                    },
+                  ),
           ),
         ),
       );

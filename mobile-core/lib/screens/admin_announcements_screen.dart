@@ -11,6 +11,7 @@ import '../config/brand_config.dart';
 import '../services/admin_service.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
@@ -185,7 +186,7 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
     final textMain = isDark ? Colors.white : const Color(0xFF0F172A);
     final textDim = isDark ? Colors.white70 : const Color(0xFF64748B);
 
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
       final items = _announcements.whereType<Map>().map((raw) {
         final m = raw.map((k, v) => MapEntry(k.toString(), v));
@@ -201,44 +202,55 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
         };
       }).toList();
 
+      final annPayload = <String, dynamic>{
+        'isDark': isDark,
+        'primaryHex': hex,
+        'loading': _isLoading,
+        'errorMessage': _error ?? '',
+        'items': items,
+      };
+
+      void handleAnnAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.of(context).maybePop();
+            break;
+          case 'create':
+            _openCreateAnnouncementSheet();
+            break;
+          case 'toggle':
+            final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
+            final current = args['current'] == true;
+            if (id > 0) _toggleActive(id, current);
+            break;
+          case 'edit':
+            final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
+            final match = _announcements.whereType<Map>().firstWhere(
+              (m) => (m['id'] is int ? m['id'] : int.tryParse('${m['id']}')) == id,
+              orElse: () => <dynamic, dynamic>{},
+            );
+            if (match.isNotEmpty) {
+              _openEditAnnouncementSheet(match.map((k, v) => MapEntry(k.toString(), v)));
+            }
+            break;
+        }
+      }
+
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-        body: IosNativeSubpage(
-          viewType: 'com.vtu.native_ios/admin_announcements_view',
-          payload: {
-            'isDark': isDark,
-            'primaryHex': hex,
-            'loading': _isLoading,
-            'errorMessage': _error ?? '',
-            'items': items,
-          },
-          onRefresh: _loadAnnouncements,
-          onAction: (action, args) {
-            switch (action) {
-              case 'back':
-                Navigator.of(context).maybePop();
-                break;
-              case 'create':
-                _openCreateAnnouncementSheet();
-                break;
-              case 'toggle':
-                final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
-                final current = args['current'] == true;
-                if (id > 0) _toggleActive(id, current);
-                break;
-              case 'edit':
-                final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
-                final match = _announcements.whereType<Map>().firstWhere(
-                  (m) => (m['id'] is int ? m['id'] : int.tryParse('${m['id']}')) == id,
-                  orElse: () => <dynamic, dynamic>{},
-                );
-                if (match.isNotEmpty) {
-                  _openEditAnnouncementSheet(match.map((k, v) => MapEntry(k.toString(), v)));
-                }
-                break;
-            }
-          },
-        ),
+        body: Platform.isIOS
+            ? IosNativeSubpage(
+                viewType: 'com.vtu.native_ios/admin_announcements_view',
+                payload: annPayload,
+                onRefresh: _loadAnnouncements,
+                onAction: handleAnnAction,
+              )
+            : AndroidNativeSubpage(
+                viewType: 'com.vtu.native_android/admin_announcements_view',
+                payload: annPayload,
+                onRefresh: _loadAnnouncements,
+                onAction: handleAnnAction,
+              ),
       );
     }
 

@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import '../config.dart';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../state/session.dart';
 import '../services/biometric_service.dart';
 import '../services/ios_native_bridge.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_subpage.dart';
@@ -229,7 +231,7 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
     final isAppLockEnabled = session.securityPreference == 'max';
     final primaryColor = theme.colorScheme.primary;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final payload = <String, dynamic>{
@@ -246,28 +248,51 @@ class _LockscreenSettingsScreenState extends State<LockscreenSettingsScreen> {
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeSubpage(
-              viewType: 'com.vtu.native_ios/lockscreen_view',
-              payload: payload,
-              onAction: (action, args) async {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'toggleAppLock':
-                    await _toggleBiometric(args['enabled'] == true);
-                    break;
-                  case 'toggleTxAuth':
-                    final next = args['enabled'] == true;
-                    await BiometricService.setTransactionAuthEnabled(next);
-                    if (mounted) setState(() => _txAuthEnabled = next);
-                    break;
-                  case 'managePin':
-                    Navigator.push(context, FastRoute(page: const ChangePinScreen()));
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeSubpage(
+                    viewType: 'com.vtu.native_ios/lockscreen_view',
+                    payload: payload,
+                    onAction: (action, args) async {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'toggleAppLock':
+                          await _toggleBiometric(args['enabled'] == true);
+                          break;
+                        case 'toggleTxAuth':
+                          final next = args['enabled'] == true;
+                          await BiometricService.setTransactionAuthEnabled(next);
+                          if (mounted) setState(() => _txAuthEnabled = next);
+                          break;
+                        case 'managePin':
+                          Navigator.push(context, FastRoute(page: const ChangePinScreen()));
+                          break;
+                      }
+                    },
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/lockscreen_view',
+                    payload: payload,
+                    onAction: (action, args) async {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'toggleAppLock':
+                          await _toggleBiometric(args['enabled'] == true);
+                          break;
+                        case 'toggleTxAuth':
+                          final next = args['enabled'] == true;
+                          await BiometricService.setTransactionAuthEnabled(next);
+                          if (mounted) setState(() => _txAuthEnabled = next);
+                          break;
+                        case 'managePin':
+                          Navigator.push(context, FastRoute(page: const ChangePinScreen()));
+                          break;
+                      }
+                    },
+                  ),
           ),
         ),
       );

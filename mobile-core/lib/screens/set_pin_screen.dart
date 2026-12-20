@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../config/brand_config.dart';
 import '../services/transaction_pin_service.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/state_select_sheet.dart';
@@ -122,26 +123,35 @@ class _SetPinScreenState extends State<SetPinScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      final setPinPayload = <String, dynamic>{
+        'isDark': isDark,
+        'primaryHex': hex,
+        'saving': _loading,
+        'errorMessage': _errorMessage ?? '',
+      };
+      void handleSetPinAction(String action, Map<String, dynamic> args) {
+        if (action == 'submit') {
+          _pinCtrl.text = (args['pin'] ?? '').toString();
+          _confirmPinCtrl.text = (args['confirm'] ?? '').toString();
+          _handleSetPin();
+        }
+      }
+
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-        body: IosNativeSubpage(
-          viewType: 'com.vtu.native_ios/set_pin_view',
-          payload: {
-            'isDark': isDark,
-            'primaryHex': hex,
-            'saving': _loading,
-            'errorMessage': _errorMessage ?? '',
-          },
-          onAction: (action, args) {
-            if (action == 'submit') {
-              _pinCtrl.text = (args['pin'] ?? '').toString();
-              _confirmPinCtrl.text = (args['confirm'] ?? '').toString();
-              _handleSetPin();
-            }
-          },
-        ),
+        body: Platform.isIOS
+            ? IosNativeSubpage(
+                viewType: 'com.vtu.native_ios/set_pin_view',
+                payload: setPinPayload,
+                onAction: handleSetPinAction,
+              )
+            : AndroidNativeSubpage(
+                viewType: 'com.vtu.native_android/set_pin_view',
+                payload: setPinPayload,
+                onAction: handleSetPinAction,
+              ),
       );
     }
 

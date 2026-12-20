@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import '../config.dart';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../services/ios_native_bridge.dart';
 import '../services/referral_service.dart';
 import '../services/dashboard_snapshot_cache.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/service_shell.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -167,7 +169,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
     final rewardedReferrals = (data?['rewarded_referrals'] ?? 0).toString();
     final totalEarned = _money(data?['total_earned']);
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final friends = items.whereType<Map>().map((raw) {
@@ -198,23 +200,41 @@ class _ReferralScreenState extends State<ReferralScreen> {
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeSubpage(
-              viewType: 'com.vtu.native_ios/referral_view',
-              payload: payload,
-              onAction: (action, _) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'copyCode':
-                    if (referralCode != '—') _copyCode(referralCode);
-                    break;
-                  case 'shareInvite':
-                    if (data != null) _shareInvite(data);
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeSubpage(
+                    viewType: 'com.vtu.native_ios/referral_view',
+                    payload: payload,
+                    onAction: (action, _) {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'copyCode':
+                          if (referralCode != '—') _copyCode(referralCode);
+                          break;
+                        case 'shareInvite':
+                          if (data != null) _shareInvite(data);
+                          break;
+                      }
+                    },
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/referral_view',
+                    payload: payload,
+                    onAction: (action, _) {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'copyCode':
+                          if (referralCode != '—') _copyCode(referralCode);
+                          break;
+                        case 'shareInvite':
+                          if (data != null) _shareInvite(data);
+                          break;
+                      }
+                    },
+                  ),
           ),
         ),
       );

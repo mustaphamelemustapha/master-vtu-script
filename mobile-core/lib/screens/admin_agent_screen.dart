@@ -6,6 +6,7 @@ import '../config/brand_config.dart';
 import '../services/admin_service.dart';
 import '../models/agent_models.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
@@ -277,7 +278,7 @@ class _AdminAgentScreenState extends State<AdminAgentScreen> with SingleTickerPr
     final textDim = isDark ? Colors.white70 : const Color(0xFF64748B);
     final primaryColor = Theme.of(context).colorScheme.primary;
 
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
       final campaignItems = _campaigns.map((c) => <String, dynamic>{
         'id': c.id,
@@ -296,71 +297,84 @@ class _AdminAgentScreenState extends State<AdminAgentScreen> with SingleTickerPr
         };
       }).toList();
 
+      final agentPayload = <String, dynamic>{
+        'isDark': isDark,
+        'primaryHex': hex,
+        'tab': _iosTab,
+        'campaignsLoading': _campaignsLoading,
+        'agentsLoading': _agentsLoading,
+        'campaignsError': _campaignsError ?? '',
+        'agentsError': _agentsError ?? '',
+        'campaigns': campaignItems,
+        'agents': agentItems,
+      };
+
+      Future<void> handleAdminAgentRefresh() async {
+        await Future.wait([
+          _loadCampaigns(),
+          _loadAgents(query: _searchCtrl.text),
+        ]);
+      }
+
+      void handleAdminAgentAction(String action, Map<String, dynamic> args) {
+        final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
+        switch (action) {
+          case 'back':
+            Navigator.of(context).maybePop();
+            break;
+          case 'tab':
+            setState(() => _iosTab = (args['tab'] is int) ? args['tab'] as int : 0);
+            break;
+          case 'search':
+            final q = (args['query'] ?? '').toString();
+            _searchCtrl.text = q;
+            _loadAgents(query: q);
+            break;
+          case 'createCampaign':
+            _openCreateCampaignSheet();
+            break;
+          case 'toggleCampaign':
+            final c = _campaigns.where((x) => x.id == id).toList();
+            if (c.isNotEmpty) _toggleCampaignActive(c.first);
+            break;
+          case 'editCampaign':
+            final c = _campaigns.where((x) => x.id == id).toList();
+            if (c.isNotEmpty) _openEditCampaignSheet(c.first);
+            break;
+          case 'deleteCampaign':
+            final c = _campaigns.where((x) => x.id == id).toList();
+            if (c.isNotEmpty) _deleteCampaign(c.first);
+            break;
+          case 'overrideAgent':
+            final a = _agents.where((x) => x.id == id).toList();
+            if (a.isNotEmpty) _openOverrideStatsSheet(a.first);
+            break;
+          case 'rewardAgent':
+            final a = _agents.where((x) => x.id == id).toList();
+            if (a.isNotEmpty) _openManualRewardSheet(a.first);
+            break;
+          case 'historyAgent':
+            final a = _agents.where((x) => x.id == id).toList();
+            if (a.isNotEmpty) _openRewardsHistorySheet(a.first);
+            break;
+        }
+      }
+
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-        body: IosNativeSubpage(
-          viewType: 'com.vtu.native_ios/admin_agents_view',
-          payload: {
-            'isDark': isDark,
-            'primaryHex': hex,
-            'tab': _iosTab,
-            'campaignsLoading': _campaignsLoading,
-            'agentsLoading': _agentsLoading,
-            'campaignsError': _campaignsError ?? '',
-            'agentsError': _agentsError ?? '',
-            'campaigns': campaignItems,
-            'agents': agentItems,
-          },
-          onRefresh: () async {
-            await Future.wait([
-              _loadCampaigns(),
-              _loadAgents(query: _searchCtrl.text),
-            ]);
-          },
-          onAction: (action, args) {
-            final id = (args['id'] is int) ? args['id'] as int : int.tryParse('${args['id']}') ?? 0;
-            switch (action) {
-              case 'back':
-                Navigator.of(context).maybePop();
-                break;
-              case 'tab':
-                setState(() => _iosTab = (args['tab'] is int) ? args['tab'] as int : 0);
-                break;
-              case 'search':
-                final q = (args['query'] ?? '').toString();
-                _searchCtrl.text = q;
-                _loadAgents(query: q);
-                break;
-              case 'createCampaign':
-                _openCreateCampaignSheet();
-                break;
-              case 'toggleCampaign':
-                final c = _campaigns.where((x) => x.id == id).toList();
-                if (c.isNotEmpty) _toggleCampaignActive(c.first);
-                break;
-              case 'editCampaign':
-                final c = _campaigns.where((x) => x.id == id).toList();
-                if (c.isNotEmpty) _openEditCampaignSheet(c.first);
-                break;
-              case 'deleteCampaign':
-                final c = _campaigns.where((x) => x.id == id).toList();
-                if (c.isNotEmpty) _deleteCampaign(c.first);
-                break;
-              case 'overrideAgent':
-                final a = _agents.where((x) => x.id == id).toList();
-                if (a.isNotEmpty) _openOverrideStatsSheet(a.first);
-                break;
-              case 'rewardAgent':
-                final a = _agents.where((x) => x.id == id).toList();
-                if (a.isNotEmpty) _openManualRewardSheet(a.first);
-                break;
-              case 'historyAgent':
-                final a = _agents.where((x) => x.id == id).toList();
-                if (a.isNotEmpty) _openRewardsHistorySheet(a.first);
-                break;
-            }
-          },
-        ),
+        body: Platform.isIOS
+            ? IosNativeSubpage(
+                viewType: 'com.vtu.native_ios/admin_agents_view',
+                payload: agentPayload,
+                onRefresh: handleAdminAgentRefresh,
+                onAction: handleAdminAgentAction,
+              )
+            : AndroidNativeSubpage(
+                viewType: 'com.vtu.native_android/admin_agents_view',
+                payload: agentPayload,
+                onRefresh: handleAdminAgentRefresh,
+                onAction: handleAdminAgentAction,
+              ),
       );
     }
 

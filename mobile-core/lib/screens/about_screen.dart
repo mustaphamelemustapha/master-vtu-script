@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import '../config.dart';
 
 import 'package:flutter/material.dart';
@@ -6,8 +7,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/ios_native_bridge.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/ios_native_subpage.dart';
+import '../widgets/support_sheet.dart';
 
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
@@ -54,7 +57,7 @@ class _AboutScreenState extends State<AboutScreen> {
     final textDim = isDark ? Colors.white70 : const Color(0xFF64748B);
     final cardBg = isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : Colors.white;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final payload = <String, dynamic>{
@@ -71,31 +74,52 @@ class _AboutScreenState extends State<AboutScreen> {
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeSubpage(
-              viewType: 'com.vtu.native_ios/about_view',
-              payload: payload,
-              onAction: (action, _) async {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'privacy':
-                    await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'terms':
-                    await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'support':
-                    await IosNativeBridge.showSupportSheet(
-                      appName: AppConfig.appName,
-                      whatsapp: AppConfig.supportWhatsApp,
-                      email: AppConfig.supportEmail,
-                      phone: AppConfig.supportPhone,
-                    );
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeSubpage(
+                    viewType: 'com.vtu.native_ios/about_view',
+                    payload: payload,
+                    onAction: (action, _) async {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'privacy':
+                          await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
+                          break;
+                        case 'terms':
+                          await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
+                          break;
+                        case 'support':
+                          await IosNativeBridge.showSupportSheet(
+                            appName: AppConfig.appName,
+                            whatsapp: AppConfig.supportWhatsApp,
+                            email: AppConfig.supportEmail,
+                            phone: AppConfig.supportPhone,
+                          );
+                          break;
+                      }
+                    },
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/about_view',
+                    payload: payload,
+                    onAction: (action, _) async {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'privacy':
+                          await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
+                          break;
+                        case 'terms':
+                          await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
+                          break;
+                        case 'support':
+                          SupportSheet.show(context);
+                          break;
+                      }
+                    },
+                  ),
           ),
         ),
       );

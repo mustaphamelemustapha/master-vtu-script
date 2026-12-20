@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/password_service.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
@@ -414,47 +415,56 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Widget
     theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      final fpPayload = <String, dynamic>{
+        'isDark': isDark,
+        'primaryHex': hex,
+        'step': _step,
+        'loading': _loading,
+        'sendingOtp': _sendingOtp,
+        'maskedEmail': _maskedEmail ?? '',
+        'countdown': _countdown,
+        'errorMessage': _error ?? '',
+        'pastedOtp': _otpCtrl.text,
+      };
+      void handleFpAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.of(context).pop();
+            break;
+          case 'pasteOtp':
+            _pasteFromClipboard();
+            break;
+          case 'resendOtp':
+            _handleRequestOTP();
+            break;
+          case 'verifyOtp':
+            final code = (args['otp'] ?? '').toString();
+            _otpCtrl.text = code;
+            _handleVerifyOTP();
+            break;
+          case 'resetPassword':
+            _passCtrl.text = (args['newPassword'] ?? '').toString();
+            _confirmPassCtrl.text = (args['confirm'] ?? '').toString();
+            _handleUpdatePassword();
+            break;
+        }
+      }
+
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-        body: IosNativeSubpage(
-          viewType: 'com.vtu.native_ios/forgot_password_view',
-          payload: {
-            'isDark': isDark,
-            'primaryHex': hex,
-            'step': _step,
-            'loading': _loading,
-            'sendingOtp': _sendingOtp,
-            'maskedEmail': _maskedEmail ?? '',
-            'countdown': _countdown,
-            'errorMessage': _error ?? '',
-            'pastedOtp': _otpCtrl.text,
-          },
-          onAction: (action, args) {
-            switch (action) {
-              case 'back':
-                Navigator.of(context).pop();
-                break;
-              case 'pasteOtp':
-                _pasteFromClipboard();
-                break;
-              case 'resendOtp':
-                _handleRequestOTP();
-                break;
-              case 'verifyOtp':
-                final code = (args['otp'] ?? '').toString();
-                _otpCtrl.text = code;
-                _handleVerifyOTP();
-                break;
-              case 'resetPassword':
-                _passCtrl.text = (args['newPassword'] ?? '').toString();
-                _confirmPassCtrl.text = (args['confirm'] ?? '').toString();
-                _handleUpdatePassword();
-                break;
-            }
-          },
-        ),
+        body: Platform.isIOS
+            ? IosNativeSubpage(
+                viewType: 'com.vtu.native_ios/forgot_password_view',
+                payload: fpPayload,
+                onAction: handleFpAction,
+              )
+            : AndroidNativeSubpage(
+                viewType: 'com.vtu.native_android/forgot_password_view',
+                payload: fpPayload,
+                onAction: handleFpAction,
+              ),
       );
     }
 

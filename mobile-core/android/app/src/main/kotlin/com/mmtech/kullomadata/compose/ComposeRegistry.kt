@@ -88,5 +88,91 @@ object ComposeRegistry {
                 ComposePromosScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
             },
         )
+
+        // Phase 5: Profile, Sub-pages, Auth/PIN, Admin Screens
+        registry.registerViewFactory(
+            "com.vtu.native_android/profile_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/profile_view") { payload, onAction, _ ->
+                ComposeProfileScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/agent_dashboard_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/agent_dashboard_view") { payload, onAction, _ ->
+                ComposeAgentDashboardScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/personal_info_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/personal_info_view") { payload, onAction, _ ->
+                ComposePersonalInfoScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/lockscreen_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/lockscreen_view") { payload, onAction, _ ->
+                ComposeLockscreenScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/security_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/security_view") { payload, onAction, _ ->
+                ComposeSecurityScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/about_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/about_view") { payload, onAction, _ ->
+                ComposeAboutScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/referral_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/referral_view") { payload, onAction, _ ->
+                ComposeReferralScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/change_pin_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/change_pin_view") { payload, onAction, _ ->
+                ComposeChangePinScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/change_password_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/change_password_view") { payload, onAction, _ ->
+                ComposeChangePasswordScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/forgot_password_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/forgot_password_view") { payload, onAction, _ ->
+                ComposeForgotPasswordScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/set_pin_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/set_pin_view") { payload, onAction, _ ->
+                ComposeSetPinScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/admin_promo_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/admin_promo_view") { payload, onAction, _ ->
+                ComposeAdminPromoScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/admin_announcements_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/admin_announcements_view") { payload, onAction, onRefresh ->
+                ComposeAdminAnnouncementsScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/admin_agents_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/admin_agents_view") { payload, onAction, onRefresh ->
+                ComposeAdminAgentsScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
     }
 }

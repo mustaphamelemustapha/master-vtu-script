@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/auth_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/ios_native_subpage.dart';
@@ -159,7 +160,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final payload = <String, dynamic>{
@@ -179,29 +180,53 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeSubpage(
-              viewType: 'com.vtu.native_ios/personal_info_view',
-              payload: payload,
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'pickImage':
-                    _pickAndUploadImage();
-                    break;
-                  case 'nameChanged':
-                    _fullNameCtrl.text = (args['fullName'] ?? '').toString();
-                    break;
-                  case 'selectState':
-                    _openStateSelector();
-                    break;
-                  case 'save':
-                    _saveChanges();
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeSubpage(
+                    viewType: 'com.vtu.native_ios/personal_info_view',
+                    payload: payload,
+                    onAction: (action, args) {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'pickImage':
+                          _pickAndUploadImage();
+                          break;
+                        case 'nameChanged':
+                          _fullNameCtrl.text = (args['fullName'] ?? '').toString();
+                          break;
+                        case 'selectState':
+                          _openStateSelector();
+                          break;
+                        case 'save':
+                          _saveChanges();
+                          break;
+                      }
+                    },
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/personal_info_view',
+                    payload: payload,
+                    onAction: (action, args) {
+                      switch (action) {
+                        case 'back':
+                          Navigator.pop(context);
+                          break;
+                        case 'pickImage':
+                          _pickAndUploadImage();
+                          break;
+                        case 'nameChanged':
+                          _fullNameCtrl.text = (args['fullName'] ?? '').toString();
+                          break;
+                        case 'selectState':
+                          _openStateSelector();
+                          break;
+                        case 'save':
+                          _saveChanges();
+                          break;
+                      }
+                    },
+                  ),
           ),
         ),
       );

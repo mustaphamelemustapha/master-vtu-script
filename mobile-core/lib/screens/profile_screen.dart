@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import '../config.dart';
 import '../config/brand_config.dart';
 
@@ -11,7 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_client.dart';
 import '../services/ios_native_bridge.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_profile_view.dart';
+import '../widgets/support_sheet.dart';
 import '../services/auth_service.dart';
 import '../state/session.dart';
 import '../state/theme_controller.dart';
@@ -871,7 +874,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final userState = (user['state'] ?? '').toString().trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final email = (user['email'] ?? user['phone_number'] ?? user['phone'] ?? '').toString().trim();
@@ -900,100 +903,112 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'enableAppLock': AppConfig.features.enableAppLock,
       };
 
+      Future<void> handleProfileAction(String action, Map<String, dynamic> args) async {
+        switch (action) {
+          case 'adminAnnouncements':
+            Navigator.push(context, FastRoute(page: const AdminAnnouncementsScreen()));
+            break;
+          case 'adminAgents':
+            Navigator.push(context, FastRoute(page: const AdminAgentScreen()));
+            break;
+          case 'adminPromos':
+            Navigator.push(context, FastRoute(page: const AdminPromoScreen()));
+            break;
+          case 'agentDashboard':
+            Navigator.push(context, FastRoute(page: const AgentDashboardScreen()));
+            break;
+          case 'appearance':
+            ThemePickerSheet.show(context);
+            break;
+          case 'personalInfo':
+            Navigator.push(context, FastRoute(page: const PersonalInfoScreen()));
+            break;
+          case 'leaderboard':
+            Navigator.push(context, FastRoute(page: const SeniorMenBoardScreen()));
+            break;
+          case 'togglePush':
+            final enabled = args['enabled'] == true;
+            _togglePushPreference(enabled);
+            break;
+          case 'lockscreen':
+            Navigator.push(context, FastRoute(page: const LockscreenSettingsScreen()));
+            break;
+          case 'security':
+            Navigator.push(context, FastRoute(page: const SecurityScreen()));
+            break;
+          case 'about':
+            Navigator.push(context, FastRoute(page: const AboutScreen()));
+            break;
+          case 'privacy':
+            await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
+            break;
+          case 'terms':
+            await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
+            break;
+          case 'help':
+            if (IosNativeBridge.isIos) {
+              await IosNativeBridge.showSupportSheet(
+                appName: AppConfig.appName,
+                whatsapp: session.supportWhatsApp.isNotEmpty
+                    ? session.supportWhatsApp
+                    : AppConfig.supportWhatsApp,
+                email: session.supportEmail.isNotEmpty
+                    ? session.supportEmail
+                    : AppConfig.supportEmail,
+                phone: session.supportPhone.isNotEmpty
+                    ? session.supportPhone
+                    : AppConfig.supportPhone,
+              );
+            } else {
+              SupportSheet.show(context);
+            }
+            break;
+          case 'whatsappChannel':
+            final url = session.whatsappChannelUrl.isNotEmpty
+                ? session.whatsappChannelUrl
+                : AppConfig.whatsappChannelUrl;
+            await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+            break;
+          case 'instagram':
+            final url = session.instagramUrl.isNotEmpty
+                ? session.instagramUrl
+                : 'https://www.instagram.com/kullomadata.com?igsh=enNtb255MXpuemJ3&utm_source=qr';
+            await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+            break;
+          case 'tiktok':
+            final url = session.tiktokUrl.isNotEmpty
+                ? session.tiktokUrl
+                : 'https://www.tiktok.com/@${AppConfig.prefixName}';
+            await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+            break;
+          case 'deleteAccount':
+            _showDeleteAccountSheet();
+            break;
+          case 'signOut':
+            await session.logout();
+            if (!context.mounted) return;
+            Navigator.of(context, rootNavigator: true)
+                .pushNamedAndRemoveUntil(WelcomeScreen.route, (_) => false);
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeProfileView(
-              payload: payload,
-              onAction: (action, args) async {
-                switch (action) {
-                  case 'adminAnnouncements':
-                    Navigator.push(context, FastRoute(page: const AdminAnnouncementsScreen()));
-                    break;
-                  case 'adminAgents':
-                    Navigator.push(context, FastRoute(page: const AdminAgentScreen()));
-                    break;
-                  case 'adminPromos':
-                    Navigator.push(context, FastRoute(page: const AdminPromoScreen()));
-                    break;
-                  case 'agentDashboard':
-                    Navigator.push(context, FastRoute(page: const AgentDashboardScreen()));
-                    break;
-                  case 'appearance':
-                    ThemePickerSheet.show(context);
-                    break;
-                  case 'personalInfo':
-                    Navigator.push(context, FastRoute(page: const PersonalInfoScreen()));
-                    break;
-                  case 'leaderboard':
-                    Navigator.push(context, FastRoute(page: const SeniorMenBoardScreen()));
-                    break;
-                  case 'togglePush':
-                    final enabled = args['enabled'] == true;
-                    _togglePushPreference(enabled);
-                    break;
-                  case 'lockscreen':
-                    Navigator.push(context, FastRoute(page: const LockscreenSettingsScreen()));
-                    break;
-                  case 'security':
-                    Navigator.push(context, FastRoute(page: const SecurityScreen()));
-                    break;
-                  case 'about':
-                    Navigator.push(context, FastRoute(page: const AboutScreen()));
-                    break;
-                  case 'privacy':
-                    await launchUrl(Uri.parse(AppConfig.privacyUrl), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'terms':
-                    await launchUrl(Uri.parse(AppConfig.termsUrl), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'help':
-                    await IosNativeBridge.showSupportSheet(
-                      appName: AppConfig.appName,
-                      whatsapp: session.supportWhatsApp.isNotEmpty
-                          ? session.supportWhatsApp
-                          : AppConfig.supportWhatsApp,
-                      email: session.supportEmail.isNotEmpty
-                          ? session.supportEmail
-                          : AppConfig.supportEmail,
-                      phone: session.supportPhone.isNotEmpty
-                          ? session.supportPhone
-                          : AppConfig.supportPhone,
-                    );
-                    break;
-                  case 'whatsappChannel':
-                    final url = session.whatsappChannelUrl.isNotEmpty
-                        ? session.whatsappChannelUrl
-                        : AppConfig.whatsappChannelUrl;
-                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'instagram':
-                    final url = session.instagramUrl.isNotEmpty
-                        ? session.instagramUrl
-                        : 'https://www.instagram.com/kullomadata.com?igsh=enNtb255MXpuemJ3&utm_source=qr';
-                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'tiktok':
-                    final url = session.tiktokUrl.isNotEmpty
-                        ? session.tiktokUrl
-                        : 'https://www.tiktok.com/@${AppConfig.prefixName}';
-                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-                    break;
-                  case 'deleteAccount':
-                    _showDeleteAccountSheet();
-                    break;
-                  case 'signOut':
-                    await session.logout();
-                    if (!context.mounted) return;
-                    Navigator.of(context, rootNavigator: true)
-                        .pushNamedAndRemoveUntil(WelcomeScreen.route, (_) => false);
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeProfileView(
+                    payload: payload,
+                    onAction: handleProfileAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/profile_view',
+                    payload: payload,
+                    onAction: handleProfileAction,
+                  ),
           ),
         ),
       );

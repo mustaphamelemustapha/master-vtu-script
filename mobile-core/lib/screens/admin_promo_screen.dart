@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../config/brand_config.dart';
 import '../services/admin_service.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_subpage.dart';
 import '../widgets/primary_button.dart';
 
@@ -128,40 +129,49 @@ class _AdminPromoScreenState extends State<AdminPromoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (Platform.isIOS) {
+    if (Platform.isIOS || Platform.isAndroid) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final hex = '#${BrandConfig.current.primaryColor.toARGB32().toRadixString(16).substring(2)}';
+      final promoPayload = <String, dynamic>{
+        'isDark': isDark,
+        'primaryHex': hex,
+        'saving': _isLoading,
+        'errorMessage': '',
+      };
+      void handleAdminPromoAction(String action, Map<String, dynamic> args) {
+        if (action == 'back') {
+          Navigator.of(context).maybePop();
+          return;
+        }
+        if (action == 'submit') {
+          _codeCtrl.text = (args['code'] ?? '').toString();
+          _descCtrl.text = (args['description'] ?? '').toString();
+          _discountCtrl.text = (args['discount'] ?? '').toString();
+          _isPercentage = args['isPercentage'] == true;
+          _isFixedPrice = args['isFixedPrice'] == true;
+          _maxUsesUserCtrl.text = (args['maxUsesUser'] ?? '1').toString();
+          _maxUsesTotalCtrl.text = (args['maxUsesTotal'] ?? '100').toString();
+          _applicableNetwork = (args['network'] ?? 'ALL').toString();
+          _applicablePlanSizeCtrl.text = (args['planSize'] ?? 'ALL').toString();
+          _targetAudience = (args['audience'] ?? 'ALL').toString();
+          _isActive = args['isActive'] != false;
+          _createPromoDirect();
+        }
+      }
+
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-        body: IosNativeSubpage(
-          viewType: 'com.vtu.native_ios/admin_promo_view',
-          payload: {
-            'isDark': isDark,
-            'primaryHex': hex,
-            'saving': _isLoading,
-            'errorMessage': '',
-          },
-          onAction: (action, args) {
-            if (action == 'back') {
-              Navigator.of(context).maybePop();
-              return;
-            }
-            if (action == 'submit') {
-              _codeCtrl.text = (args['code'] ?? '').toString();
-              _descCtrl.text = (args['description'] ?? '').toString();
-              _discountCtrl.text = (args['discount'] ?? '').toString();
-              _isPercentage = args['isPercentage'] == true;
-              _isFixedPrice = args['isFixedPrice'] == true;
-              _maxUsesUserCtrl.text = (args['maxUsesUser'] ?? '1').toString();
-              _maxUsesTotalCtrl.text = (args['maxUsesTotal'] ?? '100').toString();
-              _applicableNetwork = (args['network'] ?? 'ALL').toString();
-              _applicablePlanSizeCtrl.text = (args['planSize'] ?? 'ALL').toString();
-              _targetAudience = (args['audience'] ?? 'ALL').toString();
-              _isActive = args['isActive'] != false;
-              _createPromoDirect();
-            }
-          },
-        ),
+        body: Platform.isIOS
+            ? IosNativeSubpage(
+                viewType: 'com.vtu.native_ios/admin_promo_view',
+                payload: promoPayload,
+                onAction: handleAdminPromoAction,
+              )
+            : AndroidNativeSubpage(
+                viewType: 'com.vtu.native_android/admin_promo_view',
+                payload: promoPayload,
+                onAction: handleAdminPromoAction,
+              ),
       );
     }
 
