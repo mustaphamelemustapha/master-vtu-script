@@ -24,5 +24,43 @@ object ComposeRegistry {
                 ComposeServicesScreen(payload = payload, onAction = onAction)
             },
         )
+
+        // Phase 3: Purchase Flows (Data, Airtime, Electricity, Cable, Transfer, Exam)
+        registry.registerViewFactory(
+            "com.vtu.native_android/data_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/data_view") { payload, onAction, onRefresh ->
+                ComposeDataScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/airtime_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/airtime_view") { payload, onAction, _ ->
+                ComposeAirtimeScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/electricity_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/electricity_view") { payload, onAction, _ ->
+                ComposeElectricityScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/cable_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/cable_view") { payload, onAction, _ ->
+                ComposeCableScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/transfer_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/transfer_view") { payload, onAction, _ ->
+                ComposeTransferScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/exam_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/exam_view") { payload, onAction, _ ->
+                ComposeExamScreen(payload = payload, onAction = onAction)
+            },
+        )
     }
 }

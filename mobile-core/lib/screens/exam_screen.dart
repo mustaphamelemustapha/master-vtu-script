@@ -1,6 +1,7 @@
 import '../config.dart';
 
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +15,7 @@ import '../services/request_id.dart';
 import '../services/services_service.dart';
 import '../state/session.dart';
 import '../utils/balance_util.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_exam_view.dart';
 import 'history_screen.dart';
 import '../widgets/service_shell.dart';
@@ -350,7 +352,7 @@ class _ExamScreenState extends State<ExamScreen> {
       final pins = ((res['pins'] as List?) ?? const [])
           .map((e) => e.toString())
           .toList();
-      if (IosNativeBridge.isIos) {
+      if (IosNativeBridge.isIos || Platform.isAndroid) {
         final primaryHex =
             '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
         final unitAmt = _getPackageUnitAmount(_selectedPackage);
@@ -608,7 +610,7 @@ class _ExamScreenState extends State<ExamScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final unitAmt = _getPackageUnitAmount(_selectedPackage);
@@ -635,72 +637,80 @@ class _ExamScreenState extends State<ExamScreen> {
         'errorMessage': _error ?? '',
       };
 
+      void handleExamAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.pop(context);
+            break;
+          case 'openHistory':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+            );
+            break;
+          case 'selectExam':
+            final nextExam = (args['exam'] ?? '').toString().toLowerCase();
+            if (nextExam.isNotEmpty && nextExam != _exam) {
+              setState(() {
+                _exam = nextExam;
+                _error = null;
+                _invalidateRequestId();
+              });
+              _fetchPackages();
+            }
+            break;
+          case 'selectPackage':
+            final code = (args['code'] ?? '').toString();
+            if (code.isNotEmpty) {
+              setState(() {
+                _selectedPackage = code;
+                _error = null;
+                _invalidateRequestId();
+              });
+            }
+            break;
+          case 'quantityChanged':
+            final q = (args['quantity'] as num?)?.toInt() ?? 1;
+            setState(() {
+              _quantity = q.clamp(1, 10);
+              _error = null;
+              _invalidateRequestId();
+            });
+            break;
+          case 'phoneChanged':
+            final next = (args['phone'] ?? '').toString();
+            if (_phoneCtrl.text != next) {
+              _phoneCtrl.value = TextEditingValue(
+                text: next,
+                selection: TextSelection.collapsed(offset: next.length),
+              );
+            }
+            break;
+          case 'pickContact':
+            _pickContact();
+            break;
+          case 'buy':
+            _submit();
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeExamView(
-              payload: payload,
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'openHistory':
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
-                    );
-                    break;
-                  case 'selectExam':
-                    final nextExam = (args['exam'] ?? '').toString().toLowerCase();
-                    if (nextExam.isNotEmpty && nextExam != _exam) {
-                      setState(() {
-                        _exam = nextExam;
-                        _error = null;
-                        _invalidateRequestId();
-                      });
-                      _fetchPackages();
-                    }
-                    break;
-                  case 'selectPackage':
-                    final code = (args['code'] ?? '').toString();
-                    if (code.isNotEmpty) {
-                      setState(() {
-                        _selectedPackage = code;
-                        _error = null;
-                        _invalidateRequestId();
-                      });
-                    }
-                    break;
-                  case 'quantityChanged':
-                    final q = (args['quantity'] as num?)?.toInt() ?? 1;
-                    setState(() {
-                      _quantity = q.clamp(1, 10);
-                      _error = null;
-                      _invalidateRequestId();
-                    });
-                    break;
-                  case 'phoneChanged':
-                    final next = (args['phone'] ?? '').toString();
-                    if (_phoneCtrl.text != next) {
-                      _phoneCtrl.value = TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                    }
-                    break;
-                  case 'pickContact':
-                    _pickContact();
-                    break;
-                  case 'buy':
-                    _submit();
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeExamView(
+                    payload: payload,
+                    onAction: handleExamAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/exam_view',
+                    payload: payload,
+                    onAction: handleExamAction,
+                  ),
           ),
         ),
       );

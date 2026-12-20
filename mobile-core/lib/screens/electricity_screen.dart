@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../services/services_service.dart';
 import '../services/transactions_service.dart';
 import '../state/session.dart';
 import '../utils/balance_util.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_electricity_view.dart';
 import '../widgets/purchase_loading_overlay.dart';
 import 'electricity_meter_screen.dart';
@@ -413,7 +415,7 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final walletBal = getUserBalance(context);
@@ -449,77 +451,85 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
         'errorMessage': _iosError,
       };
 
+      void handleElectricityAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.pop(context);
+            break;
+          case 'stepBack':
+            setState(() {
+              _iosError = '';
+              _iosStep = (_iosStep - 1).clamp(0, 2);
+            });
+            break;
+          case 'openHistory':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+            );
+            break;
+          case 'selectDisco':
+            final id = (args['id'] ?? '').toString();
+            final match = _allProviders.where((p) => p.discoId == id).toList();
+            if (match.isNotEmpty) {
+              setState(() {
+                _iosSelectedDisco = match.first;
+                _iosError = '';
+                _iosCustomerName = '';
+                _iosCustomerAddress = '';
+                _iosStep = 1;
+              });
+            }
+            break;
+          case 'meterTypeChanged':
+            setState(() {
+              _iosMeterType = (args['meterType'] ?? 'prepaid').toString();
+              _iosError = '';
+            });
+            break;
+          case 'meterChanged':
+            setState(() {
+              _iosMeterNumber = (args['meterNumber'] ?? '').toString();
+              _iosError = '';
+            });
+            break;
+          case 'verifyMeter':
+            _iosVerifyMeter();
+            break;
+          case 'amountChanged':
+            setState(() {
+              _iosAmount = (args['amount'] ?? '').toString();
+              _iosError = '';
+            });
+            break;
+          case 'phoneChanged':
+            setState(() {
+              _iosPhone = (args['phone'] ?? '').toString();
+              _iosError = '';
+            });
+            break;
+          case 'buy':
+            _iosPurchaseElectricity();
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeElectricityView(
-              payload: payload,
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'stepBack':
-                    setState(() {
-                      _iosError = '';
-                      _iosStep = (_iosStep - 1).clamp(0, 2);
-                    });
-                    break;
-                  case 'openHistory':
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
-                    );
-                    break;
-                  case 'selectDisco':
-                    final id = (args['id'] ?? '').toString();
-                    final match = _allProviders.where((p) => p.discoId == id).toList();
-                    if (match.isNotEmpty) {
-                      setState(() {
-                        _iosSelectedDisco = match.first;
-                        _iosError = '';
-                        _iosCustomerName = '';
-                        _iosCustomerAddress = '';
-                        _iosStep = 1;
-                      });
-                    }
-                    break;
-                  case 'meterTypeChanged':
-                    setState(() {
-                      _iosMeterType = (args['meterType'] ?? 'prepaid').toString();
-                      _iosError = '';
-                    });
-                    break;
-                  case 'meterChanged':
-                    setState(() {
-                      _iosMeterNumber = (args['meterNumber'] ?? '').toString();
-                      _iosError = '';
-                    });
-                    break;
-                  case 'verifyMeter':
-                    _iosVerifyMeter();
-                    break;
-                  case 'amountChanged':
-                    setState(() {
-                      _iosAmount = (args['amount'] ?? '').toString();
-                      _iosError = '';
-                    });
-                    break;
-                  case 'phoneChanged':
-                    setState(() {
-                      _iosPhone = (args['phone'] ?? '').toString();
-                      _iosError = '';
-                    });
-                    break;
-                  case 'buy':
-                    _iosPurchaseElectricity();
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeElectricityView(
+                    payload: payload,
+                    onAction: handleElectricityAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/electricity_view',
+                    payload: payload,
+                    onAction: handleElectricityAction,
+                  ),
           ),
         ),
       );

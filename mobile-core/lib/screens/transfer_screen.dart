@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:intl/intl.dart';
 
 import '../config.dart';
@@ -11,6 +12,7 @@ import '../services/wallet_service.dart';
 import '../services/purchase_auth_service.dart';
 import '../state/session.dart';
 import '../utils/balance_util.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/epic_purchase_summary.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/insufficient_funds_sheet.dart';
@@ -233,7 +235,7 @@ class _TransferScreenState extends State<TransferScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final walletBal = getUserBalance(context);
@@ -249,50 +251,58 @@ class _TransferScreenState extends State<TransferScreen> {
         'submitting': _submitting,
       };
 
+      void handleTransferAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.pop(context);
+            break;
+          case 'identifierChanged':
+            final next = (args['identifier'] ?? '').toString();
+            if (_identifierController.text != next) {
+              _identifierController.value = TextEditingValue(
+                text: next,
+                selection: TextSelection.collapsed(offset: next.length),
+              );
+            }
+            break;
+          case 'amountChanged':
+            final nextAmt = (args['amount'] ?? '').toString();
+            if (_amountController.text != nextAmt) {
+              _amountController.value = TextEditingValue(
+                text: nextAmt,
+                selection: TextSelection.collapsed(offset: nextAmt.length),
+              );
+              setState(() {});
+            }
+            break;
+          case 'send':
+            final amt = double.tryParse(_amountController.text.trim()) ?? 0;
+            if (_verifiedName == null || amt <= 0) return;
+            if (amt > getUserBalance(context)) {
+              InsufficientFundsSheet.show(context, shortfall: amt - getUserBalance(context));
+              return;
+            }
+            _executeTransfer(PurchaseAuthService.methodAuto);
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeTransferView(
-              payload: payload,
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'identifierChanged':
-                    final next = (args['identifier'] ?? '').toString();
-                    if (_identifierController.text != next) {
-                      _identifierController.value = TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                    }
-                    break;
-                  case 'amountChanged':
-                    final nextAmt = (args['amount'] ?? '').toString();
-                    if (_amountController.text != nextAmt) {
-                      _amountController.value = TextEditingValue(
-                        text: nextAmt,
-                        selection: TextSelection.collapsed(offset: nextAmt.length),
-                      );
-                      setState(() {});
-                    }
-                    break;
-                  case 'send':
-                    final amt = double.tryParse(_amountController.text.trim()) ?? 0;
-                    if (_verifiedName == null || amt <= 0) return;
-                    if (amt > getUserBalance(context)) {
-                      InsufficientFundsSheet.show(context, shortfall: amt - getUserBalance(context));
-                      return;
-                    }
-                    _executeTransfer(PurchaseAuthService.methodAuto);
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeTransferView(
+                    payload: payload,
+                    onAction: handleTransferAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/transfer_view',
+                    payload: payload,
+                    onAction: handleTransferAction,
+                  ),
           ),
         ),
       );

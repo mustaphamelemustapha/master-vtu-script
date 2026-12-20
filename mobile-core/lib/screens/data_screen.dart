@@ -1,5 +1,6 @@
 import '../config.dart';
 
+import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 import '../utils/fast_route.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../services/data_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../services/biometric_service.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_data_view.dart';
 import '../state/session.dart';
 import '../theme/app_theme.dart';
@@ -893,7 +895,7 @@ class _DataScreenState extends State<DataScreen> {
         : 'Data order failed.';
 
     final isSuccess = status.toLowerCase() != 'failed';
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final planLabel = selected == null
@@ -1103,7 +1105,7 @@ class _DataScreenState extends State<DataScreen> {
     final hasPhone = _normalizePhone(_phoneCtrl.text).length >= 10;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final walletBal = getUserBalance(context);
@@ -1139,69 +1141,78 @@ class _DataScreenState extends State<DataScreen> {
         'plans': planItems,
       };
 
+      void handleDataAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.pop(context);
+            break;
+          case 'openHistory':
+            Navigator.push(context, FastRoute(page: const HistoryScreen(isTab: false)));
+            break;
+          case 'pickContact':
+            _pickContact();
+            break;
+          case 'phoneChanged':
+            final next = (args['phone'] ?? '').toString();
+            if (_phoneCtrl.text != next) {
+              _phoneCtrl.value = TextEditingValue(
+                text: next,
+                selection: TextSelection.collapsed(offset: next.length),
+              );
+            }
+            break;
+          case 'selectNetwork':
+            final net = (args['network'] ?? '').toString();
+            if (net.isNotEmpty) _selectNetwork(net);
+            break;
+          case 'selectCategory':
+            final cat = (args['category'] ?? '').toString();
+            if (cat.isNotEmpty) {
+              setState(() {
+                _selectedCategory = cat;
+                _selectedPlanCode = null;
+              });
+            }
+            break;
+          case 'selectPlan':
+            final code = (args['planCode'] ?? '').toString();
+            if (code.isNotEmpty) {
+              setState(() => _selectedPlanCode = code);
+            }
+            break;
+          case 'retryPlans':
+            _loadPlans(forceRefresh: true, silent: false);
+            break;
+          case 'buy':
+            final normalized = _normalizePhone(_phoneCtrl.text);
+            if (normalized.length < 10) {
+              setState(() => _phoneErrorMsg = 'Enter a valid 11-digit phone number');
+            } else {
+              setState(() => _phoneErrorMsg = null);
+              _showSummaryModal();
+            }
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeDataView(
-              payload: payload,
-              onRefresh: () => _loadPlans(forceRefresh: true, silent: true),
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'openHistory':
-                    Navigator.push(context, FastRoute(page: const HistoryScreen(isTab: false)));
-                    break;
-                  case 'pickContact':
-                    _pickContact();
-                    break;
-                  case 'phoneChanged':
-                    final next = (args['phone'] ?? '').toString();
-                    if (_phoneCtrl.text != next) {
-                      _phoneCtrl.value = TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                    }
-                    break;
-                  case 'selectNetwork':
-                    final net = (args['network'] ?? '').toString();
-                    if (net.isNotEmpty) _selectNetwork(net);
-                    break;
-                  case 'selectCategory':
-                    final cat = (args['category'] ?? '').toString();
-                    if (cat.isNotEmpty) {
-                      setState(() {
-                        _selectedCategory = cat;
-                        _selectedPlanCode = null;
-                      });
-                    }
-                    break;
-                  case 'selectPlan':
-                    final code = (args['planCode'] ?? '').toString();
-                    if (code.isNotEmpty) {
-                      setState(() => _selectedPlanCode = code);
-                    }
-                    break;
-                  case 'retryPlans':
-                    _loadPlans(forceRefresh: true, silent: false);
-                    break;
-                  case 'buy':
-                    final normalized = _normalizePhone(_phoneCtrl.text);
-                    if (normalized.length < 10) {
-                      setState(() => _phoneErrorMsg = 'Enter a valid 11-digit phone number');
-                    } else {
-                      setState(() => _phoneErrorMsg = null);
-                      _showSummaryModal();
-                    }
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeDataView(
+                    payload: payload,
+                    onRefresh: () => _loadPlans(forceRefresh: true, silent: true),
+                    onAction: handleDataAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/data_view',
+                    payload: payload,
+                    onRefresh: () => _loadPlans(forceRefresh: true, silent: true),
+                    onAction: handleDataAction,
+                  ),
           ),
         ),
       );

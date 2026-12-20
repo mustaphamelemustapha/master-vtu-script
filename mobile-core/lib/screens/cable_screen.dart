@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import '../services/request_id.dart';
 import '../services/services_service.dart';
 import '../state/session.dart';
 import '../utils/balance_util.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_cable_view.dart';
 import '../widgets/purchase_loading_overlay.dart';
 import 'cable_details_screen.dart';
@@ -312,7 +314,7 @@ class _CableScreenState extends State<CableScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final walletBal = _formatNaira(getUserBalance(context));
@@ -349,71 +351,79 @@ class _CableScreenState extends State<CableScreen> {
         'errorMessage': _iosError,
       };
 
+      void handleCableAction(String action, Map<String, dynamic> args) {
+        switch (action) {
+          case 'back':
+            Navigator.pop(context);
+            break;
+          case 'stepBack':
+            setState(() {
+              _iosError = '';
+              _iosStep = (_iosStep - 1).clamp(0, 2);
+            });
+            break;
+          case 'openHistory':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
+            );
+            break;
+          case 'selectProvider':
+            final id = (args['id'] ?? '').toString();
+            final match = _providers.where((p) => p.id == id).toList();
+            if (match.isNotEmpty) {
+              setState(() {
+                _iosSelectedProvider = match.first;
+                _iosError = '';
+                _iosCustomerName = '';
+                _iosPackages = [];
+                _iosSelectedPackageCode = '';
+                _iosStep = 1;
+              });
+            }
+            break;
+          case 'smartcardChanged':
+            setState(() {
+              _iosSmartcard = (args['smartcard'] ?? '').toString();
+              _iosError = '';
+            });
+            break;
+          case 'verifySmartcard':
+            _iosVerifySmartcard();
+            break;
+          case 'selectPackage':
+            setState(() {
+              _iosSelectedPackageCode = (args['code'] ?? '').toString();
+            });
+            break;
+          case 'phoneChanged':
+            setState(() {
+              _iosPhone = (args['phone'] ?? '').toString();
+              _iosError = '';
+            });
+            break;
+          case 'buy':
+            _iosPurchaseCable();
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           body: SafeArea(
             bottom: false,
-            child: IosNativeCableView(
-              payload: payload,
-              onAction: (action, args) {
-                switch (action) {
-                  case 'back':
-                    Navigator.pop(context);
-                    break;
-                  case 'stepBack':
-                    setState(() {
-                      _iosError = '';
-                      _iosStep = (_iosStep - 1).clamp(0, 2);
-                    });
-                    break;
-                  case 'openHistory':
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const HistoryScreen(isTab: false)),
-                    );
-                    break;
-                  case 'selectProvider':
-                    final id = (args['id'] ?? '').toString();
-                    final match = _providers.where((p) => p.id == id).toList();
-                    if (match.isNotEmpty) {
-                      setState(() {
-                        _iosSelectedProvider = match.first;
-                        _iosError = '';
-                        _iosCustomerName = '';
-                        _iosPackages = [];
-                        _iosSelectedPackageCode = '';
-                        _iosStep = 1;
-                      });
-                    }
-                    break;
-                  case 'smartcardChanged':
-                    setState(() {
-                      _iosSmartcard = (args['smartcard'] ?? '').toString();
-                      _iosError = '';
-                    });
-                    break;
-                  case 'verifySmartcard':
-                    _iosVerifySmartcard();
-                    break;
-                  case 'selectPackage':
-                    setState(() {
-                      _iosSelectedPackageCode = (args['code'] ?? '').toString();
-                    });
-                    break;
-                  case 'phoneChanged':
-                    setState(() {
-                      _iosPhone = (args['phone'] ?? '').toString();
-                      _iosError = '';
-                    });
-                    break;
-                  case 'buy':
-                    _iosPurchaseCable();
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeCableView(
+                    payload: payload,
+                    onAction: handleCableAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/cable_view',
+                    payload: payload,
+                    onAction: handleCableAction,
+                  ),
           ),
         ),
       );
