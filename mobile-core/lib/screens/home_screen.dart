@@ -39,6 +39,7 @@ import 'data_screen.dart';
 import 'electricity_screen.dart';
 import 'exam_screen.dart';
 import 'transfer_screen.dart';
+import 'opay_fund_screen.dart';
 import 'referral_screen.dart';
 import '../services/agent_service.dart';
 import '../models/agent_models.dart';
@@ -1803,6 +1804,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   case 'openFundWallet':
                     if (!context.mounted) return;
                     FundWalletSheet.show(context, initialAccounts: _getCachedBankAccountsList());
+                    break;
+                  case 'openOpayFund':
+                    await _openScreen(const OpayFundScreen());
+                    if (mounted) _refresh();
                     break;
                   case 'activateAccount':
                     _showAccountActivationDialog();

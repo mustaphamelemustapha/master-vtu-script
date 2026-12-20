@@ -2,6 +2,7 @@ import Flutter
 import LocalAuthentication
 import SwiftUI
 import UIKit
+import WebKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -109,6 +110,10 @@ import UIKit
       registrar.register(
         NativeAdminAgentsFactory(messenger: registrar.messenger()),
         withId: "com.vtu.native_ios/admin_agents_view"
+      )
+      registrar.register(
+        NativeOpayFundFactory(messenger: registrar.messenger()),
+        withId: "com.vtu.native_ios/opay_fund_view"
       )
     }
     channel.setMethodCallHandler { [weak self] call, result in
@@ -3634,16 +3639,18 @@ struct NativeHomeView: View {
         activateAccountCard
       }
 
-      HStack(spacing: 12) {
+      HStack(spacing: 8) {
         Button {
           UIImpactFeedbackGenerator(style: .medium).impactOccurred()
           onAction("openFundWallet", [:])
         } label: {
-          HStack(spacing: 6) {
+          HStack(spacing: 4) {
             Image(systemName: "plus")
-              .font(.system(size: 14, weight: .bold))
+              .font(.system(size: 13, weight: .bold))
             Text("Add Money")
-              .font(.system(size: 14, weight: .bold, design: .rounded))
+              .font(.system(size: 13, weight: .bold, design: .rounded))
+              .lineLimit(1)
+              .minimumScaleFactor(0.85)
           }
           .foregroundColor(.white)
           .frame(maxWidth: .infinity)
@@ -3664,11 +3671,13 @@ struct NativeHomeView: View {
           UIImpactFeedbackGenerator(style: .light).impactOccurred()
           onAction("openTransfer", [:])
         } label: {
-          HStack(spacing: 6) {
+          HStack(spacing: 4) {
             Image(systemName: "paperplane.fill")
-              .font(.system(size: 13, weight: .semibold))
+              .font(.system(size: 12, weight: .semibold))
             Text("Transfer")
-              .font(.system(size: 14, weight: .bold, design: .rounded))
+              .font(.system(size: 13, weight: .bold, design: .rounded))
+              .lineLimit(1)
+              .minimumScaleFactor(0.85)
           }
           .foregroundColor(state.accent)
           .frame(maxWidth: .infinity)
@@ -3676,6 +3685,38 @@ struct NativeHomeView: View {
           .background(state.accent.opacity(state.isDark ? 0.18 : 0.10))
           .clipShape(Capsule())
           .overlay(Capsule().stroke(state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          onAction("openOpayFund", [:])
+        } label: {
+          ZStack(alignment: .topTrailing) {
+            NativeOpayLogoMark(
+              ringSize: 16,
+              textColor: state.isDark ? .white : Color(hexString: "#0E1B3A")
+            )
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .background(
+              state.isDark
+                ? Color.white.opacity(0.08)
+                : Color(hexString: "#00C48C").opacity(0.11)
+            )
+            .clipShape(Capsule())
+            .overlay(
+              Capsule().stroke(
+                Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
+                lineWidth: 1
+              )
+            )
+
+            Circle()
+              .fill(state.accent)
+              .frame(width: 6, height: 6)
+              .offset(x: -7, y: 6)
+          }
         }
         .buttonStyle(NativeSpringButtonStyle())
       }
@@ -13182,5 +13223,433 @@ struct NativeAdminAgentsView: View {
         .clipShape(Capsule())
     }
     .buttonStyle(NativeSpringButtonStyle())
+  }
+}
+
+// MARK: - Native Pay with OPay (Paystack Channel)
+
+struct NativeOpayLogoMark: View {
+  var ringSize: CGFloat = 20
+  var textColor: Color? = nil
+
+  private let opayGreen = Color(hexString: "#00C48C")
+  private let opayNavy = Color(hexString: "#0E1B3A")
+
+  var body: some View {
+    HStack(spacing: 3) {
+      ZStack(alignment: .leading) {
+        Circle()
+          .trim(from: 0.07, to: 0.93)
+          .stroke(opayGreen, style: StrokeStyle(lineWidth: ringSize * 0.22, lineCap: .round))
+          .rotationEffect(.degrees(180))
+          .frame(width: ringSize, height: ringSize)
+
+        RoundedRectangle(cornerRadius: 2)
+          .fill(opayNavy)
+          .frame(width: ringSize * 0.34, height: ringSize * 0.17)
+          .offset(x: -1)
+      }
+      if let textColor = textColor {
+        Text("Pay")
+          .font(.system(size: ringSize * 0.85, weight: .heavy, design: .rounded))
+          .foregroundColor(textColor)
+      }
+    }
+  }
+}
+
+final class NativeOpayFundState: ObservableObject {
+  @Published var primaryHex: String = "#1E64F8"
+  @Published var isDark: Bool = false
+  @Published var amount: String = ""
+  @Published var stage: String = "input"
+  @Published var checkoutUrl: String = ""
+  @Published var callbackUrl: String = "https://meledata.ng/payment/callback"
+  @Published var errorMessage: String = ""
+  @Published var creditedAmount: String = ""
+
+  var accent: Color { Color(hexString: primaryHex) }
+
+  func apply(_ dict: [String: Any]) {
+    if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
+    if let v = dict["isDark"] as? Bool { isDark = v }
+    if let v = dict["amount"] as? String, v != amount { amount = v }
+    if let v = dict["stage"] as? String { stage = v }
+    if let v = dict["checkoutUrl"] as? String { checkoutUrl = v }
+    if let v = dict["callbackUrl"] as? String, !v.isEmpty { callbackUrl = v }
+    if let v = dict["errorMessage"] as? String { errorMessage = v }
+    if let v = dict["creditedAmount"] as? String { creditedAmount = v }
+  }
+}
+
+final class NativeOpayFundFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger; super.init() }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    NativeOpayFundPlatformView(frame: frame, viewId: viewId, arguments: args, messenger: messenger)
+  }
+}
+
+final class NativeOpayFundPlatformView: NSObject, FlutterPlatformView {
+  private let state = NativeOpayFundState()
+  private let channel: FlutterMethodChannel
+  private let hostingController: UIHostingController<NativeOpayFundView>
+
+  init(frame: CGRect, viewId: Int64, arguments args: Any?, messenger: FlutterBinaryMessenger) {
+    let ch = FlutterMethodChannel(name: "com.vtu.native_ios/opay_fund_view_\(viewId)", binaryMessenger: messenger)
+    self.channel = ch
+    let capturedState = state
+    if let dict = args as? [String: Any] { capturedState.apply(dict) }
+    let root = NativeOpayFundView(state: capturedState) { action, payload in
+      ch.invokeMethod("action", arguments: ["name": action, "args": payload])
+    }
+    self.hostingController = UIHostingController(rootView: root)
+    self.hostingController.view.backgroundColor = .clear
+    super.init()
+    ch.setMethodCallHandler { [weak self] call, result in
+      if call.method == "updateData", let dict = call.arguments as? [String: Any] {
+        DispatchQueue.main.async { self?.state.apply(dict) }
+      }
+      result(nil)
+    }
+  }
+  func view() -> UIView { hostingController.view }
+}
+
+struct OpayCheckoutWebView: UIViewRepresentable {
+  let urlString: String
+  let callbackUrl: String
+  let onCallbackReached: () -> Void
+  @Binding var isLoading: Bool
+
+  func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+  func makeUIView(context: Context) -> WKWebView {
+    let config = WKWebViewConfiguration()
+    let webView = WKWebView(frame: .zero, configuration: config)
+    webView.navigationDelegate = context.coordinator
+    if let url = URL(string: urlString) {
+      webView.load(URLRequest(url: url))
+    }
+    return webView
+  }
+
+  func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+  final class Coordinator: NSObject, WKNavigationDelegate {
+    let parent: OpayCheckoutWebView
+    private var didTriggerCallback = false
+
+    init(_ parent: OpayCheckoutWebView) {
+      self.parent = parent
+    }
+
+    func webView(
+      _ webView: WKWebView,
+      decidePolicyFor navigationAction: WKNavigationAction,
+      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+      if let url = navigationAction.request.url {
+        let abs = url.absoluteString
+        if abs.hasPrefix(parent.callbackUrl) || abs.contains("/payment/callback") {
+          if !didTriggerCallback {
+            didTriggerCallback = true
+            DispatchQueue.main.async { self.parent.onCallbackReached() }
+          }
+          decisionHandler(.cancel)
+          return
+        }
+        if let scheme = url.scheme?.lowercased(), scheme != "http", scheme != "https" {
+          UIApplication.shared.open(url)
+          decisionHandler(.cancel)
+          return
+        }
+      }
+      decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+      DispatchQueue.main.async { self.parent.isLoading = true }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      DispatchQueue.main.async { self.parent.isLoading = false }
+    }
+  }
+}
+
+struct NativeOpayFundView: View {
+  @ObservedObject var state: NativeOpayFundState
+  let onAction: (String, [String: Any]) -> Void
+  @State private var localAmount: String = ""
+  @State private var webLoading: Bool = true
+  @State private var pulseProgress: Bool = false
+
+  private let opayGreen = Color(hexString: "#00C48C")
+  private let quickAmounts = ["500", "1000", "2000", "5000", "9999", "10000"]
+
+  private var bgColor: Color { state.isDark ? Color(hexString: "#0B1120") : Color(hexString: "#F2F2F7") }
+  private var cardBg: Color { state.isDark ? Color(hexString: "#151F32") : Color.white }
+  private var primaryText: Color { state.isDark ? Color.white : Color(hexString: "#0F172A") }
+  private var secondaryText: Color { state.isDark ? Color(hexString: "#94A3B8") : Color(hexString: "#64748B") }
+  private var subtleStroke: Color { state.isDark ? Color.white.opacity(0.08) : Color(hexString: "#E2E8F0") }
+
+  private var numericAmount: Double {
+    Double(localAmount.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
+  }
+
+  private func formatNumber(_ value: Int) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    return f.string(from: NSNumber(value: value)) ?? "\(value)"
+  }
+
+  var body: some View {
+    ZStack {
+      bgColor.ignoresSafeArea()
+
+      if state.stage == "checkout", !state.checkoutUrl.isEmpty {
+        ZStack(alignment: .topLeading) {
+          OpayCheckoutWebView(
+            urlString: state.checkoutUrl,
+            callbackUrl: state.callbackUrl,
+            onCallbackReached: { onAction("verifyCheckout", [:]) },
+            isLoading: $webLoading
+          )
+          .ignoresSafeArea(edges: .bottom)
+
+          if webLoading {
+            ProgressView()
+              .tint(opayGreen)
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+              .padding(.top, 16)
+          }
+
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("cancelCheckout", [:])
+          } label: {
+            Image(systemName: "xmark")
+              .font(.system(size: 14, weight: .bold))
+              .foregroundColor(.white)
+              .frame(width: 36, height: 36)
+              .background(Color.black.opacity(0.65))
+              .clipShape(Circle())
+          }
+          .padding(.leading, 16)
+          .padding(.top, 10)
+        }
+      } else if state.stage == "connecting" || state.stage == "verifying" {
+        ZStack(alignment: .topLeading) {
+          VStack(spacing: 16) {
+            Spacer()
+            ZStack {
+              Circle()
+                .fill(opayGreen.opacity(0.14))
+                .frame(width: 86, height: 86)
+                .overlay(Circle().stroke(opayGreen.opacity(0.35), lineWidth: 1.5))
+              NativeOpayLogoMark(ringSize: 36)
+            }
+            Text(state.stage == "verifying" ? "Confirming Payment..." : "Connecting to OPay...")
+              .font(.system(size: 20, weight: .bold, design: .rounded))
+              .foregroundColor(primaryText)
+            Text(
+              state.stage == "verifying"
+                ? "Hold on — we're verifying your OPay transfer."
+                : "Hold on — we're setting up your payment."
+            )
+            .font(.system(size: 13.5, weight: .regular, design: .rounded))
+            .foregroundColor(secondaryText)
+            .multilineTextAlignment(.center)
+
+            ZStack(alignment: .leading) {
+              Capsule()
+                .fill(subtleStroke)
+                .frame(width: 180, height: 4)
+              Capsule()
+                .fill(state.accent)
+                .frame(width: pulseProgress ? 140 : 48, height: 4)
+                .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulseProgress)
+            }
+            .onAppear { pulseProgress = true }
+            Spacer()
+          }
+          .frame(maxWidth: .infinity)
+          .padding(.horizontal, 28)
+
+          Button {
+            onAction("back", [:])
+          } label: {
+            Image(systemName: "xmark")
+              .font(.system(size: 14, weight: .bold))
+              .foregroundColor(primaryText)
+              .frame(width: 36, height: 36)
+              .background(cardBg)
+              .clipShape(Circle())
+          }
+          .padding(.leading, 16)
+          .padding(.top, 10)
+        }
+      } else if state.stage == "success" {
+        VStack(spacing: 16) {
+          Spacer()
+          ZStack {
+            Circle()
+              .fill(opayGreen.opacity(0.15))
+              .frame(width: 78, height: 78)
+            Image(systemName: "checkmark.circle.fill")
+              .font(.system(size: 46))
+              .foregroundColor(opayGreen)
+          }
+          Text("Wallet Funded!")
+            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .foregroundColor(primaryText)
+          Text("₦\(state.creditedAmount) has been added to your wallet via OPay.")
+            .font(.system(size: 14, design: .rounded))
+            .foregroundColor(secondaryText)
+            .multilineTextAlignment(.center)
+
+          Button {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            onAction("done", [:])
+          } label: {
+            Text("Done")
+              .font(.system(size: 16, weight: .bold, design: .rounded))
+              .foregroundColor(.white)
+              .frame(maxWidth: .infinity)
+              .frame(height: 52)
+              .background(state.accent)
+              .clipShape(Capsule())
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+          .padding(.top, 12)
+          Spacer()
+        }
+        .padding(.horizontal, 24)
+      } else {
+        VStack(spacing: 0) {
+          NativeSubpageHeader(title: "Fund Wallet", isDark: state.isDark) {
+            onAction("back", [:])
+          }
+
+          ScrollView {
+            VStack(spacing: 16) {
+              VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                  Text("Amount")
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                  Spacer()
+                  Text("No transaction fees")
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(opayGreen)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(opayGreen.opacity(0.14))
+                    .clipShape(Capsule())
+                }
+
+                HStack(spacing: 6) {
+                  Text("₦")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundColor(secondaryText)
+                  TextField("0", text: $localAmount)
+                    .keyboardType(.numberPad)
+                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .onChange(of: localAmount) { val in
+                      let filtered = val.filter { $0.isNumber }
+                      if filtered != val { localAmount = filtered }
+                      onAction("amountChanged", ["amount": filtered])
+                    }
+                }
+              }
+              .padding(18)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+              LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                spacing: 10
+              ) {
+                ForEach(quickAmounts, id: \.self) { amt in
+                  let isSelected = localAmount == amt
+                  Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    localAmount = amt
+                    onAction("amountChanged", ["amount": amt])
+                  } label: {
+                    Text("₦\(formatNumber(Int(amt) ?? 0))")
+                      .font(.system(size: 14, weight: .bold, design: .rounded))
+                      .foregroundColor(isSelected ? state.accent : primaryText)
+                      .frame(maxWidth: .infinity)
+                      .frame(height: 46)
+                      .background(isSelected ? state.accent.opacity(0.12) : cardBg)
+                      .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                      .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                          .stroke(isSelected ? state.accent : subtleStroke, lineWidth: isSelected ? 1.6 : 1)
+                      )
+                  }
+                  .buttonStyle(NativeSpringButtonStyle())
+                }
+              }
+
+              HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                  .fill(state.isDark ? Color(hexString: "#0F172A") : Color(hexString: "#F1F5F9"))
+                  .frame(width: 44, height: 44)
+                  .overlay(NativeOpayLogoMark(ringSize: 22))
+
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("Powered by OPay")
+                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+                  Text("Instant funding · No transaction fees")
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundColor(secondaryText)
+                }
+                Spacer()
+              }
+              .padding(14)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
+              if !state.errorMessage.isEmpty {
+                Text(state.errorMessage)
+                  .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                  .foregroundColor(.red)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .padding(.horizontal, 4)
+              }
+
+              let canSubmit = numericAmount >= 100
+              Button {
+                guard canSubmit else { return }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                onAction("submit", ["amount": localAmount])
+              } label: {
+                Text(canSubmit ? "Pay ₦\(formatNumber(Int(numericAmount))) with OPay" : "Enter an amount")
+                  .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                  .foregroundColor(.white)
+                  .frame(maxWidth: .infinity)
+                  .frame(height: 52)
+                  .background(canSubmit ? state.accent : state.accent.opacity(0.45))
+                  .clipShape(Capsule())
+              }
+              .disabled(!canSubmit)
+              .buttonStyle(NativeSpringButtonStyle())
+              .padding(.top, 4)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+          }
+        }
+        .onAppear { localAmount = state.amount }
+      }
+    }
   }
 }

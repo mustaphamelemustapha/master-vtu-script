@@ -206,5 +206,11 @@ object ComposeRegistry {
                 ComposeAppLockScreen(payload = payload, onAction = onAction)
             },
         )
+        registry.registerViewFactory(
+            "com.vtu.native_android/opay_fund_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/opay_fund_view") { payload, onAction, _ ->
+                ComposeOpayFundScreen(payload = payload, onAction = onAction)
+            },
+        )
     }
 }

@@ -448,15 +448,15 @@ fun ComposeHomeScreen(
                                 }
                             }
 
-                            // Action Buttons (+ Add Money / Transfer)
+                            // Action Buttons (+ Add Money / Transfer / OPay)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 SpringPressable(
                                     onClick = { onAction("openFundWallet", emptyMap()) },
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(1.1f)
                                         .height(46.dp)
                                         .clip(CircleShape)
                                         .background(accent),
@@ -466,9 +466,9 @@ fun ComposeHomeScreen(
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Add Money", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Add Money", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                     }
                                 }
 
@@ -485,9 +485,39 @@ fun ComposeHomeScreen(
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Transfer", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Transfer", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                    }
+                                }
+
+                                SpringPressable(
+                                    onClick = { onAction("openOpayFund", emptyMap()) },
+                                    modifier = Modifier
+                                        .weight(0.95f)
+                                        .height(46.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF00C48C).copy(alpha = 0.10f)),
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            OpayLogoMark(
+                                                size = 16.dp,
+                                                textColor = if (isDark) Color.White else Color(0xFF0E1B3A),
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 6.dp, end = 8.dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(accent),
+                                        )
                                     }
                                 }
                             }
