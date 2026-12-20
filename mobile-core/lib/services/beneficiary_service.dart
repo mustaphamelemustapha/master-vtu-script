@@ -86,54 +86,87 @@ class BeneficiaryService {
   }) async {
     final cleanId = identifier.trim();
     if (cleanId.isEmpty) return null;
-    final ctrl = TextEditingController();
     final savedLabel = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Save Beneficiary'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Save $cleanId for 1-tap reuse:',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: 'Nickname',
-                hintText: hintLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = ctrl.text.trim();
-              if (text.isNotEmpty) Navigator.pop(ctx, text);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (ctx) => _SaveBeneficiaryDialog(
+        identifier: cleanId,
+        hintLabel: hintLabel,
       ),
     );
-    ctrl.dispose();
     if (savedLabel == null || savedLabel.trim().isEmpty) return null;
     return save(
       service: service,
       label: savedLabel,
       identifier: cleanId,
       provider: provider,
+    );
+  }
+}
+
+class _SaveBeneficiaryDialog extends StatefulWidget {
+  const _SaveBeneficiaryDialog({
+    required this.identifier,
+    required this.hintLabel,
+  });
+
+  final String identifier;
+  final String hintLabel;
+
+  @override
+  State<_SaveBeneficiaryDialog> createState() => _SaveBeneficiaryDialogState();
+}
+
+class _SaveBeneficiaryDialogState extends State<_SaveBeneficiaryDialog> {
+  final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Save Beneficiary'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Save ${widget.identifier} for 1-tap reuse:',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            onSubmitted: (val) {
+              final text = val.trim();
+              if (text.isNotEmpty) Navigator.pop(context, text);
+            },
+            decoration: InputDecoration(
+              labelText: 'Nickname',
+              hintText: widget.hintLabel,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final text = _ctrl.text.trim();
+            if (text.isNotEmpty) Navigator.pop(context, text);
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
