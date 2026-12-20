@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
+import '../services/beneficiary_service.dart';
 import '../services/data_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
@@ -124,6 +125,7 @@ class _DataScreenState extends State<DataScreen> {
   bool _smartSuggestionEnabled = true;
   bool _fastRouteEnabled = false;
   List<String> _recentNumbers = [];
+  List<Map<String, dynamic>> _beneficiaries = [];
   String? _error;
   Future<void>? _plansLoadFuture;
 
@@ -293,8 +295,12 @@ class _DataScreenState extends State<DataScreen> {
   Future<void> _loadRecentNumbers() async {
     final prefs = await SharedPreferences.getInstance();
     final numbers = prefs.getStringList(_recentNumbersKey) ?? <String>[];
+    final saved = await BeneficiaryService.list(service: 'data');
     if (!mounted) return;
-    setState(() => _recentNumbers = numbers);
+    setState(() {
+      _recentNumbers = numbers;
+      _beneficiaries = saved;
+    });
     _onPhoneChanged();
   }
 
@@ -1153,6 +1159,7 @@ class _DataScreenState extends State<DataScreen> {
         'selectedCategory': _selectedCategory ?? (netCats.isNotEmpty ? netCats.first : ''),
         'selectedPlanCode': _selectedPlanCode ?? '',
         'recentNumbers': _recentNumbers,
+        'beneficiaries': _beneficiaries,
         'loadingPlans': _loadingPlans,
         'submitting': _submitting,
         'errorMessage': _error ?? '',
@@ -1169,6 +1176,50 @@ class _DataScreenState extends State<DataScreen> {
             break;
           case 'pickContact':
             _pickContact();
+            break;
+          case 'saveBeneficiary':
+            final cleanPhone = _normalizePhone(_phoneCtrl.text);
+            if (cleanPhone.length < 10) {
+              setState(() => _phoneErrorMsg = 'Enter a valid 11-digit phone number');
+              return;
+            }
+            BeneficiaryService.promptAndSave(
+              context,
+              service: 'data',
+              identifier: cleanPhone,
+              provider: _network,
+              hintLabel: 'e.g. Mom ${_network.toUpperCase()}',
+            ).then((updated) {
+              if (updated != null && mounted) {
+                setState(() => _beneficiaries = updated);
+              }
+            });
+            break;
+          case 'selectBeneficiary':
+            final inner = args['args'] is Map
+                ? Map<String, dynamic>.from(args['args'] as Map)
+                : args;
+            final idVal = (inner['identifier'] ?? '').toString();
+            final prov = (inner['provider'] ?? '').toString();
+            if (idVal.isNotEmpty) {
+              _phoneCtrl.value = TextEditingValue(
+                text: idVal,
+                selection: TextSelection.collapsed(offset: idVal.length),
+              );
+              if (prov.isNotEmpty) _selectNetwork(prov);
+              setState(() => _phoneErrorMsg = null);
+            }
+            break;
+          case 'deleteBeneficiary':
+            final inner = args['args'] is Map
+                ? Map<String, dynamic>.from(args['args'] as Map)
+                : args;
+            final bid = (inner['id'] ?? '').toString();
+            if (bid.isNotEmpty) {
+              BeneficiaryService.remove(id: bid, service: 'data').then((updated) {
+                if (mounted) setState(() => _beneficiaries = updated);
+              });
+            }
             break;
           case 'phoneChanged':
             final next = (args['phone'] ?? '').toString();

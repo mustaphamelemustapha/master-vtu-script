@@ -4972,6 +4972,7 @@ final class NativeDataState: ObservableObject {
   @Published var selectedPlanCode: String = ""
   @Published var plans: [NativeDataPlanItem] = []
   @Published var recentNumbers: [String] = []
+  @Published var beneficiaries: [[String: Any]] = []
 
   @Published var loadingPlans: Bool = false
   @Published var submitting: Bool = false
@@ -4995,6 +4996,7 @@ final class NativeDataState: ObservableObject {
     if let v = dict["selectedCategory"] as? String { selectedCategory = v }
     if let v = dict["selectedPlanCode"] as? String { selectedPlanCode = v }
     if let v = dict["recentNumbers"] as? [String] { recentNumbers = v }
+    if let v = dict["beneficiaries"] as? [[String: Any]] { beneficiaries = v }
     if let v = dict["loadingPlans"] as? Bool { loadingPlans = v }
     if let v = dict["submitting"] as? Bool { submitting = v }
     if let v = dict["errorMessage"] as? String { errorMessage = v }
@@ -5324,6 +5326,17 @@ struct NativeDataView: View {
           }
         }
 
+        if normalizedPhoneDigits.count >= 10 {
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onAction("saveBeneficiary", [:])
+          } label: {
+            Image(systemName: "bookmark.badge.plus")
+              .font(.system(size: 19, weight: .regular))
+              .foregroundColor(Color(hexString: "#D97706"))
+          }
+        }
+
         Button {
           UIImpactFeedbackGenerator(style: .light).impactOccurred()
           onAction("pickContact", [:])
@@ -5352,6 +5365,51 @@ struct NativeDataView: View {
           .font(.system(size: 11.5, weight: .medium, design: .rounded))
           .foregroundColor(.red)
           .padding(.horizontal, 6)
+      }
+
+      if !state.beneficiaries.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(Array(state.beneficiaries.enumerated()), id: \.offset) { _, ben in
+              let bid = (ben["id"] as? String) ?? ""
+              let label = (ben["label"] as? String) ?? ""
+              let identifier = (ben["identifier"] as? String) ?? ""
+              let provider = (ben["provider"] as? String) ?? ""
+              let isMatch = state.phone == identifier && !identifier.isEmpty
+              HStack(spacing: 6) {
+                Button {
+                  UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                  state.phone = identifier
+                  onAction("selectBeneficiary", ["identifier": identifier, "provider": provider])
+                } label: {
+                  HStack(spacing: 5) {
+                    Image(systemName: "star.fill")
+                      .font(.system(size: 10))
+                      .foregroundColor(Color(hexString: "#F59E0B"))
+                    Text("\(label) • \(identifier)")
+                      .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                      .monospacedDigit()
+                      .foregroundColor(isMatch ? state.accent : primaryText)
+                  }
+                }
+                if !bid.isEmpty {
+                  Button {
+                    onAction("deleteBeneficiary", ["id": bid])
+                  } label: {
+                    Image(systemName: "xmark")
+                      .font(.system(size: 9.5, weight: .bold))
+                      .foregroundColor(secondaryText)
+                  }
+                }
+              }
+              .padding(.horizontal, 11)
+              .padding(.vertical, 6)
+              .background(isMatch ? state.accent.opacity(0.11) : cardBg)
+              .clipShape(Capsule())
+              .overlay(Capsule().stroke(isMatch ? state.accent : subtleStroke, lineWidth: 1))
+            }
+          }
+        }
       }
 
       if !state.recentNumbers.isEmpty {
@@ -5631,6 +5689,7 @@ final class NativeAirtimeState: ObservableObject {
   @Published var amount: String = "200"
   @Published var network: String = "mtn"
   @Published var recentNumbers: [String] = []
+  @Published var beneficiaries: [[String: Any]] = []
   @Published var loading: Bool = false
   @Published var errorMessage: String = ""
 
@@ -5648,6 +5707,7 @@ final class NativeAirtimeState: ObservableObject {
     if let v = dict["amount"] as? String, v != amount { amount = v }
     if let v = dict["network"] as? String, !v.isEmpty { network = v }
     if let v = dict["recentNumbers"] as? [String] { recentNumbers = v }
+    if let v = dict["beneficiaries"] as? [[String: Any]] { beneficiaries = v }
     if let v = dict["loading"] as? Bool { loading = v }
     if let v = dict["errorMessage"] as? String { errorMessage = v }
   }

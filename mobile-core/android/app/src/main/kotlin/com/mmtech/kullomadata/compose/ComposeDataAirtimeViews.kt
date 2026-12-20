@@ -118,11 +118,16 @@ private fun PhoneInputCard(
     phone: String,
     phoneError: String,
     recentNumbers: List<String>,
+    beneficiaries: List<Map<String, Any?>> = emptyList(),
     isDark: Boolean,
     accent: Color,
     onPhoneChanged: (String) -> Unit,
     onPickContact: () -> Unit,
+    onSaveBeneficiary: (() -> Unit)? = null,
+    onSelectBeneficiary: ((Map<String, Any?>) -> Unit)? = null,
+    onDeleteBeneficiary: ((String) -> Unit)? = null,
 ) {
+    val canSave = phone.filter { it.isDigit() }.length >= 10 && onSaveBeneficiary != null
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -171,6 +176,21 @@ private fun PhoneInputCard(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                if (canSave) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFF59E0B).copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable { onSaveBeneficiary?.invoke() },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save beneficiary", tint = Color(0xFFD97706), modifier = Modifier.size(17.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
                 Surface(
                     shape = CircleShape,
                     color = accent.copy(alpha = 0.10f),
@@ -188,12 +208,56 @@ private fun PhoneInputCard(
         if (phoneError.isNotEmpty()) {
             Text(phoneError, color = ComposeTokens.danger, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
         }
+        if (beneficiaries.isNotEmpty() && onSelectBeneficiary != null) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(beneficiaries) { ben ->
+                    val bid = (ben["id"] as? String) ?: ""
+                    val label = (ben["label"] as? String) ?: ""
+                    val identifier = (ben["identifier"] as? String) ?: ""
+                    val isMatch = phone.filter { it.isDigit() } == identifier.filter { it.isDigit() } && identifier.isNotEmpty()
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isMatch) accent.copy(alpha = 0.12f) else ComposeTokens.card(isDark),
+                        border = BorderStroke(1.dp, if (isMatch) accent else ComposeTokens.stroke(isDark)),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { onSelectBeneficiary(ben) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(13.dp))
+                            Text(
+                                text = "$label • $identifier",
+                                color = if (isMatch) accent else ComposeTokens.primaryText(isDark),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (onDeleteBeneficiary != null && bid.isNotEmpty()) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Remove",
+                                    tint = ComposeTokens.secondaryText(isDark),
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clickable { onDeleteBeneficiary(bid) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (recentNumbers.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(recentNumbers.take(6)) { num ->
                     Surface(
                         shape = CircleShape,
                         color = ComposeTokens.card(isDark),
+                        border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .clip(CircleShape)
@@ -244,6 +308,9 @@ fun ComposeDataScreen(
 
     @Suppress("UNCHECKED_CAST")
     val recentNumbers = (payload["recentNumbers"] as? List<String>) ?: emptyList()
+
+    @Suppress("UNCHECKED_CAST")
+    val beneficiaries = (payload["beneficiaries"] as? List<Map<String, Any?>>) ?: emptyList()
 
     @Suppress("UNCHECKED_CAST")
     val plans = (payload["plans"] as? List<Map<String, Any?>>) ?: emptyList()
@@ -313,6 +380,7 @@ fun ComposeDataScreen(
                             phone = localPhone,
                             phoneError = phoneError,
                             recentNumbers = recentNumbers,
+                            beneficiaries = beneficiaries,
                             isDark = isDark,
                             accent = accent,
                             onPhoneChanged = {
@@ -320,6 +388,16 @@ fun ComposeDataScreen(
                                 onAction("phoneChanged", mapOf("phone" to it))
                             },
                             onPickContact = { onAction("pickContact", emptyMap()) },
+                            onSaveBeneficiary = { onAction("saveBeneficiary", emptyMap()) },
+                            onSelectBeneficiary = { ben ->
+                                val idVal = (ben["identifier"] as? String) ?: ""
+                                val prov = (ben["provider"] as? String) ?: ""
+                                if (idVal.isNotEmpty()) localPhone = idVal
+                                onAction("selectBeneficiary", mapOf("identifier" to idVal, "provider" to prov))
+                            },
+                            onDeleteBeneficiary = { id ->
+                                onAction("deleteBeneficiary", mapOf("id" to id))
+                            },
                         )
                     }
 
@@ -623,6 +701,9 @@ fun ComposeAirtimeScreen(
     @Suppress("UNCHECKED_CAST")
     val recentNumbers = (payload["recentNumbers"] as? List<String>) ?: emptyList()
 
+    @Suppress("UNCHECKED_CAST")
+    val beneficiaries = (payload["beneficiaries"] as? List<Map<String, Any?>>) ?: emptyList()
+
     var localPhone by remember(phone) { mutableStateOf(phone) }
     var localAmount by remember(amount) { mutableStateOf(amount) }
     val quickAmounts = listOf("100", "200", "500", "1000", "2000", "5000")
@@ -675,6 +756,7 @@ fun ComposeAirtimeScreen(
                         phone = localPhone,
                         phoneError = "",
                         recentNumbers = recentNumbers,
+                        beneficiaries = beneficiaries,
                         isDark = isDark,
                         accent = accent,
                         onPhoneChanged = {
@@ -682,6 +764,16 @@ fun ComposeAirtimeScreen(
                             onAction("phoneChanged", mapOf("phone" to it))
                         },
                         onPickContact = { onAction("pickContact", emptyMap()) },
+                        onSaveBeneficiary = { onAction("saveBeneficiary", emptyMap()) },
+                        onSelectBeneficiary = { ben ->
+                            val idVal = (ben["identifier"] as? String) ?: ""
+                            val prov = (ben["provider"] as? String) ?: ""
+                            if (idVal.isNotEmpty()) localPhone = idVal
+                            onAction("selectBeneficiary", mapOf("identifier" to idVal, "provider" to prov))
+                        },
+                        onDeleteBeneficiary = { id ->
+                            onAction("deleteBeneficiary", mapOf("id" to id))
+                        },
                     )
                 }
 
