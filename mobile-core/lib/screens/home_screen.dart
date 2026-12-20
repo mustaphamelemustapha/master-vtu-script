@@ -1017,7 +1017,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ], fallback: '');
 
     final isElectricity = _txTypeOf(tx) == 'electricity' || token.isNotEmpty;
-    if (IosNativeBridge.isIos || Platform.isAndroid) {
+    if (IosNativeBridge.isIos) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final cleanAmount = _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', '');

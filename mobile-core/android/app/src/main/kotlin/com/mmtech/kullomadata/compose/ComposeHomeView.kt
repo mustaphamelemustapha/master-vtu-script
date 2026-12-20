@@ -257,16 +257,19 @@ fun ComposeHomeScreen(
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = ComposeTokens.card(isDark),
-                    border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
-                    shadowElevation = if (isDark) 0.dp else 4.dp,
+                    border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+                    shadowElevation = if (isDark) 0.dp else 6.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
                         modifier = Modifier
                             .background(
-                                Brush.radialGradient(
-                                    colors = listOf(accent.copy(alpha = if (isDark) 0.20f else 0.08f), Color.Transparent),
-                                    radius = 580f,
+                                Brush.verticalGradient(
+                                    colors = if (isDark) {
+                                        listOf(accent.copy(alpha = 0.16f), Color.Transparent)
+                                    } else {
+                                        listOf(Color(0xFFF6F9FF), Color.White)
+                                    },
                                 ),
                             )
                             .padding(18.dp),
@@ -305,8 +308,7 @@ fun ComposeHomeScreen(
                             if (accounts.isNotEmpty() && activeAccNum.isNotEmpty()) {
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC),
-                                    border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFF3F6FB),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Column(
@@ -484,7 +486,13 @@ fun ComposeHomeScreen(
             // 3. Single Clean 4-Item Quick Services Row (1:1 with iPhone)
             if (services.isNotEmpty()) {
                 item {
-                    CalmCard(isDark = isDark, modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = ComposeTokens.card(isDark),
+                        border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -529,7 +537,13 @@ fun ComposeHomeScreen(
             // 4. Invite Friends Banner (1:1 with iPhone)
             if (enableReferrals) {
                 item {
-                    CalmCard(isDark = isDark, modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = ComposeTokens.card(isDark),
+                        border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -606,80 +620,81 @@ fun ComposeHomeScreen(
                     }
                 }
             } else {
-                item {
-                    CalmCard(isDark = isDark, modifier = Modifier.fillMaxWidth()) {
-                        transactions.take(6).forEachIndexed { idx, tx ->
-                            val id = (tx["id"] as? String) ?: ""
-                            val title = (tx["title"] as? String) ?: "Transaction"
-                            val subtitle = (tx["subtitle"] as? String) ?: ""
-                            val amount = (tx["amount"] as? String) ?: ""
-                            val date = (tx["date"] as? String) ?: ""
-                            val isCredit = tx["isCredit"] as? Boolean ?: false
-                            val category = (tx["category"] as? String) ?: "general"
+                items(transactions.take(6).size) { idx ->
+                    val tx = transactions[idx]
+                    val id = (tx["id"] as? String) ?: ""
+                    val title = (tx["title"] as? String) ?: "Transaction"
+                    val subtitle = (tx["subtitle"] as? String) ?: ""
+                    val amount = (tx["amount"] as? String) ?: ""
+                    val date = (tx["date"] as? String) ?: ""
+                    val isCredit = tx["isCredit"] as? Boolean ?: false
+                    val category = (tx["category"] as? String) ?: "general"
 
-                            val (icon, iconColor) = when (category) {
-                                "data" -> Icons.Rounded.Wifi to Color(0xFF0B63F6)
-                                "airtime" -> Icons.Rounded.PhoneAndroid to Color(0xFF10B981)
-                                "electricity" -> Icons.Rounded.Bolt to Color(0xFFF59E0B)
-                                "cable" -> Icons.Rounded.Tv to Color(0xFF8B5CF6)
-                                "exam" -> Icons.Rounded.School to Color(0xFFEC4899)
-                                else -> Icons.Rounded.SwapHoriz to accent
-                            }
+                    val (icon, iconColor) = when (category) {
+                        "data" -> Icons.Rounded.Wifi to Color(0xFF0B63F6)
+                        "airtime" -> Icons.Rounded.PhoneAndroid to Color(0xFF10B981)
+                        "electricity" -> Icons.Rounded.Bolt to Color(0xFFF59E0B)
+                        "cable" -> Icons.Rounded.Tv to Color(0xFF8B5CF6)
+                        "exam" -> Icons.Rounded.School to Color(0xFFEC4899)
+                        else -> Icons.Rounded.SwapHoriz to accent
+                    }
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onAction(
-                                            "openReceipt",
-                                            mapOf("index" to idx, "id" to id),
-                                        )
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(iconColor.copy(alpha = 0.12f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(title, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        text = subtitle,
-                                        color = ComposeTokens.secondaryText(isDark),
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = amount,
-                                        color = if (isCredit) ComposeTokens.emerald else ComposeTokens.primaryText(isDark),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                    )
-                                    if (date.isNotBlank()) {
-                                        Text(
-                                            text = date,
-                                            color = ComposeTokens.secondaryText(isDark),
-                                            fontSize = 11.sp,
-                                        )
-                                    }
-                                }
-                            }
-                            if (idx < transactions.take(6).lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 64.dp),
-                                    color = ComposeTokens.stroke(isDark),
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = ComposeTokens.card(isDark),
+                        border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable {
+                                onAction(
+                                    "openReceipt",
+                                    mapOf("index" to idx, "id" to id),
                                 )
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(iconColor.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(title, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = subtitle,
+                                    color = ComposeTokens.secondaryText(isDark),
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = amount,
+                                    color = if (isCredit) ComposeTokens.emerald else ComposeTokens.primaryText(isDark),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                                if (date.isNotBlank()) {
+                                    Text(
+                                        text = date,
+                                        color = ComposeTokens.secondaryText(isDark),
+                                        fontSize = 11.sp,
+                                    )
+                                }
                             }
                         }
                     }
