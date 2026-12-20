@@ -11067,6 +11067,8 @@ struct NativeReferralFriend: Identifiable {
   let name: String
   let date: String
   let status: String
+  let isRewarded: Bool
+  let reward: String
 }
 
 final class NativeReferralState: ObservableObject {
@@ -11075,7 +11077,10 @@ final class NativeReferralState: ObservableObject {
   @Published var isDark: Bool = false
   @Published var isLoading: Bool = true
   @Published var code: String = ""
+  @Published var referralLink: String = ""
   @Published var totalInvited: Int = 0
+  @Published var rewardedCount: Int = 0
+  @Published var pendingCount: Int = 0
   @Published var totalEarned: String = "₦0.00"
   @Published var bonusPerInvite: String = ""
   @Published var friends: [NativeReferralFriend] = []
@@ -11088,16 +11093,23 @@ final class NativeReferralState: ObservableObject {
     if let v = d["isDark"] as? Bool { isDark = v }
     if let v = d["isLoading"] as? Bool { isLoading = v }
     if let v = d["code"] as? String { code = v }
+    if let v = d["referralLink"] as? String { referralLink = v }
     if let v = d["totalInvited"] as? Int { totalInvited = v }
+    if let v = d["rewardedCount"] as? Int { rewardedCount = v }
+    if let v = d["pendingCount"] as? Int { pendingCount = v }
     if let v = d["totalEarned"] as? String { totalEarned = v }
     if let v = d["bonusPerInvite"] as? String { bonusPerInvite = v }
     if let raw = d["friends"] as? [[String: Any]] {
       friends = raw.enumerated().map { idx, f in
-        NativeReferralFriend(
+        let status = (f["status"] as? String) ?? "Pending"
+        let isRew = (f["isRewarded"] as? Bool) ?? (status.lowercased() == "rewarded")
+        return NativeReferralFriend(
           id: (f["id"] as? String) ?? "\(idx)",
           name: (f["name"] as? String) ?? "Friend",
           date: (f["date"] as? String) ?? "",
-          status: (f["status"] as? String) ?? "Joined"
+          status: status,
+          isRewarded: isRew,
+          reward: (f["reward"] as? String) ?? ""
         )
       }
     }
@@ -11260,6 +11272,55 @@ struct NativeReferralView: View {
               .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
             }
 
+            // Milestone & Breakdown Card
+            let nextTier: Int = state.totalInvited < 5 ? 5 : (state.totalInvited < 10 ? 10 : (state.totalInvited < 25 ? 25 : 50))
+            let progress = min(1.0, Double(state.totalInvited) / Double(nextTier))
+            VStack(alignment: .leading, spacing: 12) {
+              HStack {
+                Text("Referral Progress")
+                  .font(.system(size: 14, weight: .bold, design: .rounded))
+                  .foregroundColor(primaryText)
+                Spacer()
+                Text("\(state.totalInvited)/\(nextTier) invites")
+                  .font(.system(size: 12, weight: .bold, design: .rounded))
+                  .foregroundColor(state.accent)
+              }
+              GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                  Capsule().fill(subtleStroke).frame(height: 7)
+                  Capsule().fill(state.accent).frame(width: max(8, geo.size.width * progress), height: 7)
+                }
+              }
+              .frame(height: 7)
+
+              HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                  Circle().fill(Color(hexString: "#10B981")).frame(width: 7, height: 7)
+                  Text("\(state.rewardedCount) Rewarded")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryText)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Color(hexString: "#10B981").opacity(0.10))
+                .clipShape(Capsule())
+
+                HStack(spacing: 6) {
+                  Circle().fill(Color(hexString: "#F59E0B")).frame(width: 7, height: 7)
+                  Text("\(state.pendingCount) Pending")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundColor(primaryText)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Color(hexString: "#F59E0B").opacity(0.10))
+                .clipShape(Capsule())
+                Spacer()
+              }
+            }
+            .padding(16)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+
             // Recent Referrals
             if !state.friends.isEmpty {
               VStack(alignment: .leading, spacing: 8) {
@@ -11289,13 +11350,20 @@ struct NativeReferralView: View {
                         }
                       }
                       Spacer()
-                      Text(f.status)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(Color(hexString: "#10B981"))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(Color(hexString: "#10B981").opacity(0.12))
-                        .clipShape(Capsule())
+                      VStack(alignment: .trailing, spacing: 3) {
+                        if !f.reward.isEmpty {
+                          Text(f.reward)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundColor(Color(hexString: "#10B981"))
+                        }
+                        Text(f.status)
+                          .font(.system(size: 11, weight: .bold, design: .rounded))
+                          .foregroundColor(f.isRewarded ? Color(hexString: "#10B981") : Color(hexString: "#D97706"))
+                          .padding(.horizontal, 9)
+                          .padding(.vertical, 4)
+                          .background((f.isRewarded ? Color(hexString: "#10B981") : Color(hexString: "#F59E0B")).opacity(0.12))
+                          .clipShape(Capsule())
+                      }
                     }
                     .padding(14)
                     if idx < state.friends.count - 1 {

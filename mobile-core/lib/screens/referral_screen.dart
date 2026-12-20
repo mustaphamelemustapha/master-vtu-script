@@ -174,13 +174,23 @@ class _ReferralScreenState extends State<ReferralScreen> {
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final friends = items.whereType<Map>().map((raw) {
         final f = Map<String, dynamic>.from(raw);
+        final isRewarded = f['rewarded'] == true ||
+            (f['status']?.toString().toLowerCase() == 'rewarded');
+        final rewardVal = double.tryParse((f['reward_amount'] ?? '').toString()) ?? 0;
         return <String, dynamic>{
           'id': (f['id'] ?? f['email'] ?? f['name'] ?? '').toString(),
           'name': (f['full_name'] ?? f['name'] ?? 'Friend').toString(),
           'date': (f['created_at'] ?? '').toString().split('T').first,
-          'status': (f['rewarded'] == true || f['status'] == 'rewarded') ? 'Rewarded' : 'Joined',
+          'status': isRewarded ? 'Rewarded' : 'Pending',
+          'isRewarded': isRewarded,
+          'reward': rewardVal > 0 ? '+${_money(rewardVal)}' : '',
         };
       }).toList();
+
+      final totalInt = (data?['total_referrals'] as num?)?.toInt() ?? items.length;
+      final rewardedInt = (data?['rewarded_referrals'] as num?)?.toInt() ??
+          friends.where((f) => f['isRewarded'] == true).length;
+      final pendingInt = (totalInt - rewardedInt) < 0 ? 0 : (totalInt - rewardedInt);
 
       final payload = <String, dynamic>{
         'appName': AppConfig.appName,
@@ -188,11 +198,31 @@ class _ReferralScreenState extends State<ReferralScreen> {
         'isDark': isDark,
         'isLoading': loading,
         'code': referralCode == '—' ? '' : referralCode,
-        'totalInvited': (data?['total_referrals'] as num?)?.toInt() ?? items.length,
-        'totalEarned': '₦$totalEarned',
-        'bonusPerInvite': (data?['bonus_amount'] != null) ? '₦${_money(data?['bonus_amount'])}' : '',
+        'referralLink': referralLink,
+        'totalInvited': totalInt,
+        'rewardedCount': rewardedInt,
+        'pendingCount': pendingInt,
+        'totalEarned': totalEarned,
+        'bonusPerInvite': (data?['bonus_amount'] != null) ? _money(data?['bonus_amount']) : '',
         'friends': friends,
       };
+
+      void handleReferralAction(String action) {
+        switch (action) {
+          case 'back':
+            Navigator.pop(context);
+            break;
+          case 'copyCode':
+            if (referralCode != '—') _copyCode(referralCode);
+            break;
+          case 'copyLink':
+            if (referralLink.isNotEmpty) _copyCode(referralLink);
+            break;
+          case 'shareInvite':
+            if (data != null) _shareInvite(data);
+            break;
+        }
+      }
 
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -204,36 +234,12 @@ class _ReferralScreenState extends State<ReferralScreen> {
                 ? IosNativeSubpage(
                     viewType: 'com.vtu.native_ios/referral_view',
                     payload: payload,
-                    onAction: (action, _) {
-                      switch (action) {
-                        case 'back':
-                          Navigator.pop(context);
-                          break;
-                        case 'copyCode':
-                          if (referralCode != '—') _copyCode(referralCode);
-                          break;
-                        case 'shareInvite':
-                          if (data != null) _shareInvite(data);
-                          break;
-                      }
-                    },
+                    onAction: (action, _) => handleReferralAction(action),
                   )
                 : AndroidNativeSubpage(
                     viewType: 'com.vtu.native_android/referral_view',
                     payload: payload,
-                    onAction: (action, _) {
-                      switch (action) {
-                        case 'back':
-                          Navigator.pop(context);
-                          break;
-                        case 'copyCode':
-                          if (referralCode != '—') _copyCode(referralCode);
-                          break;
-                        case 'shareInvite':
-                          if (data != null) _shareInvite(data);
-                          break;
-                      }
-                    },
+                    onAction: (action, _) => handleReferralAction(action),
                   ),
           ),
         ),

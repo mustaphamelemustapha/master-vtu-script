@@ -38,37 +38,73 @@ fun ComposeReferralScreen(
 ) {
     val isDark = payload["isDark"] as? Boolean ?: false
     val accent = ComposeTokens.parseHex(payload["primaryHex"] as? String)
+    val appName = (payload["appName"] as? String) ?: "VTU"
     val code = (payload["code"] as? String) ?: ""
+    val bonusPerInvite = (payload["bonusPerInvite"] as? String) ?: ""
     val totalInvited = (payload["totalInvited"] as? Number)?.toInt() ?: 0
+    val rewardedCount = (payload["rewardedCount"] as? Number)?.toInt() ?: 0
+    val pendingCount = (payload["pendingCount"] as? Number)?.toInt() ?: 0
     val totalEarned = (payload["totalEarned"] as? String) ?: "₦0.00"
 
     @Suppress("UNCHECKED_CAST")
     val friends = (payload["friends"] as? List<Map<String, Any?>>) ?: emptyList()
 
+    val nextTier = when {
+        totalInvited < 5 -> 5
+        totalInvited < 10 -> 10
+        totalInvited < 25 -> 25
+        else -> 50
+    }
+    val progress = (totalInvited.toFloat() / nextTier.toFloat()).coerceIn(0.05f, 1f)
+
     Column(modifier = Modifier.fillMaxSize().background(ComposeTokens.bg(isDark))) {
-        ComposeSubpageHeader(title = "Refer & Earn", isDark = isDark, onBack = { onAction("back", emptyMap()) })
+        ComposeSubpageHeader(title = "Invite & Earn", isDark = isDark, onBack = { onAction("back", emptyMap()) })
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("YOUR REFERRAL CODE", color = ComposeTokens.secondaryText(isDark), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                        Text(code.ifBlank { "—" }, color = accent, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SpringPressable(
-                                onClick = { onAction("copyCode", emptyMap()) },
-                                modifier = Modifier.weight(1f).height(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.12f)),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(accent, Color(0xFF7C3AED))
+                            )
+                        )
+                        .padding(22.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("Invite Friends & Earn", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = if (bonusPerInvite.isBlank()) "Share your code and earn bonus credit on every active friend." else "Earn $bonusPerInvite when your friends join $appName!",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 13.sp,
+                        )
+                        if (code.isNotBlank()) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.18f),
+                                modifier = Modifier.clickable { onAction("copyCode", emptyMap()) },
                             ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("Copy Code", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(code, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = Color.White, modifier = Modifier.size(16.dp))
                                 }
                             }
-                            SpringPressable(
-                                onClick = { onAction("shareInvite", emptyMap()) },
-                                modifier = Modifier.weight(1f).height(44.dp).clip(CircleShape).background(accent),
-                            ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("Share Invite", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
+                        }
+                        SpringPressable(
+                            onClick = { onAction("shareInvite", emptyMap()) },
+                            modifier = Modifier.fillMaxWidth().height(46.dp).clip(CircleShape).background(Color.White),
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Share Invite Link", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                             }
                         }
                     }
@@ -77,13 +113,13 @@ fun ComposeReferralScreen(
 
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.weight(1f)) {
+                    CalmCard(isDark = isDark, cornerRadius = 18.dp, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("INVITED", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("$totalInvited", color = ComposeTokens.primaryText(isDark), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.weight(1f)) {
+                    CalmCard(isDark = isDark, cornerRadius = 18.dp, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("EARNED", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(totalEarned, color = ComposeTokens.emerald, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
@@ -92,17 +128,63 @@ fun ComposeReferralScreen(
                 }
             }
 
+            item {
+                CalmCard(isDark = isDark, cornerRadius = 18.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Referral Progress", color = ComposeTokens.primaryText(isDark), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("$totalInvited/$nextTier invites", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(ComposeTokens.stroke(isDark))) {
+                            Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress).clip(CircleShape).background(accent))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(shape = CircleShape, color = ComposeTokens.emerald.copy(alpha = 0.12f)) {
+                                Text("$rewardedCount Rewarded", color = ComposeTokens.emerald, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
+                            Surface(shape = CircleShape, color = Color(0xFFF59E0B).copy(alpha = 0.12f)) {
+                                Text("$pendingCount Pending", color = Color(0xFFD97706), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
             items(friends) { f ->
                 val name = (f["name"] as? String) ?: "Friend"
                 val date = (f["date"] as? String) ?: ""
-                val status = (f["status"] as? String) ?: "Joined"
-                Surface(shape = RoundedCornerShape(16.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                val status = (f["status"] as? String) ?: "Pending"
+                val isRewarded = (f["isRewarded"] as? Boolean) ?: (status == "Rewarded")
+                val reward = (f["reward"] as? String) ?: ""
+                CalmCard(isDark = isDark, cornerRadius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier.size(38.dp).clip(CircleShape).background(accent.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(name.take(1).uppercase(), color = accent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(name, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
                             if (date.isNotEmpty()) Text(date, color = ComposeTokens.secondaryText(isDark), fontSize = 12.sp)
                         }
-                        Text(status, color = if (status == "Rewarded") ComposeTokens.emerald else ComposeTokens.secondaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            if (reward.isNotEmpty()) {
+                                Text(reward, color = ComposeTokens.emerald, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isRewarded) ComposeTokens.emerald.copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f),
+                            ) {
+                                Text(
+                                    text = status,
+                                    color = if (isRewarded) ComposeTokens.emerald else Color(0xFFD97706),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
