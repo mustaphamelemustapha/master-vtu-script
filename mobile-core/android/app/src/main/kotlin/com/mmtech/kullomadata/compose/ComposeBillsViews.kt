@@ -113,7 +113,7 @@ fun ComposeElectricityScreen(
                 Surface(
                     shape = CircleShape,
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.size(38.dp).clip(CircleShape).clickable { onAction("openHistory", emptyMap()) },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -136,7 +136,7 @@ fun ComposeElectricityScreen(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 2.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -183,7 +183,7 @@ fun ComposeElectricityScreen(
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
                                             color = ComposeTokens.card(isDark),
-                                            shadowElevation = if (isDark) 0.dp else 2.5.dp,
+                                            shadowElevation = 0.dp,
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Column(
@@ -239,7 +239,7 @@ fun ComposeElectricityScreen(
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (active) ComposeTokens.card(isDark) else Color.Transparent,
-                                        shadowElevation = if (active && !isDark) 2.dp else 0.dp,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(12.dp))
@@ -263,7 +263,7 @@ fun ComposeElectricityScreen(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 3.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,7 +333,7 @@ fun ComposeElectricityScreen(
                         Surface(
                             shape = RoundedCornerShape(22.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 3.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -385,7 +385,7 @@ fun ComposeElectricityScreen(
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 2.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -480,7 +480,7 @@ fun ComposeCableScreen(
                 Surface(
                     shape = CircleShape,
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.size(38.dp).clip(CircleShape).clickable { onAction("openHistory", emptyMap()) },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -514,7 +514,7 @@ fun ComposeCableScreen(
                                     Surface(
                                         shape = RoundedCornerShape(22.dp),
                                         color = ComposeTokens.card(isDark),
-                                        shadowElevation = if (isDark) 0.dp else 3.dp,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Column(
@@ -553,7 +553,7 @@ fun ComposeCableScreen(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 3.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -615,7 +615,7 @@ fun ComposeCableScreen(
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 2.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -657,7 +657,7 @@ fun ComposeCableScreen(
                                     shape = RoundedCornerShape(18.dp),
                                     color = if (active && !isDark) Color(0xFFF3F7FF) else ComposeTokens.card(isDark),
                                     border = if (active) BorderStroke(1.5.dp, accent) else null,
-                                    shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.5.dp,
+                                    shadowElevation = 0.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

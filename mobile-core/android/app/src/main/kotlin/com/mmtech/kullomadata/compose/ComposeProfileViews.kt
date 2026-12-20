@@ -66,7 +66,7 @@ fun ComposeProfileScreen(
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = ComposeTokens.card(isDark),
-                shadowElevation = if (isDark) 0.dp else 3.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable { onAction("personalInfo", emptyMap()) },
             ) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +176,7 @@ private fun ProfileSection(title: String, isDark: Boolean, content: @Composable 
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = ComposeTokens.card(isDark),
-            shadowElevation = if (isDark) 0.dp else 2.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(content = content)
@@ -247,13 +247,13 @@ fun ComposeAgentDashboardScreen(
         ) {
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.weight(1f)) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("MONTH DATA", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(monthData, color = accent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.weight(1f)) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("MONTH AIRTIME", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(monthAirtime, color = ComposeTokens.emerald, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
@@ -271,7 +271,7 @@ fun ComposeAgentDashboardScreen(
                 val isQualified = c["isQualified"] as? Boolean ?: false
                 val isClaimed = c["isClaimed"] as? Boolean ?: false
 
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(title, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 15.5.sp, modifier = Modifier.weight(1f))
@@ -368,7 +368,7 @@ fun ComposePersonalInfoScreen(
             }
 
             item {
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("FULL NAME", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -515,7 +515,7 @@ fun ComposeAboutScreen(
             }
 
             item {
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Status", color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))

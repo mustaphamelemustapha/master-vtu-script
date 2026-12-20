@@ -70,7 +70,7 @@ private fun NetworkSelectorRow(
                         width = if (active) 1.8.dp else 1.dp,
                         color = if (active) net.tint else ComposeTokens.stroke(isDark),
                     ),
-                    shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.5.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -84,7 +84,7 @@ private fun NetworkSelectorRow(
                             Image(
                                 bitmap = bitmap,
                                 contentDescription = net.label,
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(11.dp)),
@@ -127,8 +127,8 @@ private fun PhoneInputCard(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = ComposeTokens.card(isDark),
-            border = if (phoneError.isNotEmpty()) BorderStroke(1.2.dp, ComposeTokens.danger) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-            shadowElevation = if (isDark) 0.dp else 3.dp,
+            border = if (phoneError.isNotEmpty()) BorderStroke(1.2.dp, ComposeTokens.danger) else BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -194,7 +194,7 @@ private fun PhoneInputCard(
                     Surface(
                         shape = CircleShape,
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .clip(CircleShape)
                             .clickable { onPhoneChanged(num) },
@@ -271,7 +271,8 @@ fun ComposeDataScreen(
                     Surface(
                         shape = CircleShape,
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
@@ -330,7 +331,8 @@ fun ComposeDataScreen(
                                     Surface(
                                         shape = CircleShape,
                                         color = if (active) accent else ComposeTokens.card(isDark),
-                                        shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.dp,
+                                        border = if (active) null else BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable { onAction("selectCategory", mapOf("category" to cat)) },
@@ -410,7 +412,7 @@ fun ComposeDataScreen(
                                                 width = if (active) 1.8.dp else 1.dp,
                                                 color = if (active) accent else ComposeTokens.stroke(isDark),
                                             ),
-                                            shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.5.dp,
+                                            shadowElevation = 0.dp,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 108.dp),
@@ -640,7 +642,8 @@ fun ComposeAirtimeScreen(
                     Surface(
                         shape = CircleShape,
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
@@ -686,7 +689,7 @@ fun ComposeAirtimeScreen(
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 4.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Box(

@@ -65,7 +65,7 @@ fun ComposeTransferScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,7 +113,7 @@ fun ComposeTransferScreen(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -249,7 +249,7 @@ fun ComposeExamScreen(
                         shape = RoundedCornerShape(16.dp),
                         color = if (active) accent.copy(alpha = if (isDark) 0.22f else 0.08f) else ComposeTokens.card(isDark),
                         border = BorderStroke(if (active) 1.5.dp else 0.dp, if (active) accent else Color.Transparent),
-                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
@@ -267,7 +267,7 @@ fun ComposeExamScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -287,7 +287,7 @@ fun ComposeExamScreen(
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

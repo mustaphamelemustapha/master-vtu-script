@@ -71,7 +71,7 @@ fun ComposeOnboardingScreen(
             Surface(
                 shape = CircleShape,
                 color = ComposeTokens.card(isDark),
-                shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier.clip(CircleShape).clickable { onAction("skip", emptyMap()) },
             ) {
                 Text("Skip ›", color = ComposeTokens.secondaryText(isDark), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
@@ -88,7 +88,7 @@ fun ComposeOnboardingScreen(
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else 4.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 ) {
                     Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -182,7 +182,7 @@ fun ComposeWelcomePhoneScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(0.5f))
-        Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 4.dp) {
+        Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp) {
             Box(modifier = Modifier.size(72.dp).padding(12.dp), contentAlignment = Alignment.Center) {
                 if (logoBmp != null) Image(logoBmp, contentDescription = appName, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
@@ -193,7 +193,7 @@ fun ComposeWelcomePhoneScreen(
         Text(tagline, color = ComposeTokens.secondaryText(isDark), fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(28.dp))
 
-        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("+234", color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.width(12.dp))
@@ -272,7 +272,7 @@ fun ComposePasswordLoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(0.4f))
-        Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 4.dp) {
+        Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp) {
             Box(modifier = Modifier.size(68.dp).padding(12.dp), contentAlignment = Alignment.Center) {
                 if (logoBmp != null) Image(logoBmp, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
@@ -290,7 +290,7 @@ fun ComposePasswordLoginScreen(
         }
         Spacer(Modifier.height(24.dp))
 
-        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("PASSWORD", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
@@ -388,7 +388,7 @@ fun ComposeSignupWizardScreen(
             if (step == 0) {
                 item { Text("What's your name & email?", color = ComposeTokens.primaryText(isDark), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                 item {
-                    Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                         Column {
                             WizardField("FULL NAME", "e.g. Mustapha Mele", fullName, { fullName = it }, isDark, accent)
                             HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = ComposeTokens.stroke(isDark))
@@ -410,7 +410,7 @@ fun ComposeSignupWizardScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { onAction("pickState", emptyMap()) },
                     ) {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -427,7 +427,7 @@ fun ComposeSignupWizardScreen(
                     if (!showReferral) {
                         Text("Have a referral code? Tap to add", color = accent, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, modifier = Modifier.clickable { showReferral = true })
                     } else {
-                        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                             WizardField("REFERRAL CODE (OPTIONAL)", "Enter friend's code", referralCode, { referralCode = it.uppercase() }, isDark, accent)
                         }
                     }
@@ -443,7 +443,7 @@ fun ComposeSignupWizardScreen(
             } else {
                 item { Text("Secure your account", color = ComposeTokens.primaryText(isDark), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                 item {
-                    Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                         Column {
                             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -561,7 +561,7 @@ fun ComposeAppLockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(0.5f))
-        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 4.dp) {
+        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp) {
             Box(modifier = Modifier.size(64.dp).padding(10.dp), contentAlignment = Alignment.Center) {
                 if (logoBmp != null) Image(logoBmp, contentDescription = appName, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
@@ -633,7 +633,7 @@ private fun KeypadCircle(digit: String, isDark: Boolean, onClick: () -> Unit) {
         Surface(
             shape = CircleShape,
             color = ComposeTokens.card(isDark),
-            shadowElevation = if (isDark) 0.dp else 2.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.size(72.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {

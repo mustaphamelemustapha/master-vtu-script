@@ -100,7 +100,7 @@ fun ComposeHistoryScreen(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = ComposeTokens.card(isDark),
-            shadowElevation = if (isDark) 0.dp else 1.5.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
@@ -145,7 +145,7 @@ fun ComposeHistoryScreen(
                 Surface(
                     shape = CircleShape,
                     color = if (active) accent else ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.clip(CircleShape).clickable { selectedCat = id },
                 ) {
                     Text(
@@ -217,7 +217,7 @@ fun ComposeHistoryScreen(
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(18.dp))
@@ -340,7 +340,7 @@ fun ComposeLeaderboardScreen(
                                             shape = RoundedCornerShape(20.dp),
                                             color = ComposeTokens.card(isDark),
                                             border = BorderStroke(1.5.dp, medal.copy(alpha = 0.5f)),
-                                            shadowElevation = if (isDark) 0.dp else 3.dp,
+                                            shadowElevation = 0.dp,
                                             modifier = Modifier.weight(1f),
                                         ) {
                                             Column(
@@ -374,7 +374,7 @@ fun ComposeLeaderboardScreen(
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (isMe) accent.copy(alpha = 0.10f) else ComposeTokens.card(isDark),
                                 border = if (isMe) BorderStroke(1.2.dp, accent) else null,
-                                shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                                shadowElevation = 0.dp,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -457,7 +457,7 @@ fun ComposeNotificationsScreen(
                 Surface(
                     shape = CircleShape,
                     color = if (active) accent else ComposeTokens.card(isDark),
-                    shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.clip(CircleShape).clickable { onAction("filter", mapOf("filter" to id)) },
                 ) {
                     Row(
@@ -538,7 +538,7 @@ fun ComposeNotificationsScreen(
                             shape = RoundedCornerShape(18.dp),
                             color = ComposeTokens.card(isDark),
                             border = if (unread) BorderStroke(1.dp, accent.copy(alpha = 0.35f)) else null,
-                            shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { onAction("openItem", mapOf("id" to id)) },
                         ) {
                             Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
@@ -620,7 +620,7 @@ fun ComposePromosScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 2.5.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -694,7 +694,7 @@ fun ComposePromosScreen(
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = ComposeTokens.card(isDark),
-                            shadowElevation = if (isDark) 0.dp else 2.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

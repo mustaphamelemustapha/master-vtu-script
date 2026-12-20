@@ -49,7 +49,7 @@ import io.flutter.plugin.platform.PlatformViewFactory
 object ComposeTokens {
     fun bg(isDark: Boolean) = if (isDark) Color(0xFF0B1120) else Color(0xFFF2F2F7)
     fun card(isDark: Boolean) = if (isDark) Color(0xFF172033) else Color.White
-    fun stroke(isDark: Boolean) = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+    fun stroke(isDark: Boolean) = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE2E8F0)
     fun primaryText(isDark: Boolean) = if (isDark) Color.White else Color(0xFF0F172A)
     fun secondaryText(isDark: Boolean) = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val emerald = Color(0xFF10B981)

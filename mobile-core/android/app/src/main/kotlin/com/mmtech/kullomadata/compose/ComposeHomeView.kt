@@ -272,7 +272,7 @@ fun ComposeHomeScreen(
                     shape = RoundedCornerShape(24.dp),
                     color = ComposeTokens.card(isDark),
                     border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-                    shadowElevation = if (isDark) 0.dp else 6.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
@@ -536,7 +536,7 @@ fun ComposeHomeScreen(
                         shape = RoundedCornerShape(20.dp),
                         color = ComposeTokens.card(isDark),
                         border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -587,7 +587,7 @@ fun ComposeHomeScreen(
                         shape = RoundedCornerShape(20.dp),
                         color = ComposeTokens.card(isDark),
                         border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -691,7 +691,7 @@ fun ComposeHomeScreen(
                         shape = RoundedCornerShape(18.dp),
                         color = ComposeTokens.card(isDark),
                         border = if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))

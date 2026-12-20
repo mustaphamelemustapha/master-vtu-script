@@ -49,7 +49,7 @@ fun ComposeReferralScreen(
         ComposeSubpageHeader(title = "Refer & Earn", isDark = isDark, onBack = { onAction("back", emptyMap()) })
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 3.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(22.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("YOUR REFERRAL CODE", color = ComposeTokens.secondaryText(isDark), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         Text(code.ifBlank { "—" }, color = accent, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
@@ -77,13 +77,13 @@ fun ComposeReferralScreen(
 
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.weight(1f)) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("INVITED", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("$totalInvited", color = ComposeTokens.primaryText(isDark), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.weight(1f)) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("EARNED", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(totalEarned, color = ComposeTokens.emerald, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
@@ -96,7 +96,7 @@ fun ComposeReferralScreen(
                 val name = (f["name"] as? String) ?: "Friend"
                 val date = (f["date"] as? String) ?: ""
                 val status = (f["status"] as? String) ?: "Joined"
-                Surface(shape = RoundedCornerShape(16.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 1.5.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(16.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(name, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
@@ -165,7 +165,7 @@ fun ComposeChangePinScreen(
     Column(modifier = Modifier.fillMaxSize().background(ComposeTokens.bg(isDark))) {
         ComposeSubpageHeader(title = "Change PIN", isDark = isDark, onBack = { onAction("back", emptyMap()) })
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SecretRow("CURRENT PIN", current, { current = it }, isDark, accent, numeric = true, maxLen = 4)
                     HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = ComposeTokens.stroke(isDark))
@@ -209,7 +209,7 @@ fun ComposeChangePasswordScreen(
     Column(modifier = Modifier.fillMaxSize().background(ComposeTokens.bg(isDark))) {
         ComposeSubpageHeader(title = "Change Password", isDark = isDark, onBack = { onAction("back", emptyMap()) })
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SecretRow("CURRENT PASSWORD", current, { current = it }, isDark, accent)
                     HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = ComposeTokens.stroke(isDark))
@@ -262,7 +262,7 @@ fun ComposeForgotPasswordScreen(
                     color = ComposeTokens.secondaryText(isDark),
                     fontSize = 14.sp,
                 )
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         BasicTextField(
                             value = otp,
@@ -302,7 +302,7 @@ fun ComposeForgotPasswordScreen(
                 )
             } else {
                 Text("Create a new password", color = ComposeTokens.primaryText(isDark), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         SecretRow("NEW PASSWORD", newPw, { newPw = it }, isDark, accent)
                         HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = ComposeTokens.stroke(isDark))
@@ -346,7 +346,7 @@ fun ComposeSetPinScreen(
         }
         Text("Set Your\nTransaction PIN", color = ComposeTokens.primaryText(isDark), fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 35.sp)
         Text("A 4-digit PIN is required to authorize data purchases and wallet transfers.", color = ComposeTokens.secondaryText(isDark), fontSize = 14.5.sp)
-        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
             Column {
                 SecretRow("ENTER 4-DIGIT PIN", pin, { pin = it }, isDark, accent, numeric = true, maxLen = 4)
                 HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = ComposeTokens.stroke(isDark))
@@ -383,7 +383,7 @@ fun ComposeAdminPromoScreen(
         ComposeSubpageHeader(title = "Create Promo Code", isDark = isDark, onBack = { onAction("back", emptyMap()) })
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         AdminInputRow("PROMO CODE", "LAUNCH20", code, { code = it.uppercase() }, isDark, accent)
                         HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = ComposeTokens.stroke(isDark))
@@ -394,7 +394,7 @@ fun ComposeAdminPromoScreen(
                 }
             }
             item {
-                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Percentage discount", color = ComposeTokens.primaryText(isDark), modifier = Modifier.weight(1f))
@@ -492,7 +492,7 @@ fun ComposeAdminAnnouncementsScreen(
                             val title = (a["title"] as? String) ?: "Untitled"
                             val message = (a["message"] as? String) ?: ""
                             val isActive = a["isActive"] as? Boolean ?: false
-                            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(title, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 15.5.sp, modifier = Modifier.weight(1f))
@@ -574,7 +574,7 @@ fun ComposeAdminAgentsScreen(
                             val title = (c["title"] as? String) ?: "Campaign"
                             val reward = (c["rewardLabel"] as? String) ?: ""
                             val isActive = c["isActive"] as? Boolean ?: false
-                            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(title, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 15.5.sp, modifier = Modifier.weight(1f))
@@ -594,7 +594,7 @@ fun ComposeAdminAgentsScreen(
                             val name = (a["name"] as? String) ?: "Agent"
                             val email = (a["email"] as? String) ?: ""
                             val stats = (a["statsLabel"] as? String) ?: ""
-                            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(name, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
                                     Text(email, color = ComposeTokens.secondaryText(isDark), fontSize = 12.5.sp)
