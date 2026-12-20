@@ -228,6 +228,8 @@ import WebKit
         let subtitle = args["subtitle"] as? String ?? ""
         let pinLength = args["pinLength"] as? Int ?? 4
         let showForgot = args["showForgot"] as? Bool ?? false
+        let hasBiometrics = args["hasBiometrics"] as? Bool ?? false
+        let biometricLabel = args["biometricLabel"] as? String ?? "Face ID"
         let errorMessage = args["errorMessage"] as? String ?? ""
         let primaryHex = args["primaryHex"] as? String ?? "#0B4FD2"
         let logoAsset = args["logoAsset"] as? String ?? ""
@@ -237,6 +239,8 @@ import WebKit
             subtitle: subtitle,
             pinLength: pinLength,
             showForgot: showForgot,
+            hasBiometrics: hasBiometrics,
+            biometricLabel: biometricLabel,
             errorMessage: errorMessage,
             primaryHex: primaryHex,
             logoAsset: logoAsset,
@@ -782,6 +786,8 @@ import WebKit
     subtitle: String,
     pinLength: Int,
     showForgot: Bool,
+    hasBiometrics: Bool = false,
+    biometricLabel: String = "Face ID",
     errorMessage: String,
     primaryHex: String,
     logoAsset: String,
@@ -804,6 +810,8 @@ import WebKit
       subtitle: subtitle,
       pinLength: max(4, pinLength),
       showForgot: showForgot,
+      hasBiometrics: hasBiometrics,
+      biometricLabel: biometricLabel,
       initialError: errorMessage,
       accent: Color(hexString: primaryHex),
       logoImage: loadFlutterLogo(logoAsset: logoAsset),
@@ -2396,6 +2404,8 @@ private struct NativePinEntrySheetView: View {
   let subtitle: String
   let pinLength: Int
   let showForgot: Bool
+  let hasBiometrics: Bool
+  let biometricLabel: String
   let initialError: String
   let accent: Color
   let logoImage: UIImage?
@@ -2404,6 +2414,33 @@ private struct NativePinEntrySheetView: View {
   let onCancel: () -> Void
 
   @State private var pin = ""
+  @State private var bioError = ""
+
+  private var biometricIcon: String {
+    biometricLabel.lowercased().contains("face") ? "faceid" : "touchid"
+  }
+
+  private func triggerBiometric() {
+    let ctx = LAContext()
+    var authError: NSError?
+    guard ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &authError) else {
+      bioError = authError?.localizedDescription ?? "\(biometricLabel) unavailable."
+      return
+    }
+    ctx.evaluatePolicy(
+      .deviceOwnerAuthenticationWithBiometrics,
+      localizedReason: "Confirm purchase with \(biometricLabel)"
+    ) { success, err in
+      DispatchQueue.main.async {
+        if success {
+          UINotificationFeedbackGenerator().notificationOccurred(.success)
+          onComplete("__BIOMETRIC__")
+        } else if let err = err {
+          bioError = err.localizedDescription
+        }
+      }
+    }
+  }
 
   var body: some View {
     NavigationView {
@@ -2452,8 +2489,9 @@ private struct NativePinEntrySheetView: View {
         }
         .padding(.vertical, 6)
 
-        if !initialError.isEmpty {
-          Text(initialError)
+        let displayError = !bioError.isEmpty ? bioError : initialError
+        if !displayError.isEmpty {
+          Text(displayError)
             .font(.caption.weight(.semibold))
             .foregroundColor(.red)
             .multilineTextAlignment(.center)
@@ -2463,8 +2501,8 @@ private struct NativePinEntrySheetView: View {
         Spacer(minLength: 4)
 
         NativePinKeypad(
-          showBiometric: false,
-          biometricIcon: "faceid",
+          showBiometric: hasBiometrics,
+          biometricIcon: biometricIcon,
           onDigit: { d in
             guard pin.count < pinLength else { return }
             pin.append(d)
@@ -2478,7 +2516,9 @@ private struct NativePinEntrySheetView: View {
           onBackspace: {
             if !pin.isEmpty { pin.removeLast() }
           },
-          onBiometric: {}
+          onBiometric: {
+            triggerBiometric()
+          }
         )
 
         if showForgot {

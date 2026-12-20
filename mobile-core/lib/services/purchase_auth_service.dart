@@ -223,6 +223,9 @@ class PurchaseAuthService {
           : 'Authorize this $reason with your PIN.',
       confirmLabel: 'Verify',
       pinLength: pinLength,
+      hasBiometrics: bioEnabled && availability.ready && savedPin != null && savedPin.length == pinLength,
+      biometricLabel: availability.label,
+      biometricPin: savedPin,
       onForgotPin: () async {
         try {
           await service.requestReset();
@@ -363,6 +366,9 @@ class PurchaseAuthService {
     required String subtitle,
     required String confirmLabel,
     required int pinLength,
+    bool hasBiometrics = false,
+    String biometricLabel = 'Face ID',
+    String? biometricPin,
     VoidCallback? onForgotPin,
     Future<String?> Function(String pin)? onSubmit,
   }) async {
@@ -374,6 +380,8 @@ class PurchaseAuthService {
           subtitle: subtitle,
           pinLength: pinLength,
           showForgot: onForgotPin != null,
+          hasBiometrics: hasBiometrics && (biometricPin != null && biometricPin.length == pinLength),
+          biometricLabel: biometricLabel,
           errorMessage: errMsg,
           primaryHex: AppConfig.primaryHex,
           logoAsset: AppConfig.logoAssetPath,
@@ -383,9 +391,12 @@ class PurchaseAuthService {
           onForgotPin?.call();
           return null;
         }
-        if (onSubmit == null) return entered;
-        final validationErr = await onSubmit(entered);
-        if (validationErr == null) return entered;
+        final resolvedPin = (entered == '__BIOMETRIC__' && biometricPin != null)
+            ? biometricPin
+            : entered;
+        if (onSubmit == null) return resolvedPin;
+        final validationErr = await onSubmit(resolvedPin);
+        if (validationErr == null) return resolvedPin;
         errMsg = validationErr;
         IosNativeBridge.haptic('error');
       }
