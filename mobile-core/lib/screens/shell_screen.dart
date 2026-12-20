@@ -17,6 +17,7 @@ import '../state/session.dart';
 import '../services/ios_native_bridge.dart';
 import '../widgets/android_native_tab_bar.dart';
 import '../widgets/ios_native_tab_bar.dart';
+import '../widgets/support_sheet.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -151,17 +152,34 @@ class _ShellScreenState extends State<ShellScreen> {
     HapticFeedback.lightImpact();
     IosNativeBridge.haptic('light');
     final session = context.read<SessionController>();
-    final rawPhone = (session.supportWhatsApp.isNotEmpty
-            ? session.supportWhatsApp
-            : AppConfig.supportWhatsApp)
-        .replaceAll(RegExp(r'[^0-9]'), '');
-    if (rawPhone.isEmpty) return;
-    final normalized = rawPhone.startsWith('0') ? '234${rawPhone.substring(1)}' : rawPhone;
-    final msg = Uri.encodeComponent('Hello ${AppConfig.appName} Support, I need assistance.');
-    final uri = Uri.parse('https://wa.me/$normalized?text=$msg');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final rawWa = session.supportWhatsApp.isNotEmpty
+        ? session.supportWhatsApp
+        : AppConfig.supportWhatsApp;
+    final rawPhone = rawWa.replaceAll(RegExp(r'[^0-9]'), '');
+    if (rawPhone.isNotEmpty) {
+      final normalized =
+          rawPhone.startsWith('0') ? '234${rawPhone.substring(1)}' : rawPhone;
+      final msg = Uri.encodeComponent(
+        'Hello ${AppConfig.appName} Support, I need assistance.',
+      );
+      final uri = Uri.parse('https://wa.me/$normalized?text=$msg');
+      try {
+        final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (ok) return;
+      } catch (_) {}
+      try {
+        final ok = await launchUrl(uri, mode: LaunchMode.platformDefault);
+        if (ok) return;
+      } catch (_) {}
     }
+    if (!mounted) return;
+    await SupportSheet.show(
+      context,
+      appName: AppConfig.appName,
+      whatsapp: rawWa,
+      email: AppConfig.supportEmail,
+      phone: AppConfig.supportPhone,
+    );
   }
 
   @override
