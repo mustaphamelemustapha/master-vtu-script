@@ -179,7 +179,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
         final rewardVal = double.tryParse((f['reward_amount'] ?? '').toString()) ?? 0;
         return <String, dynamic>{
           'id': (f['id'] ?? f['email'] ?? f['name'] ?? '').toString(),
-          'name': (f['full_name'] ?? f['name'] ?? 'Friend').toString(),
+          'name': (f['referred_user_name'] ?? f['full_name'] ?? f['name'] ?? 'Friend').toString(),
           'date': (f['created_at'] ?? '').toString().split('T').first,
           'status': isRewarded ? 'Rewarded' : 'Pending',
           'isRewarded': isRewarded,
