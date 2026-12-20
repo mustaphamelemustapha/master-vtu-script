@@ -15,6 +15,7 @@ import 'history_screen.dart';
 import 'profile_screen.dart';
 import '../state/session.dart';
 import '../services/ios_native_bridge.dart';
+import '../widgets/android_native_tab_bar.dart';
 import '../widgets/ios_native_tab_bar.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -227,16 +228,24 @@ class _ShellScreenState extends State<ShellScreen> {
             : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SafeArea(
-          child: IosNativeBridge.isIos
+          child: (IosNativeBridge.isIos || Platform.isAndroid)
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: IosNativeTabBar(
-                    selectedIndex: _index,
-                    isDark: isDark,
-                    primaryHex:
-                        '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
-                    onSelect: _goToTab,
-                  ),
+                  child: IosNativeBridge.isIos
+                      ? IosNativeTabBar(
+                          selectedIndex: _index,
+                          isDark: isDark,
+                          primaryHex:
+                              '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+                          onSelect: _goToTab,
+                        )
+                      : AndroidNativeTabBar(
+                          selectedIndex: _index,
+                          isDark: isDark,
+                          primaryHex:
+                              '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+                          onSelect: _goToTab,
+                        ),
                 )
               : Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

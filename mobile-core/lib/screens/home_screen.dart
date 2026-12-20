@@ -25,6 +25,7 @@ import '../utils/fast_route.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/epic_receipt_modal.dart';
 import '../widgets/fund_wallet_sheet.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_home_view.dart';
 import '../widgets/purchase_result_sheet.dart';
 import '../widgets/primary_button.dart';
@@ -1016,7 +1017,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ], fallback: '');
 
     final isElectricity = _txTypeOf(tx) == 'electricity' || token.isNotEmpty;
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final cleanAmount = _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', '');
@@ -1701,7 +1702,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
     ];
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final accounts = _getCachedBankAccountsList();
@@ -1773,19 +1774,17 @@ class _HomeScreenState extends State<HomeScreen> {
         'transactions': txList,
       };
 
-      return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        child: Container(
-          color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
-          child: SafeArea(
-            bottom: false,
-            child: IosNativeHomeView(
-              payload: payload,
-              onRefresh: _refresh,
-              onAction: (action, args) async {
+      Future<void> handleHomeAction(String action, Map<String, dynamic> args) async {
                 switch (action) {
                   case 'openProfile':
                     widget.onNavigateTab?.call(3);
+                    break;
+                  case 'openServices':
+                    widget.onNavigateTab?.call(1);
+                    break;
+                  case 'openHistory':
+                  case 'viewAllHistory':
+                    widget.onNavigateTab?.call(2);
                     break;
                   case 'openNotifications':
                     _openNotificationsCenter();
@@ -1821,8 +1820,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   case 'openExam':
                     _openScreen(const ExamScreen());
                     break;
-                  case 'viewAllHistory':
-                    widget.onNavigateTab?.call(2);
+                  case 'openReferrals':
+                    _openScreen(const ReferralScreen());
+                    break;
+                  case 'openTransaction':
+                    final targetId = (args['id'] ?? '').toString();
+                    final idx = normalizedTx.indexWhere(
+                      (t) => (t['id'] ?? t['reference'] ?? '').toString() == targetId,
+                    );
+                    if (idx >= 0) _openReceipt(normalizedTx[idx]);
                     break;
                   case 'openReceipt':
                     final idx = (args['index'] as num?)?.toInt() ?? -1;
@@ -1830,11 +1836,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       _openReceipt(normalizedTx[idx]);
                     }
                     break;
+                  case 'dismissUpdateBanner':
+                    setState(() => _dismissedUpdateBanner = true);
+                    break;
                   case 'openSupport':
                     _launchSupport();
                     break;
                   case 'openUpdate':
-                    final url = session.appStoreUrl;
+                    final url = Platform.isAndroid ? session.playStoreUrl : session.appStoreUrl;
                     final uri = Uri.parse(url);
                     if (await canLaunchUrl(uri)) {
                       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -1851,8 +1860,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
                     break;
                 }
-              },
-            ),
+      }
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Container(
+          color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+          child: SafeArea(
+            bottom: false,
+            child: IosNativeBridge.isIos
+                ? IosNativeHomeView(
+                    payload: payload,
+                    onRefresh: _refresh,
+                    onAction: handleHomeAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/home_view',
+                    payload: payload,
+                    onRefresh: _refresh,
+                    onAction: handleHomeAction,
+                  ),
           ),
         ),
       );

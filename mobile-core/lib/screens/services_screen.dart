@@ -1,13 +1,16 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../config.dart';
 import '../services/ios_native_bridge.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_services_view.dart';
 import 'data_screen.dart';
 import 'airtime_screen.dart';
 import 'electricity_screen.dart';
 import 'cable_screen.dart';
 import 'exam_screen.dart';
+import 'promo_screen.dart';
 import 'referral_screen.dart';
 import 'senior_men_board_screen.dart';
 import 'transfer_screen.dart';
@@ -21,7 +24,7 @@ class ServicesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (IosNativeBridge.isIos) {
+    if (IosNativeBridge.isIos || Platform.isAndroid) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final f = AppConfig.features;
@@ -38,48 +41,59 @@ class ServicesScreen extends StatelessWidget {
         'enableReferrals': f.enableReferrals,
       };
 
+      Future<void> handleServiceAction(String action, Map<String, dynamic> _) async {
+        switch (action) {
+          case 'openData':
+            _openScreen(context, const DataScreen());
+            break;
+          case 'openAirtime':
+            _openScreen(context, const AirtimeScreen());
+            break;
+          case 'openElectricity':
+            _openScreen(context, const ElectricityScreen());
+            break;
+          case 'openTransfer':
+            _openScreen(context, const TransferScreen());
+            break;
+          case 'openCable':
+            _openScreen(context, const CableScreen());
+            break;
+          case 'openExam':
+            _openScreen(context, const ExamScreen());
+            break;
+          case 'openLeaderboard':
+            _openScreen(context, const SeniorMenBoardScreen());
+            break;
+          case 'openReferrals':
+            _openScreen(context, const ReferralScreen());
+            break;
+          case 'openPromos':
+            _openScreen(context, const PromoScreen());
+            break;
+          case 'openSupport':
+            final cleanPhone = AppConfig.supportWhatsApp.replaceAll(RegExp(r'[^0-9]'), '');
+            final url = Uri.parse('https://wa.me/$cleanPhone');
+            await launchUrl(url, mode: LaunchMode.externalApplication);
+            break;
+        }
+      }
+
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Container(
           color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
           child: SafeArea(
             bottom: false,
-            child: IosNativeServicesView(
-              payload: payload,
-              onAction: (action, _) async {
-                switch (action) {
-                  case 'openData':
-                    _openScreen(context, const DataScreen());
-                    break;
-                  case 'openAirtime':
-                    _openScreen(context, const AirtimeScreen());
-                    break;
-                  case 'openElectricity':
-                    _openScreen(context, const ElectricityScreen());
-                    break;
-                  case 'openTransfer':
-                    _openScreen(context, const TransferScreen());
-                    break;
-                  case 'openCable':
-                    _openScreen(context, const CableScreen());
-                    break;
-                  case 'openExam':
-                    _openScreen(context, const ExamScreen());
-                    break;
-                  case 'openLeaderboard':
-                    _openScreen(context, const SeniorMenBoardScreen());
-                    break;
-                  case 'openReferrals':
-                    _openScreen(context, const ReferralScreen());
-                    break;
-                  case 'openSupport':
-                    final cleanPhone = AppConfig.supportWhatsApp.replaceAll(RegExp(r'[^0-9]'), '');
-                    final url = Uri.parse('https://wa.me/$cleanPhone');
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                    break;
-                }
-              },
-            ),
+            child: IosNativeBridge.isIos
+                ? IosNativeServicesView(
+                    payload: payload,
+                    onAction: handleServiceAction,
+                  )
+                : AndroidNativeSubpage(
+                    viewType: 'com.vtu.native_android/services_view',
+                    payload: payload,
+                    onAction: handleServiceAction,
+                  ),
           ),
         ),
       );
