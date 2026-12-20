@@ -63,55 +63,48 @@ private fun NetworkSelectorRow(
                 modifier = Modifier.weight(1f),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (active && !isDark) Color(0xFFF3F7FF) else ComposeTokens.card(isDark),
-                    border = if (active) BorderStroke(1.5.dp, accent) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-                    shadowElevation = if (isDark) 0.dp else if (active) 4.dp else 2.dp,
+                    shape = RoundedCornerShape(17.dp),
+                    color = ComposeTokens.card(isDark),
+                    border = BorderStroke(
+                        width = if (active) 1.8.dp else 1.dp,
+                        color = if (active) net.tint else ComposeTokens.stroke(isDark),
+                    ),
+                    shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.5.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Box(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)) {
-                        if (active) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = accent,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 11.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = net.label,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(14.dp),
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp)),
                             )
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (bitmap != null) {
-                                Image(
-                                    bitmap = bitmap,
-                                    contentDescription = net.label,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape),
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(net.tint.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(net.label.take(1), color = net.tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(net.tint.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(net.label.take(1), color = net.tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
-                            Text(
-                                text = net.label,
-                                color = if (active) accent else ComposeTokens.primaryText(isDark),
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                            )
                         }
+                        Text(
+                            text = net.label,
+                            color = if (active) ComposeTokens.primaryText(isDark) else ComposeTokens.secondaryText(isDark),
+                            fontSize = 11.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        )
                     }
                 }
             }
@@ -376,62 +369,90 @@ fun ComposeDataScreen(
                             }
                         }
                     } else {
-                        // Calm 3-line Apple-grade plan cards
-                        items(visiblePlans) { plan ->
-                            val code = (plan["code"] as? String) ?: ""
-                            val sizeLabel = (plan["size"] as? String) ?: (plan["name"] as? String) ?: ""
-                            val priceLabel = (plan["price"] as? String) ?: ""
-                            val validity = (plan["validity"] as? String) ?: ""
-                            val active = code == selectedPlanCode && code.isNotEmpty()
-
-                            SpringPressable(
-                                onClick = { onAction("selectPlan", mapOf("planCode" to code)) },
+                        // 1:1 with iPhone NativeDataView 2-column fintech grid
+                        items(visiblePlans.chunked(2)) { pair ->
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(11.dp),
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = if (active && !isDark) Color(0xFFF3F7FF) else ComposeTokens.card(isDark),
-                                    border = if (active) BorderStroke(1.5.dp, accent) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-                                    shadowElevation = if (isDark) 0.dp else if (active) 4.dp else 2.dp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                pair.forEach { plan ->
+                                    val code = (plan["planCode"] as? String) ?: (plan["code"] as? String) ?: ""
+                                    val capacity = (plan["capacity"] as? String)
+                                        ?: (plan["title"] as? String)
+                                        ?: (plan["size"] as? String)
+                                        ?: ""
+                                    val rawPrice = (plan["price"] as? String) ?: ""
+                                    val priceLabel = if (rawPrice.startsWith("₦")) rawPrice else "₦$rawPrice"
+                                    val validity = (plan["validity"] as? String) ?: ""
+                                    val active = code == selectedPlanCode && code.isNotEmpty()
+
+                                    SpringPressable(
+                                        onClick = { onAction("selectPlan", mapOf("planCode" to code)) },
+                                        modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(
-                                                text = sizeLabel,
-                                                color = ComposeTokens.primaryText(isDark),
-                                                fontSize = 16.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (validity.isNotEmpty()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = if (active) accent.copy(alpha = if (isDark) 0.14f else 0.05f) else ComposeTokens.card(isDark),
+                                            border = BorderStroke(
+                                                width = if (active) 1.8.dp else 1.dp,
+                                                color = if (active) accent else ComposeTokens.stroke(isDark),
+                                            ),
+                                            shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.5.dp,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 108.dp),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(14.dp),
+                                                verticalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(
+                                                            text = capacity,
+                                                            color = ComposeTokens.primaryText(isDark),
+                                                            fontSize = 20.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f),
+                                                        )
+                                                        if (active) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.CheckCircle,
+                                                                contentDescription = null,
+                                                                tint = accent,
+                                                                modifier = Modifier.size(18.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                    if (validity.isNotEmpty()) {
+                                                        Text(
+                                                            text = validity,
+                                                            color = ComposeTokens.secondaryText(isDark),
+                                                            fontSize = 11.5.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(10.dp))
                                                 Text(
-                                                    text = validity,
-                                                    color = ComposeTokens.secondaryText(isDark),
-                                                    fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.Medium,
+                                                    text = priceLabel,
+                                                    color = if (active) accent else ComposeTokens.primaryText(isDark),
+                                                    fontSize = 16.5.sp,
+                                                    fontWeight = FontWeight.Bold,
                                                 )
                                             }
                                         }
-                                        Spacer(Modifier.width(12.dp))
-                                        Text(
-                                            text = priceLabel,
-                                            color = if (active) accent else ComposeTokens.primaryText(isDark),
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                        )
-                                        if (active) {
-                                            Spacer(Modifier.width(8.dp))
-                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
-                                        }
                                     }
                                 }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -439,21 +460,82 @@ fun ComposeDataScreen(
             }
         }
 
-        Surface(
-            color = ComposeTokens.bg(isDark).copy(alpha = 0.96f),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-        ) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                PrimaryCapsuleButton(
-                    label = if (submitting) "Processing..." else "Continue",
-                    accent = accent,
-                    loading = submitting,
-                    enabled = selectedPlanCode.isNotEmpty() && !submitting,
-                    onClick = { onAction("buy", emptyMap()) },
-                )
+        val selectedPlan = remember(visiblePlans, plans, selectedPlanCode) {
+            (visiblePlans + plans).firstOrNull {
+                ((it["planCode"] as? String) ?: (it["code"] as? String) ?: "") == selectedPlanCode && selectedPlanCode.isNotEmpty()
+            }
+        }
+        val context = LocalContext.current
+        val selectedNetAsset = remember(network) {
+            networkChoices.firstOrNull { it.id.equals(network, ignoreCase = true) }?.asset ?: "assets/networks/mtn.png"
+        }
+        val netBmp = remember(selectedNetAsset) { ComposeTokens.loadFlutterAsset(context, selectedNetAsset) }
+
+        if (selectedPlan != null) {
+            val cap = (selectedPlan["capacity"] as? String) ?: (selectedPlan["title"] as? String) ?: ""
+            val rawPrice = (selectedPlan["price"] as? String) ?: ""
+            val priceLabel = if (rawPrice.startsWith("₦")) rawPrice else "₦$rawPrice"
+
+            Surface(
+                color = ComposeTokens.card(isDark),
+                shadowElevation = 10.dp,
+                border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (netBmp != null) {
+                        Image(
+                            bitmap = netBmp,
+                            contentDescription = network,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${network.uppercase()} • $cap",
+                            color = ComposeTokens.secondaryText(isDark),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = priceLabel,
+                            color = ComposeTokens.primaryText(isDark),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    SpringPressable(
+                        onClick = { onAction("buy", emptyMap()) },
+                        enabled = !submitting,
+                        modifier = Modifier
+                            .height(46.dp)
+                            .clip(CircleShape)
+                            .background(accent)
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (submitting) "..." else "Continue",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
