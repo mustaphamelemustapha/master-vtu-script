@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -155,7 +156,12 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
     final session = context.watch<SessionController>();
     final user = session.user ?? {};
     final name = (user['full_name'] ?? user['name'] ?? '').toString();
-    final imageUrl = user['profile_image_url']?.toString();
+    final rawAvatar = (user['profile_image_url'] ?? '').toString().trim();
+    final imageUrl = rawAvatar.isEmpty
+        ? null
+        : (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://'))
+            ? rawAvatar
+            : '${AppConfig.baseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '')}${rawAvatar.startsWith('/') ? '' : '/'}$rawAvatar';
     final initials = _initialsFromName(name);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;

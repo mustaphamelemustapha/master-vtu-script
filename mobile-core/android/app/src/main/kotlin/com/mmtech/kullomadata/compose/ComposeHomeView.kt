@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +53,8 @@ fun ComposeHomeScreen(
     val appName = (payload["appName"] as? String)?.ifBlank { "MELE DATA" } ?: "MELE DATA"
     val firstName = (payload["firstName"] as? String)?.ifBlank { "User" } ?: "User"
     val initials = (payload["initials"] as? String)?.ifBlank { "U" } ?: "U"
+    val profileImageUrl = (payload["profileImageUrl"] as? String) ?: ""
+    val avatarBmp = rememberRemoteImageBitmap(profileImageUrl)
     val roleBadge = (payload["roleBadge"] as? String) ?: ""
     val balanceFormatted = (payload["balanceFormatted"] as? String) ?: "₦0.00"
     val hideBalance = payload["hideBalance"] as? Boolean ?: false
@@ -141,12 +145,21 @@ fun ComposeHomeScreen(
                             border = BorderStroke(1.5.dp, ComposeTokens.card(isDark)),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = initials,
-                                    color = accent,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                if (avatarBmp != null) {
+                                    Image(
+                                        bitmap = avatarBmp,
+                                        contentDescription = firstName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Text(
+                                        text = initials,
+                                        color = accent,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }

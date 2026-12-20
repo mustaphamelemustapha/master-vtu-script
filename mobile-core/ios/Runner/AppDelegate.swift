@@ -3449,6 +3449,7 @@ struct NativeHomeView: View {
             }
             .frame(width: 44, height: 44)
             .clipShape(Circle())
+            .id(state.profileImageUrl)
           } else {
             Text(state.initials)
               .font(.system(size: 16, weight: .bold, design: .rounded))

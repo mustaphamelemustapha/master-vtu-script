@@ -1613,7 +1613,12 @@ class _HomeScreenState extends State<HomeScreen> {
         .trim();
     final role = (user['role'] ?? 'Member').toString().trim();
     final referralCode = (user['referral_code'] ?? '').toString().trim();
-    final profileImageUrl = user['profile_image_url'] as String?;
+    final rawAvatar = (user['profile_image_url'] ?? '').toString().trim();
+    final profileImageUrl = rawAvatar.isEmpty
+        ? null
+        : (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://'))
+            ? rawAvatar
+            : '${AppConfig.baseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '')}${rawAvatar.startsWith('/') ? '' : '/'}$rawAvatar';
     final initials = name
         .split(' ')
         .where((part) => part.isNotEmpty)

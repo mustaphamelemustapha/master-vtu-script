@@ -870,7 +870,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final role = (user['role'] ?? '').toString().trim().toLowerCase();
     final joined = _joinedLabel(user['created_at']);
     final initials = _initialsFromName(name);
-    final profileImageUrl = user['profile_image_url'] as String?;
+    final rawAvatar = (user['profile_image_url'] ?? '').toString().trim();
+    final profileImageUrl = rawAvatar.isEmpty
+        ? null
+        : (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://'))
+            ? rawAvatar
+            : '${AppConfig.baseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '')}${rawAvatar.startsWith('/') ? '' : '/'}$rawAvatar';
     final userState = (user['state'] ?? '').toString().trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 

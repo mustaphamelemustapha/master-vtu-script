@@ -5,6 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.HapticFeedbackConstants
 import android.view.View
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -61,6 +66,8 @@ object ComposeTokens {
         }
     }
 
+    private val remoteImageCache = ConcurrentHashMap<String, ImageBitmap>()
+
     fun loadFlutterAsset(context: Context, assetPath: String): ImageBitmap? {
         if (assetPath.isBlank()) return null
         return try {
@@ -73,6 +80,37 @@ object ComposeTokens {
             null
         }
     }
+
+    suspend fun fetchRemoteBitmap(urlString: String): ImageBitmap? {
+        val clean = urlString.trim()
+        if (clean.isEmpty()) return null
+        remoteImageCache[clean]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            try {
+                val conn = (URL(clean).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    instanceFollowRedirects = true
+                }
+                conn.inputStream.use { stream ->
+                    val bmp = BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    if (bmp != null) remoteImageCache[clean] = bmp
+                    bmp
+                }
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberRemoteImageBitmap(url: String): ImageBitmap? {
+    var bmp by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(url) {
+        bmp = ComposeTokens.fetchRemoteBitmap(url)
+    }
+    return bmp
 }
 
 @Composable

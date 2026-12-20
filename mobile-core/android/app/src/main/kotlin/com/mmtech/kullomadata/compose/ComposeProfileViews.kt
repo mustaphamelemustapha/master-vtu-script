@@ -38,6 +38,8 @@ fun ComposeProfileScreen(
     val accent = ComposeTokens.parseHex(payload["primaryHex"] as? String)
     val fullName = (payload["fullName"] as? String)?.ifBlank { "User" } ?: "User"
     val email = (payload["email"] as? String) ?: ""
+    val avatarUrl = (payload["avatarUrl"] as? String) ?: ""
+    val avatarBmp = rememberRemoteImageBitmap(avatarUrl)
     val initials = (payload["initials"] as? String)?.ifBlank { "U" } ?: "U"
     val roleBadge = (payload["roleBadge"] as? String) ?: ""
     val themeModeTitle = (payload["themeModeTitle"] as? String) ?: "System"
@@ -72,7 +74,11 @@ fun ComposeProfileScreen(
                         modifier = Modifier.size(56.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(initials, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        if (avatarBmp != null) {
+                            Image(avatarBmp, contentDescription = fullName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Text(initials, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        }
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -303,13 +309,64 @@ fun ComposePersonalInfoScreen(
     val email = (payload["email"] as? String) ?: ""
     val phone = (payload["phone"] as? String) ?: ""
     val stateName = (payload["stateName"] as? String) ?: ""
+    val avatarUrl = (payload["avatarUrl"] as? String) ?: ""
+    val avatarBmp = rememberRemoteImageBitmap(avatarUrl)
     val saving = payload["saving"] as? Boolean ?: false
+    val uploadingImage = payload["uploadingImage"] as? Boolean ?: false
 
     var localName by remember(fullName) { mutableStateOf(fullName) }
 
     Column(modifier = Modifier.fillMaxSize().background(ComposeTokens.bg(isDark))) {
         ComposeSubpageHeader(title = "Personal Information", isDark = isDark, onBack = { onAction("back", emptyMap()) })
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.size(92.dp).clickable(enabled = !uploadingImage) { onAction("pickImage", emptyMap()) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier.size(88.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (uploadingImage) {
+                                CircularProgressIndicator(color = accent, modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                            } else if (avatarBmp != null) {
+                                Image(avatarBmp, contentDescription = fullName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Text(
+                                    text = fullName.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "U" },
+                                    color = accent,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 28.sp,
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = accent,
+                            border = BorderStroke(2.dp, ComposeTokens.bg(isDark)),
+                            modifier = Modifier.align(Alignment.BottomEnd).size(28.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.CameraAlt, contentDescription = "Upload photo", tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                    Text(
+                        text = if (uploadingImage) "Uploading photo..." else "Tap to change profile photo",
+                        color = accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(enabled = !uploadingImage) { onAction("pickImage", emptyMap()) },
+                    )
+                }
+            }
+
             item {
                 Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = if (isDark) 0.dp else 2.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
