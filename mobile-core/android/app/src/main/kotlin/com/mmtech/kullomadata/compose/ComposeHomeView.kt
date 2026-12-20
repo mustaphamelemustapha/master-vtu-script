@@ -674,6 +674,8 @@ fun ComposeHomeScreen(
                     val category = (tx["category"] as? String) ?: "general"
 
                     val (icon, iconColor) = when (category) {
+                        "failed" -> Icons.Rounded.Cancel to ComposeTokens.danger
+                        "pending" -> Icons.Rounded.Schedule to Color(0xFFD97706)
                         "data" -> Icons.Rounded.Wifi to Color(0xFF0B63F6)
                         "airtime" -> Icons.Rounded.PhoneAndroid to Color(0xFF10B981)
                         "electricity" -> Icons.Rounded.Bolt to Color(0xFFF59E0B)
@@ -727,7 +729,12 @@ fun ComposeHomeScreen(
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     text = amount,
-                                    color = if (isCredit) ComposeTokens.emerald else ComposeTokens.primaryText(isDark),
+                                    color = when {
+                                        category == "failed" -> ComposeTokens.danger
+                                        category == "pending" -> Color(0xFFD97706)
+                                        isCredit -> ComposeTokens.emerald
+                                        else -> ComposeTokens.primaryText(isDark)
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                 )

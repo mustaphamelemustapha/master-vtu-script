@@ -4045,7 +4045,13 @@ struct NativeHomeView: View {
                   Text(tx.amount)
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundColor(tx.isCredit ? Color(hexString: "#16A34A") : primaryText)
+                    .foregroundColor(
+                      tx.category == "failed"
+                        ? Color(hexString: "#DC2626")
+                        : (tx.category == "pending"
+                          ? Color(hexString: "#D97706")
+                          : (tx.isCredit ? Color(hexString: "#16A34A") : primaryText))
+                    )
                     .lineLimit(1)
                   if !tx.date.isEmpty {
                     Text(tx.date)
@@ -4081,7 +4087,13 @@ struct NativeHomeView: View {
   private func txIconBadge(for tx: NativeHomeTransaction) -> some View {
     let icon: String
     let tint: Color
-    if tx.isCredit {
+    if tx.category == "failed" {
+      icon = "xmark.circle.fill"
+      tint = Color(hexString: "#DC2626")
+    } else if tx.category == "pending" {
+      icon = "clock.fill"
+      tint = Color(hexString: "#D97706")
+    } else if tx.isCredit {
       icon = "arrow.down.left"
       tint = Color(hexString: "#16A34A")
     } else {

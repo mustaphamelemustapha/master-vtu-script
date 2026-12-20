@@ -219,6 +219,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   String _titleFor(Map<String, dynamic> tx) {
     if (_isCredit(tx)) {
+      final status = _statusOf(tx);
+      if (status == 'failed') return 'Funding Failed';
+      if (status == 'pending' || status == 'processing' || status == 'queued') {
+        return 'Funding Pending';
+      }
       final type = _typeOf(tx);
       if (type == 'agent_reward') return 'Agent Reward';
       if (type == 'admin_credit') return 'Admin Credit';
@@ -288,7 +293,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   String _amountLabel(Map<String, dynamic> tx) {
     final amount = _amountOf(tx);
-    final sign = _isCredit(tx) ? '+' : '-';
+    final isCredit = _isCredit(tx);
+    final status = _statusOf(tx);
+    if (isCredit && status != 'success') {
+      return '₦${amount.toStringAsFixed(2)}';
+    }
+    final sign = isCredit ? '+' : '-';
     return '$sign₦${amount.toStringAsFixed(2)}';
   }
 
@@ -1295,7 +1305,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 'date': _formatDate(items[i]).split(' • ').first,
                 'reference': (items[i]['reference'] ?? '').toString(),
                 'status': _statusOf(items[i]),
-                'isCredit': _isCredit(items[i]),
+                'isCredit': _isCredit(items[i]) && _statusOf(items[i]) == 'success',
                 'category': txCategory(items[i]),
               },
           ];

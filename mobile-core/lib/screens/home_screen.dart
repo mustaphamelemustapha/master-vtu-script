@@ -828,12 +828,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _txAmountLabel(Map<String, dynamic> tx) {
     final amount = double.tryParse(tx['amount']?.toString() ?? '') ?? 0;
-    final sign = _txIsCredit(tx) ? '+' : '-';
+    final status = (tx['status'] ?? 'success').toString().toLowerCase();
+    final isCredit = _txIsCredit(tx);
+    if (isCredit && status != 'success') {
+      return '₦${_formatNaira(amount)}';
+    }
+    final sign = isCredit ? '+' : '-';
     return '$sign₦${_formatNaira(amount)}';
   }
 
   String _txTitleFor(Map<String, dynamic> tx) {
     if (_txIsCredit(tx)) {
+      final status = (tx['status'] ?? 'success').toString().toLowerCase();
+      if (status == 'failed') return 'Funding Failed';
+      if (status == 'pending' || status == 'processing' || status == 'queued') {
+        return 'Funding Pending';
+      }
       final type = _txTypeOf(tx);
       if (type == 'agent_reward') return 'Agent Reward';
       if (type == 'admin_credit') return 'Admin Credit';
@@ -1734,15 +1744,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final txList = [
         for (int i = 0; i < normalizedTx.length; i++)
-          {
-            'id': (normalizedTx[i]['id'] ?? normalizedTx[i]['reference'] ?? i).toString(),
-            'title': _txTitleFor(normalizedTx[i]),
-            'subtitle': _txSubtitleFor(normalizedTx[i]),
-            'amount': _txAmountLabel(normalizedTx[i]),
-            'date': _txDateLabel(normalizedTx[i]).split(' • ').first,
-            'isCredit': _txIsCredit(normalizedTx[i]),
-            'category': txCategory(normalizedTx[i]),
-          },
+          () {
+            final tx = normalizedTx[i];
+            final st = (tx['status'] ?? 'success').toString().toLowerCase();
+            final isSucc = st == 'success';
+            final isPending =
+                st == 'pending' || st == 'processing' || st == 'queued';
+            final isFailed = st == 'failed';
+            final cat = isFailed
+                ? 'failed'
+                : (isPending ? 'pending' : txCategory(tx));
+            return {
+              'id': (tx['id'] ?? tx['reference'] ?? i).toString(),
+              'title': _txTitleFor(tx),
+              'subtitle': _txSubtitleFor(tx),
+              'amount': _txAmountLabel(tx),
+              'date': _txDateLabel(tx).split(' • ').first,
+              'isCredit': _txIsCredit(tx) && isSucc,
+              'status': st,
+              'category': cat,
+            };
+          }(),
       ];
 
       final payload = <String, dynamic>{
