@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -383,6 +384,18 @@ fun ComposeDataScreen(
                                         ?: ""
                                     val rawPrice = (plan["price"] as? String) ?: ""
                                     val priceLabel = if (rawPrice.startsWith("₦")) rawPrice else "₦$rawPrice"
+                                    val rawOldPrice = (plan["oldPrice"] as? String) ?: ""
+                                    val oldPriceLabel = if (rawOldPrice.isNotEmpty()) {
+                                        if (rawOldPrice.startsWith("₦")) rawOldPrice else "₦$rawOldPrice"
+                                    } else ""
+                                    val promoActive = (plan["promoActive"] as? Boolean) ?: oldPriceLabel.isNotEmpty()
+                                    val promoLabel = ((plan["promoLabel"] as? String) ?: "").trim()
+                                    val cashbackLabel = ((plan["cashbackLabel"] as? String) ?: "").trim()
+                                    val badgeText = when {
+                                        promoLabel.isNotEmpty() -> promoLabel
+                                        promoActive && oldPriceLabel.isNotEmpty() -> "PROMO"
+                                        else -> ""
+                                    }
                                     val validity = (plan["validity"] as? String) ?: ""
                                     val active = code == selectedPlanCode && code.isNotEmpty()
 
@@ -429,6 +442,21 @@ fun ComposeDataScreen(
                                                                 tint = accent,
                                                                 modifier = Modifier.size(18.dp),
                                                             )
+                                                        } else if (badgeText.isNotEmpty()) {
+                                                            Surface(
+                                                                shape = CircleShape,
+                                                                color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                                                            ) {
+                                                                Text(
+                                                                    text = badgeText.uppercase(),
+                                                                    color = Color(0xFFD97706),
+                                                                    fontSize = 9.sp,
+                                                                    fontWeight = FontWeight.ExtraBold,
+                                                                    letterSpacing = 0.3.sp,
+                                                                    maxLines = 1,
+                                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                     if (validity.isNotEmpty()) {
@@ -442,12 +470,47 @@ fun ComposeDataScreen(
                                                     }
                                                 }
                                                 Spacer(Modifier.height(10.dp))
-                                                Text(
-                                                    text = priceLabel,
-                                                    color = if (active) accent else ComposeTokens.primaryText(isDark),
-                                                    fontSize = 16.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
+                                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = priceLabel,
+                                                            color = if (active) accent else ComposeTokens.primaryText(isDark),
+                                                            fontSize = 16.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                        )
+                                                        if (oldPriceLabel.isNotEmpty()) {
+                                                            Text(
+                                                                text = oldPriceLabel,
+                                                                color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.72f),
+                                                                fontSize = 11.5.sp,
+                                                                fontWeight = FontWeight.Medium,
+                                                                textDecoration = TextDecoration.LineThrough,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                        }
+                                                    }
+                                                    if (cashbackLabel.isNotEmpty()) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(6.dp),
+                                                            color = Color(0xFF00BFA5).copy(alpha = 0.12f),
+                                                        ) {
+                                                            Text(
+                                                                text = cashbackLabel,
+                                                                color = Color(0xFF00897B),
+                                                                fontSize = 9.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }

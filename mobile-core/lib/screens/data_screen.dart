@@ -1114,11 +1114,29 @@ class _DataScreenState extends State<DataScreen> {
         final code = (p['plan_code'] ?? '').toString();
         final cap = _planCapacity(p).trim();
         final title = _planDisplayTitle(p, _network);
+        final promoActive = p['promo_active'] == true ||
+            p['promo_active'] == 1 ||
+            p['promo_active']?.toString().toLowerCase() == 'true';
+        final rawOldPrice =
+            p['promo_old_price'] ?? p['old_price'] ?? p['original_price'];
+        final oldPriceNum =
+            rawOldPrice != null ? _toDoubleValue(rawOldPrice) : null;
+        final currentPriceNum = _planPriceValue(p);
+        final oldPriceStr =
+            (oldPriceNum != null && oldPriceNum > currentPriceNum)
+                ? _formatMoneyValue(oldPriceNum)
+                : '';
+        final promoLabel = (p['promo_label'] ?? '').toString().trim();
+        final cashbackLabel = (p['cashback_label'] ?? '').toString().trim();
         return <String, dynamic>{
           'planCode': code,
           'capacity': cap.isNotEmpty ? cap : title,
           'title': title,
           'price': _planPrice(p),
+          'oldPrice': oldPriceStr,
+          'promoActive': promoActive || oldPriceStr.isNotEmpty,
+          'promoLabel': promoLabel,
+          'cashbackLabel': cashbackLabel,
           'validity': _planValidity(p),
           'category': _extractCategory(p),
         };

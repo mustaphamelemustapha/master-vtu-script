@@ -4854,6 +4854,10 @@ struct NativeDataPlanItem: Identifiable {
   let capacity: String
   let title: String
   let price: String
+  let oldPrice: String
+  let promoActive: Bool
+  let promoLabel: String
+  let cashbackLabel: String
   let validity: String
   let category: String
 }
@@ -4908,6 +4912,10 @@ final class NativeDataState: ObservableObject {
           capacity: (item["capacity"] as? String) ?? "Plan",
           title: (item["title"] as? String) ?? "",
           price: (item["price"] as? String) ?? "₦0",
+          oldPrice: ((item["oldPrice"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+          promoActive: (item["promoActive"] as? Bool) ?? false,
+          promoLabel: ((item["promoLabel"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+          cashbackLabel: ((item["cashbackLabel"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
           validity: (item["validity"] as? String) ?? "—",
           category: (item["category"] as? String) ?? ""
         )
@@ -5393,6 +5401,14 @@ struct NativeDataView: View {
                     Image(systemName: "checkmark.circle.fill")
                       .font(.system(size: 17))
                       .foregroundColor(state.accent)
+                  } else if !plan.promoLabel.isEmpty || (plan.promoActive && !plan.oldPrice.isEmpty) {
+                    Text((plan.promoLabel.isEmpty ? "PROMO" : plan.promoLabel).uppercased())
+                      .font(.system(size: 9, weight: .heavy, design: .rounded))
+                      .foregroundColor(Color(hexString: "#D97706"))
+                      .padding(.horizontal, 7)
+                      .padding(.vertical, 2.5)
+                      .background(Color(hexString: "#F59E0B").opacity(0.14))
+                      .clipShape(Capsule())
                   }
                 }
 
@@ -5403,10 +5419,35 @@ struct NativeDataView: View {
 
                 Spacer(minLength: 8)
 
-                Text("₦\(plan.price)")
-                  .font(.system(size: 16.5, weight: .bold, design: .rounded))
-                  .monospacedDigit()
-                  .foregroundColor(isSelected ? state.accent : primaryText)
+                VStack(alignment: .leading, spacing: 4) {
+                  HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("₦\(plan.price)")
+                      .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                      .monospacedDigit()
+                      .foregroundColor(isSelected ? state.accent : primaryText)
+                      .lineLimit(1)
+
+                    if !plan.oldPrice.isEmpty {
+                      Text("₦\(plan.oldPrice)")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .strikethrough(true, color: secondaryText.opacity(0.75))
+                        .foregroundColor(secondaryText.opacity(0.75))
+                        .lineLimit(1)
+                    }
+                  }
+
+                  if !plan.cashbackLabel.isEmpty {
+                    Text(plan.cashbackLabel)
+                      .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                      .foregroundColor(Color(hexString: "#00897B"))
+                      .padding(.horizontal, 6)
+                      .padding(.vertical, 2)
+                      .background(Color(hexString: "#00BFA5").opacity(0.12))
+                      .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                      .lineLimit(1)
+                  }
+                }
               }
               .padding(14)
               .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
