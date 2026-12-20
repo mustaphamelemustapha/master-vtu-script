@@ -258,6 +258,7 @@ fun ComposeHomeScreen(
                     shape = RoundedCornerShape(24.dp),
                     color = ComposeTokens.card(isDark),
                     border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                    shadowElevation = if (isDark) 0.dp else 4.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
@@ -628,7 +629,12 @@ fun ComposeHomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onAction("openTransaction", mapOf("id" to id)) }
+                                    .clickable {
+                                        onAction(
+                                            "openReceipt",
+                                            mapOf("index" to idx, "id" to id),
+                                        )
+                                    }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
