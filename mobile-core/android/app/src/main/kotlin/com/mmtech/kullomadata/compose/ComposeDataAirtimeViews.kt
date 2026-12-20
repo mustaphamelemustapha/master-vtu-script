@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -52,55 +53,66 @@ private fun NetworkSelectorRow(
     val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         networkChoices.forEach { net ->
             val active = selected.equals(net.id, ignoreCase = true)
             val bitmap = remember(net.asset) { ComposeTokens.loadFlutterAsset(context, net.asset) }
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (active) accent.copy(alpha = if (isDark) 0.22f else 0.10f) else ComposeTokens.card(isDark),
-                border = BorderStroke(
-                    width = if (active) 1.5.dp else 1.dp,
-                    color = if (active) accent else ComposeTokens.stroke(isDark),
-                ),
-                shadowElevation = if (!isDark && active) 2.dp else 0.dp,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { onSelect(net.id) },
+            SpringPressable(
+                onClick = { onSelect(net.id) },
+                modifier = Modifier.weight(1f),
             ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (active && !isDark) Color(0xFFF3F7FF) else ComposeTokens.card(isDark),
+                    border = if (active) BorderStroke(1.5.dp, accent) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+                    shadowElevation = if (isDark) 0.dp else if (active) 4.dp else 2.dp,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap,
-                            contentDescription = net.label,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape),
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(net.tint.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center,
+                    Box(modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)) {
+                        if (active) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(14.dp),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(net.label.take(1), color = net.tint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = net.label,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(net.tint.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(net.label.take(1), color = net.tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+                            Text(
+                                text = net.label,
+                                color = if (active) accent else ComposeTokens.primaryText(isDark),
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                            )
                         }
                     }
-                    Text(
-                        text = net.label,
-                        color = if (active) accent else ComposeTokens.primaryText(isDark),
-                        fontSize = 11.5.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                    )
                 }
             }
         }
@@ -119,22 +131,30 @@ private fun PhoneInputCard(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             color = ComposeTokens.card(isDark),
-            border = if (phoneError.isNotEmpty()) BorderStroke(1.dp, ComposeTokens.danger) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
-            shadowElevation = if (isDark) 0.dp else 2.dp,
+            border = if (phoneError.isNotEmpty()) BorderStroke(1.2.dp, ComposeTokens.danger) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+            shadowElevation = if (isDark) 0.dp else 3.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accent.copy(alpha = 0.10f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("PHONE NUMBER", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                    Text("RECIPIENT NUMBER", color = ComposeTokens.secondaryText(isDark), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                     Spacer(Modifier.height(2.dp))
                     BasicTextField(
                         value = phone,
@@ -143,21 +163,31 @@ private fun PhoneInputCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         textStyle = TextStyle(
                             color = ComposeTokens.primaryText(isDark),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp,
                         ),
                         cursorBrush = SolidColor(accent),
                         decorationBox = { inner ->
                             if (phone.isEmpty()) {
-                                Text("0803 000 0000", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.55f), fontSize = 16.sp)
+                                Text("0803 000 0000", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.45f), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                             }
                             inner()
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                IconButton(onClick = onPickContact) {
-                    Icon(Icons.Rounded.Contacts, contentDescription = "Pick contact", tint = accent)
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = 0.10f),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable { onPickContact() },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Contacts, contentDescription = "Pick contact", tint = accent, modifier = Modifier.size(17.dp))
+                    }
                 }
             }
         }
@@ -170,18 +200,24 @@ private fun PhoneInputCard(
                     Surface(
                         shape = CircleShape,
                         color = ComposeTokens.card(isDark),
-                        border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
                         modifier = Modifier
                             .clip(CircleShape)
                             .clickable { onPhoneChanged(num) },
                     ) {
-                        Text(
-                            text = num,
-                            color = ComposeTokens.primaryText(isDark),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(Icons.Rounded.History, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+                            Text(
+                                text = num,
+                                color = ComposeTokens.primaryText(isDark),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -234,12 +270,22 @@ fun ComposeDataScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             ComposeSubpageHeader(
                 title = "Buy Data",
-                subtitle = "Balance: $walletBalance",
+                subtitle = "Wallet: $walletBalance",
                 isDark = isDark,
                 onBack = { onAction("back", emptyMap()) },
                 trailing = {
-                    IconButton(onClick = { onAction("openHistory", emptyMap()) }) {
-                        Icon(Icons.Rounded.History, contentDescription = "History", tint = ComposeTokens.primaryText(isDark))
+                    Surface(
+                        shape = CircleShape,
+                        color = ComposeTokens.card(isDark),
+                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable { onAction("openHistory", emptyMap()) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.History, contentDescription = "History", tint = ComposeTokens.primaryText(isDark), modifier = Modifier.size(19.dp))
+                        }
                     }
                 },
             )
@@ -255,7 +301,7 @@ fun ComposeDataScreen(
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 104.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     item {
@@ -290,7 +336,7 @@ fun ComposeDataScreen(
                                     Surface(
                                         shape = CircleShape,
                                         color = if (active) accent else ComposeTokens.card(isDark),
-                                        border = if (active) null else BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                                        shadowElevation = if (isDark) 0.dp else if (active) 3.dp else 1.dp,
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable { onAction("selectCategory", mapOf("category" to cat)) },
@@ -299,8 +345,8 @@ fun ComposeDataScreen(
                                             text = cat,
                                             color = if (active) Color.White else ComposeTokens.primaryText(isDark),
                                             fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
                                         )
                                     }
                                 }
@@ -330,59 +376,62 @@ fun ComposeDataScreen(
                             }
                         }
                     } else {
-                        val rows = visiblePlans.chunked(2)
-                        items(rows) { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                pair.forEach { plan ->
-                                    val code = (plan["code"] as? String) ?: ""
-                                    val sizeLabel = (plan["size"] as? String) ?: (plan["name"] as? String) ?: ""
-                                    val priceLabel = (plan["price"] as? String) ?: ""
-                                    val validity = (plan["validity"] as? String) ?: ""
-                                    val active = code == selectedPlanCode && code.isNotEmpty()
+                        // Calm 3-line Apple-grade plan cards
+                        items(visiblePlans) { plan ->
+                            val code = (plan["code"] as? String) ?: ""
+                            val sizeLabel = (plan["size"] as? String) ?: (plan["name"] as? String) ?: ""
+                            val priceLabel = (plan["price"] as? String) ?: ""
+                            val validity = (plan["validity"] as? String) ?: ""
+                            val active = code == selectedPlanCode && code.isNotEmpty()
 
-                                    Surface(
-                                        shape = RoundedCornerShape(18.dp),
-                                        color = if (active) accent.copy(alpha = if (isDark) 0.22f else 0.08f) else ComposeTokens.card(isDark),
-                                        border = BorderStroke(if (active) 1.6.dp else 0.dp, if (active) accent else Color.Transparent),
-                                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                            SpringPressable(
+                                onClick = { onAction("selectPlan", mapOf("planCode" to code)) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (active && !isDark) Color(0xFFF3F7FF) else ComposeTokens.card(isDark),
+                                    border = if (active) BorderStroke(1.5.dp, accent) else if (isDark) BorderStroke(1.dp, ComposeTokens.stroke(isDark)) else null,
+                                    shadowElevation = if (isDark) 0.dp else if (active) 4.dp else 2.dp,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .clickable { onAction("selectPlan", mapOf("planCode" to code)) },
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Column(
-                                            modifier = Modifier.padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(
                                                 text = sizeLabel,
                                                 color = ComposeTokens.primaryText(isDark),
-                                                fontSize = 16.sp,
+                                                fontSize = 16.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = priceLabel,
-                                                color = accent,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold,
                                             )
                                             if (validity.isNotEmpty()) {
                                                 Text(
                                                     text = validity,
                                                     color = ComposeTokens.secondaryText(isDark),
-                                                    fontSize = 11.5.sp,
-                                                    maxLines = 1,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Medium,
                                                 )
                                             }
                                         }
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            text = priceLabel,
+                                            color = if (active) accent else ComposeTokens.primaryText(isDark),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                        if (active) {
+                                            Spacer(Modifier.width(8.dp))
+                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+                                        }
                                     }
                                 }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -390,7 +439,6 @@ fun ComposeDataScreen(
             }
         }
 
-        // Bottom Sticky Buy Capsule
         Surface(
             color = ComposeTokens.bg(isDark).copy(alpha = 0.96f),
             modifier = Modifier
@@ -400,7 +448,7 @@ fun ComposeDataScreen(
         ) {
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 PrimaryCapsuleButton(
-                    label = if (submitting) "Processing..." else "Buy Data",
+                    label = if (submitting) "Processing..." else "Continue",
                     accent = accent,
                     loading = submitting,
                     enabled = selectedPlanCode.isNotEmpty() && !submitting,
@@ -440,19 +488,29 @@ fun ComposeAirtimeScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             ComposeSubpageHeader(
                 title = "Buy Airtime",
-                subtitle = "Balance: $walletBalance",
+                subtitle = "Wallet: $walletBalance",
                 isDark = isDark,
                 onBack = { onAction("back", emptyMap()) },
                 trailing = {
-                    IconButton(onClick = { onAction("openHistory", emptyMap()) }) {
-                        Icon(Icons.Rounded.History, contentDescription = "History", tint = ComposeTokens.primaryText(isDark))
+                    Surface(
+                        shape = CircleShape,
+                        color = ComposeTokens.card(isDark),
+                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable { onAction("openHistory", emptyMap()) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.History, contentDescription = "History", tint = ComposeTokens.primaryText(isDark), modifier = Modifier.size(19.dp))
+                        }
                     }
                 },
             )
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item {
@@ -481,66 +539,76 @@ fun ComposeAirtimeScreen(
 
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = ComposeTokens.card(isDark),
-                        shadowElevation = if (isDark) 0.dp else 2.dp,
+                        shadowElevation = if (isDark) 0.dp else 4.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Text("AMOUNT", color = ComposeTokens.secondaryText(isDark), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("₦", color = ComposeTokens.primaryText(isDark), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.width(6.dp))
-                                BasicTextField(
-                                    value = localAmount,
-                                    onValueChange = { next ->
-                                        val digits = next.filter { it.isDigit() }
-                                        localAmount = digits
-                                        onAction("amountChanged", mapOf("amount" to digits))
-                                    },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    textStyle = TextStyle(
-                                        color = ComposeTokens.primaryText(isDark),
-                                        fontSize = 30.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = if (isDark) listOf(accent.copy(alpha = 0.12f), Color.Transparent)
+                                        else listOf(Color(0xFFF6F9FF), Color.White),
                                     ),
-                                    cursorBrush = SolidColor(accent),
-                                    decorationBox = { inner ->
-                                        if (localAmount.isEmpty()) {
-                                            Text("0", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.4f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                                        }
-                                        inner()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                            }
+                                .padding(18.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Text("AMOUNT", color = ComposeTokens.secondaryText(isDark), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("₦", color = ComposeTokens.primaryText(isDark), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                                    Spacer(Modifier.width(6.dp))
+                                    BasicTextField(
+                                        value = localAmount,
+                                        onValueChange = { next ->
+                                            val digits = next.filter { it.isDigit() }
+                                            localAmount = digits
+                                            onAction("amountChanged", mapOf("amount" to digits))
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = TextStyle(
+                                            color = ComposeTokens.primaryText(isDark),
+                                            fontSize = 34.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        ),
+                                        cursorBrush = SolidColor(accent),
+                                        decorationBox = { inner ->
+                                            if (localAmount.isEmpty()) {
+                                                Text("0", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.35f), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                                            }
+                                            inner()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
 
-                            quickAmounts.chunked(3).forEach { row ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { amt ->
-                                        val active = localAmount == amt
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (active) accent else if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable {
+                                quickAmounts.chunked(3).forEach { row ->
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        row.forEach { amt ->
+                                            val active = localAmount == amt
+                                            SpringPressable(
+                                                onClick = {
                                                     localAmount = amt
                                                     onAction("amountChanged", mapOf("amount" to amt))
                                                 },
-                                        ) {
-                                            Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    text = "₦$amt",
-                                                    color = if (active) Color.White else ComposeTokens.primaryText(isDark),
-                                                    fontSize = 13.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = if (active) accent else if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFF1F5F9),
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                ) {
+                                                    Box(modifier = Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            text = "₦$amt",
+                                                            color = if (active) Color.White else ComposeTokens.primaryText(isDark),
+                                                            fontSize = 13.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
