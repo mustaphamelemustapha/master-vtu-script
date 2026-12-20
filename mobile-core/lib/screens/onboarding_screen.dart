@@ -1,9 +1,11 @@
+import 'dart:io' show Platform;
 import '../config.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/fast_route.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ios_native_bridge.dart';
+import '../widgets/android_native_subpage.dart';
 import 'welcome_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -557,6 +559,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ];
 
     final currentContent = contentData[_page];
+
+    if (Platform.isAndroid) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: AndroidNativeSubpage(
+          viewType: 'com.vtu.native_android/onboarding_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': AppConfig.primaryHex,
+            'appName': AppConfig.appName,
+            'logoAsset': AppConfig.logoAssetPath,
+          },
+          onAction: (action, _) {
+            _markAndGo(action == 'signin');
+          },
+        ),
+      );
+    }
 
     if (IosNativeBridge.isIos) {
       return Scaffold(

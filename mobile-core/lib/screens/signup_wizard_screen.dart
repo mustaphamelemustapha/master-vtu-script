@@ -1,6 +1,7 @@
 import '../config.dart';
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/transaction_pin_service.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/state_select_sheet.dart';
 import 'account_welcome_screen.dart';
@@ -423,10 +425,111 @@ class _SignupWizardScreenState extends State<SignupWizardScreen> {
     );
   }
 
+  String _androidSelectedState = '';
+  bool _androidSubmitting = false;
+  String _androidError = '';
+
+  Future<void> _androidPickState() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.65,
+          child: ListView.separated(
+            itemCount: kNigerianStates.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (_, i) => ListTile(
+              title: Text(kNigerianStates[i]),
+              onTap: () => Navigator.of(ctx).pop(kNigerianStates[i]),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _androidSelectedState = picked);
+    }
+  }
+
+  Future<void> _androidSubmitSignup(Map<String, dynamic> args) async {
+    final cleanName = (args['name'] ?? '').toString().trim();
+    final cleanEmail = (args['email'] ?? '').toString().trim().toLowerCase();
+    final cleanPass = (args['password'] ?? '').toString();
+    final cleanPin = (args['pin'] ?? '').toString().trim();
+    final cleanReferral = (args['referralCode'] ?? '').toString().trim();
+    final cleanState = (args['state'] ?? '').toString().trim();
+
+    setState(() {
+      _androidSubmitting = true;
+      _androidError = '';
+    });
+
+    final session = context.read<SessionController>();
+    final ok = await session.register(
+      cleanName,
+      cleanEmail,
+      widget.phone,
+      cleanPass,
+      referralCode: cleanReferral.isNotEmpty ? cleanReferral : null,
+      state: cleanState.isNotEmpty ? cleanState : null,
+      pin: cleanPin,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _androidSubmitting = false;
+        _androidError = session.error ?? 'Registration failed. Please check your details.';
+      });
+      return;
+    }
+    if (cleanPin.isNotEmpty && session.token != null) {
+      try {
+        await TransactionPinService(token: session.token!).setup(pin: cleanPin, confirmPin: cleanPin);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _androidSubmitting = false);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => AccountWelcomeScreen(fullName: cleanName)),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    if (Platform.isAndroid) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: AndroidNativeSubpage(
+          viewType: 'com.vtu.native_android/signup_wizard_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': AppConfig.primaryHex,
+            'phone': widget.phone,
+            'selectedState': _androidSelectedState,
+            'loading': _androidSubmitting,
+            'errorMessage': _androidError,
+          },
+          onAction: (action, args) {
+            switch (action) {
+              case 'back':
+                Navigator.of(context).maybePop();
+                break;
+              case 'pickState':
+                _androidPickState();
+                break;
+              case 'submit':
+                _androidSubmitSignup(args);
+                break;
+            }
+          },
+        ),
+      );
+    }
+
     if (IosNativeBridge.isIos) {
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF2F2F7),

@@ -174,5 +174,37 @@ object ComposeRegistry {
                 ComposeAdminAgentsScreen(payload = payload, onAction = onAction, onRefresh = onRefresh)
             },
         )
+
+        // Onboarding, Welcome, Password Login, Signup Wizard & App Lock
+        registry.registerViewFactory(
+            "com.vtu.native_android/onboarding_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/onboarding_view") { payload, onAction, _ ->
+                ComposeOnboardingScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/welcome_phone_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/welcome_phone_view") { payload, onAction, _ ->
+                ComposeWelcomePhoneScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/password_login_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/password_login_view") { payload, onAction, _ ->
+                ComposePasswordLoginScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/signup_wizard_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/signup_wizard_view") { payload, onAction, _ ->
+                ComposeSignupWizardScreen(payload = payload, onAction = onAction)
+            },
+        )
+        registry.registerViewFactory(
+            "com.vtu.native_android/app_lock_view",
+            ComposeSubpageFactory(messenger, "com.vtu.native_android/app_lock_view") { payload, onAction, _ ->
+                ComposeAppLockScreen(payload = payload, onAction = onAction)
+            },
+        )
     }
 }

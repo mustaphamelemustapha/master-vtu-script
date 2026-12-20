@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import '../config.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/user_lookup_service.dart';
 import '../utils/phone_validator.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/support_sheet.dart';
 import '../widgets/theme_toggle_button.dart';
@@ -329,6 +331,37 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
+  Future<void> _androidContinuePhone(String raw) async {
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    final phone = cleaned.length == 10 ? '0$cleaned' : cleaned;
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
+      final res = await UserLookupService().lookup(phone);
+      final exists = res['exists'] == true;
+      if (!mounted) return;
+      setState(() => _loading = false);
+      Navigator.of(context).push(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => exists
+              ? AuthPasswordScreen(identifier: phone, autoPromptBiometrics: false)
+              : SignupWizardScreen(phone: phone),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 260),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorMessage = 'Unable to verify number right now. Please try again.';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -340,6 +373,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final badgeBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final badgeBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final badgeText = isDark ? Colors.white : const Color(0xFF0F172A);
+
+    if (Platform.isAndroid) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: AndroidNativeSubpage(
+          viewType: 'com.vtu.native_android/welcome_phone_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': AppConfig.primaryHex,
+            'appName': AppConfig.appName,
+            'tagline': AppConfig.tagline,
+            'logoAsset': AppConfig.logoAssetPath,
+            'initialPhone': _phoneCtrl.text,
+            'loading': _loading,
+            'errorMessage': _errorMessage ?? '',
+          },
+          onAction: (action, args) {
+            if (action == 'support') {
+              _openSupport();
+            } else if (action == 'continue') {
+              _androidContinuePhone((args['phone'] ?? '').toString());
+            }
+          },
+        ),
+      );
+    }
 
     if (IosNativeBridge.isIos) {
       return Scaffold(

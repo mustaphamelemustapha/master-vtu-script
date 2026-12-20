@@ -1,5 +1,6 @@
 import '../config.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/biometric_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/auth_liquid_glass.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../widgets/state_select_sheet.dart';
@@ -421,6 +423,65 @@ class _AuthPasswordScreenState extends State<AuthPasswordScreen> {
       if (first.isNotEmpty) {
         greeting = 'Welcome back, $first';
       }
+    }
+
+    if (Platform.isAndroid) {
+      final session = context.read<SessionController>();
+      final lastUserName = session.lastUser?['full_name'] ?? session.lastUser?['name'];
+      final firstName = (lastUserName != null && lastUserName.toString().trim().isNotEmpty)
+          ? lastUserName.toString().trim().split(' ').first
+          : '';
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: AndroidNativeSubpage(
+          viewType: 'com.vtu.native_android/password_login_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': AppConfig.primaryHex,
+            'firstName': firstName,
+            'phone': widget.identifier,
+            'logoAsset': AppConfig.logoAssetPath,
+            'loading': _loading,
+            'errorMessage': _errorMessage ?? '',
+          },
+          onAction: (action, args) async {
+            switch (action) {
+              case 'forgotPassword':
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => ForgotPasswordScreen(identifier: widget.identifier)),
+                );
+                break;
+              case 'switchAccount':
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => WelcomeScreen(initialPhone: widget.identifier)),
+                  (_) => false,
+                );
+                break;
+              case 'login':
+                final pw = (args['password'] ?? '').toString();
+                setState(() {
+                  _loading = true;
+                  _errorMessage = null;
+                });
+                final ok = await session.login(widget.identifier, pw);
+                if (!mounted) return;
+                if (ok) {
+                  setState(() => _loading = false);
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const ShellScreen()),
+                    (_) => false,
+                  );
+                } else {
+                  setState(() {
+                    _loading = false;
+                    _errorMessage = session.error ?? 'Incorrect password. Please try again.';
+                  });
+                }
+                break;
+            }
+          },
+        ),
+      );
     }
 
     if (IosNativeBridge.isIos) {

@@ -1,11 +1,13 @@
 import '../config.dart';
 
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../state/session.dart';
+import '../widgets/android_native_subpage.dart';
 import '../widgets/concentric_circles_bg.dart';
 import '../services/biometric_service.dart';
 import '../services/ios_native_bridge.dart';
@@ -330,6 +332,38 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    if (Platform.isAndroid) {
+      return Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF2F2F7),
+        body: AndroidNativeSubpage(
+          viewType: 'com.vtu.native_android/app_lock_view',
+          payload: {
+            'isDark': isDark,
+            'primaryHex': AppConfig.primaryHex,
+            'appName': AppConfig.appName,
+            'logoAsset': AppConfig.logoAssetPath,
+            'hasBiometrics': _hasBiometrics,
+            'verifying': _isVerifyingPin,
+            'errorMessage': _errorMessage ?? '',
+          },
+          onAction: (action, args) async {
+            switch (action) {
+              case 'verifyPin':
+                _pinCode = (args['pin'] ?? '').toString();
+                await _verifyPinCode();
+                break;
+              case 'biometric':
+                _triggerBiometrics();
+                break;
+              case 'signOut':
+                await context.read<SessionController>().logout();
+                break;
+            }
+          },
+        ),
+      );
+    }
 
     if (IosNativeBridge.isIos && !_nativeLockFallback) {
       return Scaffold(
