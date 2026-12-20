@@ -8,14 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,16 +27,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Calendar
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class HomeQuickService(
-    val id: String,
     val label: String,
     val icon: ImageVector,
     val color: Color,
     val action: String,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComposeHomeScreen(
     payload: Map<String, Any?>,
@@ -45,15 +45,15 @@ fun ComposeHomeScreen(
     onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isDark = payload["isDark"] as? Boolean ?: false
     val accent = ComposeTokens.parseHex(payload["primaryHex"] as? String)
+    val appName = (payload["appName"] as? String)?.ifBlank { "MELE DATA" } ?: "MELE DATA"
     val firstName = (payload["firstName"] as? String)?.ifBlank { "User" } ?: "User"
     val initials = (payload["initials"] as? String)?.ifBlank { "U" } ?: "U"
     val roleBadge = (payload["roleBadge"] as? String) ?: ""
     val balanceFormatted = (payload["balanceFormatted"] as? String) ?: "₦0.00"
     val hideBalance = payload["hideBalance"] as? Boolean ?: false
-    val balanceDiffText = (payload["balanceDiffText"] as? String) ?: ""
-    val balanceDiffPositive = payload["balanceDiffPositive"] as? Boolean ?: true
     val updateBannerTitle = (payload["updateBannerTitle"] as? String) ?: ""
     val updateBannerMessage = (payload["updateBannerMessage"] as? String) ?: ""
     val unreadCount = (payload["unreadCount"] as? Number)?.toInt() ?: 0
@@ -68,109 +68,131 @@ fun ComposeHomeScreen(
     val enableAirtime = payload["enableAirtime"] as? Boolean ?: true
     val enableElectricity = payload["enableElectricity"] as? Boolean ?: true
     val enableCableTv = payload["enableCableTv"] as? Boolean ?: true
-    val enableExamPins = payload["enableExamPins"] as? Boolean ?: true
     val enableReferrals = payload["enableReferrals"] as? Boolean ?: true
 
-    val greeting = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 0..11 -> "Good morning"
-            in 12..16 -> "Good afternoon"
-            else -> "Good evening"
-        }
+    val roleSubtitle = when (roleBadge.uppercase()) {
+        "DEV" -> "$appName Developer"
+        "AGENT" -> "$appName Agent"
+        "ADMIN" -> "$appName Admin"
+        else -> "$appName Member"
     }
 
-    val services = remember(enableData, enableAirtime, enableElectricity, enableCableTv, enableExamPins, enableReferrals) {
+    val services = remember(enableData, enableAirtime, enableElectricity, enableCableTv) {
         buildList {
-            if (enableData) add(HomeQuickService("data", "Data", Icons.Rounded.Wifi, Color(0xFF2563EB), "openData"))
-            if (enableAirtime) add(HomeQuickService("airtime", "Airtime", Icons.Rounded.PhoneAndroid, Color(0xFF10B981), "openAirtime"))
-            if (enableElectricity) add(HomeQuickService("electricity", "Electricity", Icons.Rounded.Bolt, Color(0xFFF59E0B), "openElectricity"))
-            if (enableCableTv) add(HomeQuickService("cable", "Cable TV", Icons.Rounded.Tv, Color(0xFF8B5CF6), "openCable"))
-            if (enableExamPins) add(HomeQuickService("exam", "Exam PINs", Icons.Rounded.School, Color(0xFFEC4899), "openExam"))
-            add(HomeQuickService("transfer", "Transfer", Icons.AutoMirrored.Rounded.Send, Color(0xFF0EA5E9), "openTransfer"))
-            if (enableReferrals) add(HomeQuickService("refer", "Referrals", Icons.Rounded.CardGiftcard, Color(0xFF14B8A6), "openReferrals"))
-            add(HomeQuickService("more", "More", Icons.Rounded.GridView, Color(0xFF64748B), "openServices"))
+            if (enableData) add(HomeQuickService("Data", Icons.Rounded.Wifi, Color(0xFF0B63F6), "openData"))
+            if (enableAirtime) add(HomeQuickService("Airtime", Icons.Rounded.PhoneAndroid, Color(0xFF10B981), "openAirtime"))
+            if (enableElectricity) add(HomeQuickService("Electricity", Icons.Rounded.Bolt, Color(0xFFF59E0B), "openElectricity"))
+            if (enableCableTv) add(HomeQuickService("Cable TV", Icons.Rounded.Tv, Color(0xFF8B5CF6), "openCable"))
         }
     }
 
-    var copiedAcc by remember { mutableStateOf<String?>(null) }
+    var accountIndex by remember { mutableIntStateOf(0) }
+    var copiedAcc by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
 
-    Box(
+    val safeAccIdx = if (accounts.isEmpty()) 0 else accountIndex % accounts.size
+    val activeAcc = accounts.getOrNull(safeAccIdx)
+    val activeBank = (activeAcc?.get("bank_name") as? String)
+        ?: (activeAcc?.get("bankName") as? String)
+        ?: "Bank"
+    val activeAccNum = (activeAcc?.get("account_number") as? String)
+        ?: (activeAcc?.get("accountNumber") as? String)
+        ?: ""
+
+    fun formatSpacedAccount(raw: String): String {
+        val clean = raw.filter { it.isDigit() }
+        return if (clean.length == 10) {
+            "${clean.substring(0, 3)}  ${clean.substring(3, 6)}  ${clean.substring(6, 10)}"
+        } else {
+            raw
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            onRefresh()
+            scope.launch {
+                delay(700)
+                refreshing = false
+            }
+        },
         modifier = Modifier
             .fillMaxSize()
             .background(ComposeTokens.bg(isDark)),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 100.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Top Greeting Header
+            // 1. Calm Profile Greeting Header (1:1 with iPhone)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SpringPressable(onClick = { onAction("openProfile", emptyMap()) }) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(accent.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = accent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.5.dp, ComposeTokens.card(isDark)),
                         ) {
-                            Text(
-                                text = initials,
-                                color = accent,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = initials,
+                                    color = accent,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = greeting,
-                            color = ComposeTokens.secondaryText(isDark),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            text = "Hi, $firstName",
+                            color = ComposeTokens.primaryText(isDark),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Text(
-                                text = firstName,
-                                color = ComposeTokens.primaryText(isDark),
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                text = roleSubtitle,
+                                color = ComposeTokens.secondaryText(isDark),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Verified,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(13.dp),
                             )
                             if (roleBadge.isNotEmpty()) {
                                 Surface(
-                                    shape = CircleShape,
-                                    color = accent.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0).copy(alpha = 0.7f),
                                 ) {
                                     Text(
                                         text = roleBadge,
-                                        color = accent,
-                                        fontSize = 10.sp,
+                                        color = ComposeTokens.secondaryText(isDark),
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Refresh + Notifications
-                    IconButton(onClick = onRefresh) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Refresh",
-                            tint = ComposeTokens.secondaryText(isDark),
-                        )
-                    }
                     Surface(
                         modifier = Modifier
                             .size(40.dp)
@@ -182,10 +204,10 @@ fun ComposeHomeScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.NotificationsNone,
+                                imageVector = Icons.Rounded.Notifications,
                                 contentDescription = "Notifications",
                                 tint = ComposeTokens.primaryText(isDark),
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(19.dp),
                             )
                             if (unreadCount > 0) {
                                 Box(
@@ -230,7 +252,7 @@ fun ComposeHomeScreen(
                 }
             }
 
-            // Calm Apple-Grade Wallet Card
+            // 2. Apple-Grade Balance + Virtual Account Card (1:1 with iPhone)
             item {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -242,63 +264,175 @@ fun ComposeHomeScreen(
                         modifier = Modifier
                             .background(
                                 Brush.radialGradient(
-                                    colors = listOf(accent.copy(alpha = if (isDark) 0.22f else 0.10f), Color.Transparent),
-                                    radius = 520f,
+                                    colors = listOf(accent.copy(alpha = if (isDark) 0.20f else 0.08f), Color.Transparent),
+                                    radius = 580f,
                                 ),
                             )
-                            .padding(20.dp),
+                            .padding(18.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "WALLET BALANCE",
+                                    text = "AVAILABLE BALANCE",
                                     color = ComposeTokens.secondaryText(isDark),
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.8.sp,
                                 )
-                                Spacer(Modifier.weight(1f))
-                                if (balanceDiffText.isNotEmpty()) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = (if (balanceDiffPositive) ComposeTokens.emerald else ComposeTokens.danger).copy(alpha = 0.14f),
+                                Icon(
+                                    imageVector = if (hideBalance) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = "Toggle balance",
+                                    tint = ComposeTokens.secondaryText(isDark),
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clickable { onAction("toggleHideBalance", emptyMap()) },
+                                )
+                            }
+
+                            Text(
+                                text = if (hideBalance) "₦ ••••••" else balanceFormatted,
+                                color = ComposeTokens.primaryText(isDark),
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.6).sp,
+                            )
+
+                            // Embedded Virtual Account Sub-Card
+                            if (accounts.isNotEmpty() && activeAccNum.isNotEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC),
+                                    border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "VIRTUAL ACCOUNT NUMBER",
+                                                    color = ComposeTokens.secondaryText(isDark),
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 0.6.sp,
+                                                )
+                                                Spacer(Modifier.height(3.dp))
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.clickable {
+                                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                        cm.setPrimaryClip(ClipData.newPlainText("Account", activeAccNum))
+                                                        copiedAcc = true
+                                                    },
+                                                ) {
+                                                    Text(
+                                                        text = formatSpacedAccount(activeAccNum),
+                                                        color = ComposeTokens.primaryText(isDark),
+                                                        fontSize = 18.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                    )
+                                                    Icon(
+                                                        imageVector = if (copiedAcc) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                                        contentDescription = "Copy",
+                                                        tint = if (copiedAcc) ComposeTokens.emerald else accent,
+                                                        modifier = Modifier.size(15.dp),
+                                                    )
+                                                }
+                                            }
+
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = Color(0xFF8B5CF6).copy(alpha = 0.12f),
+                                                modifier = Modifier.clickable {
+                                                    if (accounts.size > 1) {
+                                                        accountIndex = (accountIndex + 1) % accounts.size
+                                                        copiedAcc = false
+                                                    } else {
+                                                        onAction("openFundWallet", emptyMap())
+                                                    }
+                                                },
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Text(
+                                                        text = activeBank,
+                                                        color = Color(0xFF7C3AED),
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                    if (accounts.size > 1) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.SwapHoriz,
+                                                            contentDescription = "Switch bank",
+                                                            tint = Color(0xFF7C3AED),
+                                                            modifier = Modifier.size(13.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        HorizontalDivider(color = ComposeTokens.stroke(isDark))
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { onAction("openFundWallet", emptyMap()) },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "BANK: $activeBank",
+                                                color = ComposeTokens.secondaryText(isDark),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                text = "All banks (${accounts.size}) →",
+                                                color = accent,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = accent.copy(alpha = 0.08f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onAction("activateAccount", emptyMap()) },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = balanceDiffText,
-                                            color = if (balanceDiffPositive) ComposeTokens.emerald else ComposeTokens.danger,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            "Generate dedicated bank account",
+                                            color = accent,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                         )
                                     }
                                 }
                             }
 
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = if (hideBalance) "₦ ••••••" else balanceFormatted,
-                                    color = ComposeTokens.primaryText(isDark),
-                                    fontSize = 31.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.5).sp,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                IconButton(
-                                    onClick = { onAction("toggleHideBalance", emptyMap()) },
-                                    modifier = Modifier.size(30.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (hideBalance) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = "Toggle balance",
-                                        tint = ComposeTokens.secondaryText(isDark),
-                                        modifier = Modifier.size(19.dp),
-                                    )
-                                }
-                            }
-
+                            // Action Buttons (+ Add Money / Transfer)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -307,7 +441,7 @@ fun ComposeHomeScreen(
                                     onClick = { onAction("openFundWallet", emptyMap()) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp)
+                                        .height(46.dp)
                                         .clip(CircleShape)
                                         .background(accent),
                                 ) {
@@ -326,76 +460,62 @@ fun ComposeHomeScreen(
                                     onClick = { onAction("openTransfer", emptyMap()) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp)
+                                        .height(46.dp)
                                         .clip(CircleShape)
-                                        .background(accent.copy(alpha = 0.11f)),
+                                        .background(if (isDark) Color.White.copy(alpha = 0.08f) else accent.copy(alpha = 0.10f)),
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxSize(),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("Transfer", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
 
-                            if (accounts.isNotEmpty()) {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(accounts) { acc ->
-                                        val bank = (acc["bank_name"] as? String)
-                                            ?: (acc["bankName"] as? String)
-                                            ?: "Bank"
-                                        val number = (acc["account_number"] as? String)
-                                            ?: (acc["accountNumber"] as? String)
-                                            ?: ""
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (isDark) Color.White.opacityCompat(0.06f) else Color(0xFFF1F5F9),
-                                            modifier = Modifier.clickable {
-                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                cm.setPrimaryClip(ClipData.newPlainText("Account", number))
-                                                copiedAcc = number
-                                            },
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                Text(bank, color = ComposeTokens.secondaryText(isDark), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                                Text(number, color = ComposeTokens.primaryText(isDark), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                Icon(
-                                                    imageVector = if (copiedAcc == number) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                                    contentDescription = "Copy",
-                                                    tint = if (copiedAcc == number) ComposeTokens.emerald else ComposeTokens.secondaryText(isDark),
-                                                    modifier = Modifier.size(13.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = accent.copy(alpha = 0.08f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onAction("activateAccount", emptyMap()) },
+            // 3. Single Clean 4-Item Quick Services Row (1:1 with iPhone)
+            if (services.isNotEmpty()) {
+                item {
+                    CalmCard(isDark = isDark, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            services.forEach { svc ->
+                                SpringPressable(
+                                    onClick = { onAction(svc.action, emptyMap()) },
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(46.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(svc.color.copy(alpha = if (isDark) 0.18f else 0.11f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(svc.icon, contentDescription = svc.label, tint = svc.color, modifier = Modifier.size(22.dp))
+                                        }
                                         Text(
-                                            "Generate dedicated bank account",
-                                            color = accent,
-                                            fontSize = 12.5.sp,
+                                            text = svc.label,
+                                            color = ComposeTokens.primaryText(isDark),
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
@@ -405,68 +525,45 @@ fun ComposeHomeScreen(
                 }
             }
 
-            // Quick Services Grid (4 columns)
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "SERVICES",
-                        color = ComposeTokens.secondaryText(isDark),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+            // 4. Invite Friends Banner (1:1 with iPhone)
+            if (enableReferrals) {
+                item {
                     CalmCard(isDark = isDark, modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            services.chunked(4).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    rowItems.forEach { svc ->
-                                        SpringPressable(
-                                            onClick = { onAction(svc.action, emptyMap()) },
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.fillMaxWidth(),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(46.dp)
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(svc.color.copy(alpha = if (isDark) 0.18f else 0.11f)),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(svc.icon, contentDescription = svc.label, tint = svc.color, modifier = Modifier.size(22.dp))
-                                                }
-                                                Text(
-                                                    text = svc.label,
-                                                    color = ComposeTokens.primaryText(isDark),
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    repeat(4 - rowItems.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(accent.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.GroupAdd, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Invite friends &", color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                Text("earn bonus", color = ComposeTokens.secondaryText(isDark), fontSize = 12.sp)
+                            }
+                            SpringPressable(
+                                onClick = { onAction("shareReferral", emptyMap()) },
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(accent)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text("Share Link", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             }
                         }
                     }
                 }
             }
 
-            // Recent Transactions
+            // 5. Purchase History Header
             item {
                 Row(
                     modifier = Modifier
@@ -475,15 +572,14 @@ fun ComposeHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "RECENT ACTIVITY",
-                        color = ComposeTokens.secondaryText(isDark),
-                        fontSize = 11.sp,
+                        text = "Purchase History",
+                        color = ComposeTokens.primaryText(isDark),
+                        fontSize = 16.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = "See all",
+                        text = "View All",
                         color = accent,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -521,7 +617,7 @@ fun ComposeHomeScreen(
                             val category = (tx["category"] as? String) ?: "general"
 
                             val (icon, iconColor) = when (category) {
-                                "data" -> Icons.Rounded.Wifi to Color(0xFF2563EB)
+                                "data" -> Icons.Rounded.Wifi to Color(0xFF0B63F6)
                                 "airtime" -> Icons.Rounded.PhoneAndroid to Color(0xFF10B981)
                                 "electricity" -> Icons.Rounded.Bolt to Color(0xFFF59E0B)
                                 "cable" -> Icons.Rounded.Tv to Color(0xFF8B5CF6)
@@ -549,7 +645,7 @@ fun ComposeHomeScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(title, color = ComposeTokens.primaryText(isDark), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        text = listOf(subtitle, date).filter { it.isNotBlank() }.joinToString(" • "),
+                                        text = subtitle,
                                         color = ComposeTokens.secondaryText(isDark),
                                         fontSize = 12.sp,
                                         maxLines = 1,
@@ -557,12 +653,21 @@ fun ComposeHomeScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = amount,
-                                    color = if (isCredit) ComposeTokens.emerald else ComposeTokens.primaryText(isDark),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = amount,
+                                        color = if (isCredit) ComposeTokens.emerald else ComposeTokens.primaryText(isDark),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                    )
+                                    if (date.isNotBlank()) {
+                                        Text(
+                                            text = date,
+                                            color = ComposeTokens.secondaryText(isDark),
+                                            fontSize = 11.sp,
+                                        )
+                                    }
+                                }
                             }
                             if (idx < transactions.take(6).lastIndex) {
                                 HorizontalDivider(
@@ -577,5 +682,3 @@ fun ComposeHomeScreen(
         }
     }
 }
-
-private fun Color.opacityCompat(alpha: Float): Color = this.copy(alpha = alpha)
