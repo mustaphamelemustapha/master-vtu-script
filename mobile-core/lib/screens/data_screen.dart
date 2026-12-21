@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
 import '../services/beneficiary_service.dart';
+import '../services/promo_service.dart';
 import '../services/data_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
@@ -112,6 +113,7 @@ class _DataScreenState extends State<DataScreen> {
   String? _selectedCategory;
   String? _selectedPlanCode;
   UserPromo? _appliedPromo;
+  List<UserPromo> _availablePromos = [];
   List<dynamic> _plans = DataService.cachedPlans.isNotEmpty
       ? List<dynamic>.from(DataService.cachedPlans)
       : [];
@@ -195,6 +197,7 @@ class _DataScreenState extends State<DataScreen> {
     _phoneCtrl.addListener(_onPhoneChanged);
     _loadRecentNumbers();
     _loadPreferences();
+    _loadAvailablePromos();
 
     // Instant render from cache (0ms latency, zero spinner)
     final cached = DataService.cachedPlans;
@@ -302,6 +305,32 @@ class _DataScreenState extends State<DataScreen> {
       _beneficiaries = saved;
     });
     _onPhoneChanged();
+  }
+
+  Future<void> _loadAvailablePromos() async {
+    if (!AppConfig.features.enablePromos) return;
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+    try {
+      final promos = await PromoService(token: token).getMyPromos();
+      final now = DateTime.now();
+      final active = promos.where((p) {
+        final code = p.promoCode;
+        final notExpired = code.expiresAt == null || code.expiresAt!.isAfter(now);
+        final unused = p.usedAt == null && p.status.toLowerCase() != 'used';
+        return code.isActive && notExpired && unused;
+      }).toList();
+      if (mounted) setState(() => _availablePromos = active);
+    } catch (_) {}
+  }
+
+  UserPromo? _bestMatchingPromoFor(String network) {
+    final net = network.trim().toLowerCase();
+    for (final p in _availablePromos) {
+      final appNet = p.promoCode.applicableNetwork.trim().toLowerCase();
+      if (appNet == 'all' || appNet == net) return p;
+    }
+    return null;
   }
 
   Future<void> _loadPreferences() async {
@@ -771,20 +800,32 @@ class _DataScreenState extends State<DataScreen> {
     }
 
     final priceValue = _planPriceValue(plan);
+    final promo = _appliedPromo ?? _bestMatchingPromoFor(_network);
+    _appliedPromo = promo;
+    double discount = 0;
+    if (promo != null) {
+      discount = promo.promoCode.isPercentage
+          ? priceValue * (promo.promoCode.discountAmount / 100.0)
+          : promo.promoCode.discountAmount;
+      if (discount > priceValue) discount = priceValue;
+    }
+    final finalPrice = (priceValue - discount).clamp(0.0, priceValue);
     final balance = getUserBalance(context);
-    
-    if (balance < priceValue) {
-      InsufficientFundsSheet.show(context, shortfall: priceValue - balance);
+
+    if (balance < finalPrice) {
+      InsufficientFundsSheet.show(context, shortfall: finalPrice - balance);
       return;
     }
 
-    final price = _planPrice(plan);
+    final displayAmount = discount > 0
+        ? _formatMoneyValue(finalPrice)
+        : _planPrice(plan);
 
     EpicPurchaseSummary.show(
       context,
       title: 'Confirm Data',
       subtitle: 'Review your data purchase details',
-      amount: '₦$price',
+      amount: '₦$displayAmount',
       primaryColor: _getNetworkColor(_network),
       headerIcon: Icons.wifi,
       items: [
@@ -792,6 +833,12 @@ class _DataScreenState extends State<DataScreen> {
         SummaryItem(label: 'Phone Number', value: phone, icon: Icons.phone_android_rounded),
         SummaryItem(label: 'Data Plan', value: _planCapacity(plan), icon: Icons.data_usage_rounded),
         SummaryItem(label: 'Validity', value: _planValidity(plan), icon: Icons.schedule_rounded),
+        if (promo != null && discount > 0)
+          SummaryItem(
+            label: 'Promo (${promo.promoCode.code})',
+            value: '-₦${_formatMoneyValue(discount)}',
+            icon: Icons.local_offer_rounded,
+          ),
       ],
       onProceedPin: () => _buy(authMethod: PurchaseAuthService.methodPin),
       onProceedBiometric: () => _buy(authMethod: PurchaseAuthService.methodBiometric),

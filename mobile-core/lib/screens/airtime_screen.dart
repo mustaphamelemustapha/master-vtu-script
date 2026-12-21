@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/api_client.dart';
 import '../services/beneficiary_service.dart';
+import '../services/promo_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../widgets/android_native_subpage.dart';
@@ -102,6 +103,7 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
   bool _smartSuggestionEnabled = true;
   String? _error;
   UserPromo? _appliedPromo;
+  List<UserPromo> _availablePromos = [];
   List<String> _networks = const ['mtn', 'glo', 'airtel', '9mobile'];
   List<String> _recentNumbers = [];
   List<Map<String, dynamic>> _beneficiaries = [];
@@ -129,6 +131,7 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     _loadCatalog();
     _loadPreferences();
     _loadRecentNumbers();
+    _loadAvailablePromos();
   }
 
   @override
@@ -138,6 +141,32 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     _phoneCtrl.dispose();
     _amountCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadAvailablePromos() async {
+    if (!AppConfig.features.enablePromos) return;
+    final token = (context.read<SessionController>().token ?? '').trim();
+    if (token.isEmpty) return;
+    try {
+      final promos = await PromoService(token: token).getMyPromos();
+      final now = DateTime.now();
+      final active = promos.where((p) {
+        final code = p.promoCode;
+        final notExpired = code.expiresAt == null || code.expiresAt!.isAfter(now);
+        final unused = p.usedAt == null && p.status.toLowerCase() != 'used';
+        return code.isActive && notExpired && unused;
+      }).toList();
+      if (mounted) setState(() => _availablePromos = active);
+    } catch (_) {}
+  }
+
+  UserPromo? _bestMatchingPromoFor(String network) {
+    final net = network.trim().toLowerCase();
+    for (final p in _availablePromos) {
+      final appNet = p.promoCode.applicableNetwork.trim().toLowerCase();
+      if (appNet == 'all' || appNet == net) return p;
+    }
+    return null;
   }
 
   Future<void> _loadCatalog() async {
@@ -349,6 +378,8 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
       setState(() => _error = 'Minimum airtime amount is ₦100.');
       return;
     }
+
+    _appliedPromo ??= _bestMatchingPromoFor(_network);
 
     final authorized = await PurchaseAuthService.authorizePin(
       context: context,
