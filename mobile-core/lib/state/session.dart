@@ -73,6 +73,7 @@ class SessionController extends ChangeNotifier {
   String _whatsappChannelUrl = '';
   String _instagramUrl = '';
   String _tiktokUrl = '';
+  List<Map<String, dynamic>> _homeAdverts = [];
 
   String? get token => _token;
   Map<String, dynamic>? get user => _user;
@@ -94,6 +95,7 @@ class SessionController extends ChangeNotifier {
   String get whatsappChannelUrl => _whatsappChannelUrl;
   String get instagramUrl => _instagramUrl;
   String get tiktokUrl => _tiktokUrl;
+  List<Map<String, dynamic>> get homeAdverts => _homeAdverts;
   bool get isAuthenticated => _token != null && _token!.isNotEmpty;
   bool get isAdmin {
     final role = (_user?['role'] ?? '').toString().toLowerCase();
@@ -433,6 +435,16 @@ class SessionController extends ChangeNotifier {
       _whatsappChannelUrl = (config['whatsapp_channel_url'] ?? '').toString();
       _instagramUrl = (config['instagram_url'] ?? '').toString();
       _tiktokUrl = (config['tiktok_url'] ?? '').toString();
+      final rawAdverts = config['home_adverts'];
+      if (rawAdverts is List) {
+        _homeAdverts = rawAdverts
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((e) => (e['imageUrl'] ?? e['image_url'] ?? '').toString().trim().isNotEmpty)
+            .toList();
+      } else {
+        _homeAdverts = [];
+      }
       
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version;

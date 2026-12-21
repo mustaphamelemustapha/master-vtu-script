@@ -1902,15 +1902,15 @@ class _HomeScreenState extends State<HomeScreen> {
             'headerNoticeLevel': (first['level'] ?? 'info').toString().toLowerCase(),
           };
         }(),
-        'banners': (_announcements ?? const <Map<String, dynamic>>[])
-            .where((a) => (a['image_url'] ?? '').toString().trim().isNotEmpty)
+        'banners': session.homeAdverts
             .map((a) => <String, dynamic>{
                   'id': (a['id'] ?? '').toString(),
-                  'title': (a['title'] ?? '').toString(),
-                  'message': (a['message'] ?? '').toString(),
-                  'imageUrl': (a['image_url'] ?? '').toString().trim(),
-                  'actionUrl': (a['action_url'] ?? a['cta_url'] ?? a['link'] ?? '').toString().trim(),
+                  'title': '',
+                  'message': '',
+                  'imageUrl': (a['imageUrl'] ?? a['image_url'] ?? '').toString().trim(),
+                  'actionUrl': (a['actionUrl'] ?? a['action_url'] ?? '').toString().trim(),
                 })
+            .where((a) => (a['imageUrl'] as String).isNotEmpty)
             .toList(),
         'isLoadingTx': _cachedTransactionsData == null && _transactionsFuture != null,
         'transactions': txList,
