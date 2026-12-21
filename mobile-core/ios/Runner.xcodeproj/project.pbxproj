@@ -259,10 +259,10 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				37820855394F11DBBDB61FA6 /* Embed Foundation Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				931F1633DC91F4D9E7D9B89D /* [CP] Copy Pods Resources */,
 				4FAD1ECBBE25CD35BFE7006E /* Strip x86_64 from objective_c */,
-				37820855394F11DBBDB61FA6 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
