@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../config.dart';
 import '../services/api_client.dart';
+import '../services/beneficiary_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../services/request_id.dart';
@@ -26,7 +27,13 @@ class CableProvider {
 }
 
 class CableScreen extends StatefulWidget {
-  const CableScreen({super.key});
+  final String? initialProviderId;
+  final String? initialSmartcard;
+  const CableScreen({
+    super.key,
+    this.initialProviderId,
+    this.initialSmartcard,
+  });
 
   @override
   State<CableScreen> createState() => _CableScreenState();
@@ -55,6 +62,28 @@ class _CableScreenState extends State<CableScreen> {
   bool _iosSubmitting = false;
   String _iosError = '';
   String? _iosRequestId;
+  List<Map<String, dynamic>> _beneficiaries = [];
+
+  Future<void> _loadBeneficiaries() async {
+    final list = await BeneficiaryService.list(service: 'cable');
+    if (mounted) setState(() => _beneficiaries = list);
+  }
+
+  Future<void> _saveCurrentBeneficiary() async {
+    final smartcard = _iosSmartcard.trim();
+    if (smartcard.length < 6) return;
+    final provId = _iosSelectedProvider?.id ?? '';
+    final updated = await BeneficiaryService.promptAndSave(
+      context,
+      service: 'cable',
+      identifier: smartcard,
+      provider: provId,
+      hintLabel: _iosCustomerName.isNotEmpty ? _iosCustomerName : 'e.g. Living Room DSTV',
+    );
+    if (updated != null && mounted) {
+      setState(() => _beneficiaries = updated);
+    }
+  }
 
   String _cableImagePath(String id) {
     switch (id.toLowerCase()) {
@@ -79,7 +108,19 @@ class _CableScreenState extends State<CableScreen> {
     final user = context.read<SessionController>().user;
     final phone = (user?['phone_number'] ?? user?['phone'] ?? '').toString().trim();
     if (phone.isNotEmpty) _iosPhone = phone;
+    if (widget.initialSmartcard != null && widget.initialSmartcard!.isNotEmpty) {
+      _iosSmartcard = widget.initialSmartcard!;
+    }
+    if (widget.initialProviderId != null && widget.initialProviderId!.isNotEmpty) {
+      final pid = widget.initialProviderId!.toLowerCase();
+      final match = _providers.where((p) => p.id.toLowerCase() == pid).toList();
+      if (match.isNotEmpty) {
+        _iosSelectedProvider = match.first;
+        _iosStep = 1;
+      }
+    }
     _loadCatalog();
+    _loadBeneficiaries();
   }
 
   Future<void> _loadCatalog() async {
@@ -349,6 +390,7 @@ class _CableScreenState extends State<CableScreen> {
         'phone': _iosPhone,
         'submitting': _iosSubmitting,
         'errorMessage': _iosError,
+        'beneficiaries': _beneficiaries,
       };
 
       void handleCableAction(String action, Map<String, dynamic> args) {
@@ -404,6 +446,37 @@ class _CableScreenState extends State<CableScreen> {
             break;
           case 'buy':
             _iosPurchaseCable();
+            break;
+          case 'saveBeneficiary':
+            _saveCurrentBeneficiary();
+            break;
+          case 'selectBeneficiary':
+            final idVal = (args['identifier'] ?? '').toString().trim();
+            final provId = (args['provider'] ?? '').toString().trim().toLowerCase();
+            if (idVal.isNotEmpty) {
+              setState(() {
+                _iosSmartcard = idVal;
+                _iosError = '';
+                _iosCustomerName = '';
+                _iosPackages = [];
+                _iosSelectedPackageCode = '';
+                if (provId.isNotEmpty) {
+                  final match = _providers.where((p) => p.id.toLowerCase() == provId).toList();
+                  if (match.isNotEmpty) {
+                    _iosSelectedProvider = match.first;
+                    if (_iosStep == 0) _iosStep = 1;
+                  }
+                }
+              });
+            }
+            break;
+          case 'deleteBeneficiary':
+            final bid = (args['id'] ?? '').toString().trim();
+            if (bid.isNotEmpty) {
+              BeneficiaryService.remove(id: bid, service: 'cable').then((list) {
+                if (mounted) setState(() => _beneficiaries = list);
+              });
+            }
             break;
         }
       }

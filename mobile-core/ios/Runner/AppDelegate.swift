@@ -402,6 +402,41 @@ import WebKit
           result(true)
         }
 
+      case "showReceiptSheetWithAction":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let appName = args["appName"] as? String ?? "VTU"
+        let title = args["title"] as? String ?? "Transaction Receipt"
+        let subtitle = args["subtitle"] as? String ?? ""
+        let amount = args["amount"] as? String ?? "₦0.00"
+        let status = args["status"] as? String ?? "success"
+        let primaryHex = args["primaryHex"] as? String ?? "#1E64F8"
+        let rows = args["rows"] as? [[String: String]] ?? []
+        let token = args["token"] as? String ?? ""
+        let logoAsset = args["logoAsset"] as? String ?? ""
+        let canRebuy = args["canRebuy"] as? Bool ?? false
+        let canReport = args["canReport"] as? Bool ?? false
+        DispatchQueue.main.async {
+          let shown = self?.presentSwiftUIReceiptSheet(
+            appName: appName,
+            title: title,
+            subtitle: subtitle,
+            amount: amount,
+            status: status,
+            primaryHex: primaryHex,
+            rows: rows,
+            token: token,
+            logoAsset: logoAsset,
+            canRebuy: canRebuy,
+            canReport: canReport,
+            onActionResult: { action in
+              result(action)
+            }
+          ) ?? false
+          if !shown {
+            result(nil)
+          }
+        }
+
       case "showReceiptSheet":
         let args = call.arguments as? [String: Any] ?? [:]
         let appName = args["appName"] as? String ?? "VTU"
@@ -550,9 +585,20 @@ import WebKit
     primaryHex: String,
     rows: [[String: String]],
     token: String,
-    logoAsset: String
+    logoAsset: String,
+    canRebuy: Bool = false,
+    canReport: Bool = false,
+    onActionResult: ((String?) -> Void)? = nil
   ) -> Bool {
     guard let root = activeViewController() else { return false }
+    var completed = false
+    let finish: (String?) -> Void = { [weak root] action in
+      guard !completed else { return }
+      completed = true
+      root?.dismiss(animated: true) {
+        onActionResult?(action)
+      }
+    }
     let parsedRows = rows.compactMap { row -> NativeReceiptRow? in
       guard let k = row["label"], let v = row["value"], !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         return nil
@@ -569,9 +615,10 @@ import WebKit
       rows: parsedRows,
       token: token,
       logoAsset: logoAsset,
-      onDismiss: { [weak root] in
-        root?.dismiss(animated: true)
-      }
+      canRebuy: canRebuy,
+      canReport: canReport,
+      onAction: { action in finish(action) },
+      onDismiss: { finish(nil) }
     )
     let hosting = UIHostingController(rootView: view)
     hosting.modalPresentationStyle = .pageSheet
@@ -4397,6 +4444,9 @@ struct NativeReceiptSheetView: View {
   let rows: [NativeReceiptRow]
   let token: String
   let logoAsset: String
+  var canRebuy: Bool = false
+  var canReport: Bool = false
+  var onAction: ((String) -> Void)? = nil
   let onDismiss: () -> Void
 
   @State private var copiedKey: String = ""
@@ -4705,6 +4755,49 @@ struct NativeReceiptSheetView: View {
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
             // Actions
+            if canRebuy || canReport {
+              HStack(spacing: 10) {
+                if canRebuy {
+                  Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    onAction?("buy_again")
+                  } label: {
+                    HStack(spacing: 6) {
+                      Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 13, weight: .bold))
+                      Text("Buy Again")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(Color(hexString: "#10B981"))
+                    .clipShape(Capsule())
+                  }
+                  .buttonStyle(NativeSpringButtonStyle())
+                }
+                if canReport {
+                  Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onAction?("report_issue")
+                  } label: {
+                    HStack(spacing: 6) {
+                      Image(systemName: "exclamationmark.bubble.fill")
+                        .font(.system(size: 13, weight: .bold))
+                      Text("Report Issue")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundColor(Color(hexString: "#DC2626"))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(Color(hexString: "#EF4444").opacity(0.11))
+                    .clipShape(Capsule())
+                  }
+                  .buttonStyle(NativeSpringButtonStyle())
+                }
+              }
+            }
+
             HStack(spacing: 12) {
               Button(action: presentShareSheet) {
                 HStack(spacing: 7) {
@@ -4973,6 +5066,8 @@ final class NativeDataState: ObservableObject {
   @Published var plans: [NativeDataPlanItem] = []
   @Published var recentNumbers: [String] = []
   @Published var beneficiaries: [[String: Any]] = []
+  @Published var clipboardPhone: String = ""
+  @Published var promoBanner: String = ""
 
   @Published var loadingPlans: Bool = false
   @Published var submitting: Bool = false
@@ -4997,6 +5092,8 @@ final class NativeDataState: ObservableObject {
     if let v = dict["selectedPlanCode"] as? String { selectedPlanCode = v }
     if let v = dict["recentNumbers"] as? [String] { recentNumbers = v }
     if let v = dict["beneficiaries"] as? [[String: Any]] { beneficiaries = v }
+    if let v = dict["clipboardPhone"] as? String { clipboardPhone = v }
+    if let v = dict["promoBanner"] as? String { promoBanner = v }
     if let v = dict["loadingPlans"] as? Bool { loadingPlans = v }
     if let v = dict["submitting"] as? Bool { submitting = v }
     if let v = dict["errorMessage"] as? String { errorMessage = v }
@@ -5367,6 +5464,31 @@ struct NativeDataView: View {
           .padding(.horizontal, 6)
       }
 
+      if !state.clipboardPhone.isEmpty && state.clipboardPhone != normalizedPhoneDigits {
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          let clip = state.clipboardPhone
+          state.phone = clip
+          state.clipboardPhone = ""
+          onAction("pasteClipboardPhone", ["phone": clip])
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "doc.on.clipboard.fill")
+              .font(.system(size: 11.5, weight: .semibold))
+            Text("Paste \(state.clipboardPhone)")
+              .font(.system(size: 12, weight: .bold, design: .rounded))
+              .monospacedDigit()
+          }
+          .foregroundColor(state.accent)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 7)
+          .background(state.accent.opacity(0.11))
+          .clipShape(Capsule())
+          .overlay(Capsule().stroke(state.accent.opacity(0.32), lineWidth: 1))
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+
       if !state.beneficiaries.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) {
@@ -5436,6 +5558,34 @@ struct NativeDataView: View {
           }
         }
       }
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("enterPromoCode", [:])
+      } label: {
+        let active = !state.promoBanner.isEmpty
+        HStack(spacing: 8) {
+          Image(systemName: active ? "tag.fill" : "ticket.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(active ? Color(hexString: "#10B981") : state.accent)
+          Text(active ? "Promo Active: \(state.promoBanner)" : "Have a promo code? Tap to apply")
+            .font(.system(size: 12.5, weight: active ? .bold : .semibold, design: .rounded))
+            .foregroundColor(active ? Color(hexString: "#059669") : secondaryText)
+          Spacer()
+          Text(active ? "Change" : "Apply")
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .foregroundColor(active ? Color(hexString: "#059669") : state.accent)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(active ? Color(hexString: "#10B981").opacity(0.11) : cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(active ? Color(hexString: "#10B981").opacity(0.38) : subtleStroke, lineWidth: 1)
+        )
+      }
+      .buttonStyle(NativeSpringButtonStyle())
     }
   }
 
@@ -5690,6 +5840,8 @@ final class NativeAirtimeState: ObservableObject {
   @Published var network: String = "mtn"
   @Published var recentNumbers: [String] = []
   @Published var beneficiaries: [[String: Any]] = []
+  @Published var clipboardPhone: String = ""
+  @Published var promoBanner: String = ""
   @Published var loading: Bool = false
   @Published var errorMessage: String = ""
 
@@ -5708,6 +5860,8 @@ final class NativeAirtimeState: ObservableObject {
     if let v = dict["network"] as? String, !v.isEmpty { network = v }
     if let v = dict["recentNumbers"] as? [String] { recentNumbers = v }
     if let v = dict["beneficiaries"] as? [[String: Any]] { beneficiaries = v }
+    if let v = dict["clipboardPhone"] as? String { clipboardPhone = v }
+    if let v = dict["promoBanner"] as? String { promoBanner = v }
     if let v = dict["loading"] as? Bool { loading = v }
     if let v = dict["errorMessage"] as? String { errorMessage = v }
   }
@@ -5982,6 +6136,31 @@ struct NativeAirtimeView: View {
           .stroke(activeField == .phone ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .phone ? 1.5 : 1)
       )
 
+      if !state.clipboardPhone.isEmpty && state.clipboardPhone != state.phone.filter({ $0.isNumber }) {
+        Button {
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+          let clip = state.clipboardPhone
+          state.phone = clip
+          state.clipboardPhone = ""
+          onAction("pasteClipboardPhone", ["phone": clip])
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "doc.on.clipboard.fill")
+              .font(.system(size: 11.5, weight: .semibold))
+            Text("Paste \(state.clipboardPhone)")
+              .font(.system(size: 12, weight: .bold, design: .rounded))
+              .monospacedDigit()
+          }
+          .foregroundColor(state.accent)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 7)
+          .background(state.accent.opacity(0.11))
+          .clipShape(Capsule())
+          .overlay(Capsule().stroke(state.accent.opacity(0.32), lineWidth: 1))
+        }
+        .buttonStyle(NativeSpringButtonStyle())
+      }
+
       if !state.recentNumbers.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) {
@@ -6006,6 +6185,34 @@ struct NativeAirtimeView: View {
           }
         }
       }
+
+      Button {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onAction("enterPromoCode", [:])
+      } label: {
+        let active = !state.promoBanner.isEmpty
+        HStack(spacing: 8) {
+          Image(systemName: active ? "tag.fill" : "ticket.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(active ? Color(hexString: "#10B981") : state.accent)
+          Text(active ? "Promo Active: \(state.promoBanner)" : "Have a promo code? Tap to apply")
+            .font(.system(size: 12.5, weight: active ? .bold : .semibold, design: .rounded))
+            .foregroundColor(active ? Color(hexString: "#059669") : secondaryText)
+          Spacer()
+          Text(active ? "Change" : "Apply")
+            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .foregroundColor(active ? Color(hexString: "#059669") : state.accent)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(active ? Color(hexString: "#10B981").opacity(0.11) : cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(active ? Color(hexString: "#10B981").opacity(0.38) : subtleStroke, lineWidth: 1)
+        )
+      }
+      .buttonStyle(NativeSpringButtonStyle())
     }
   }
 
@@ -6224,6 +6431,7 @@ final class NativeElectricityState: ObservableObject {
   @Published var phone: String = ""
   @Published var submitting: Bool = false
   @Published var errorMessage: String = ""
+  @Published var beneficiaries: [[String: Any]] = []
 
   var accent: Color { Color(hexString: primaryHex) }
 
@@ -6263,6 +6471,7 @@ final class NativeElectricityState: ObservableObject {
     if let v = dict["amount"] as? String, v != amount { amount = v }
     if let v = dict["phone"] as? String, v != phone { phone = v }
     if let v = dict["submitting"] as? Bool { submitting = v }
+    if let v = dict["beneficiaries"] as? [[String: Any]] { beneficiaries = v }
     if let v = dict["errorMessage"] as? String { errorMessage = v }
   }
 }
@@ -6518,6 +6727,49 @@ struct NativeElectricityView: View {
       .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
       .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(subtleStroke, lineWidth: 1))
 
+      if !state.beneficiaries.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(Array(state.beneficiaries.enumerated()), id: \.offset) { _, ben in
+              let bid = (ben["id"] as? String) ?? ""
+              let label = (ben["label"] as? String) ?? ""
+              let identifier = (ben["identifier"] as? String) ?? ""
+              let provider = (ben["provider"] as? String) ?? ""
+              HStack(spacing: 6) {
+                Button {
+                  UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                  onAction("selectBeneficiary", ["identifier": identifier, "provider": provider])
+                } label: {
+                  HStack(spacing: 5) {
+                    Image(systemName: "star.fill")
+                      .font(.system(size: 10))
+                      .foregroundColor(Color(hexString: "#F59E0B"))
+                    Text("\(label) • \(identifier)")
+                      .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                      .monospacedDigit()
+                      .foregroundColor(primaryText)
+                  }
+                }
+                if !bid.isEmpty {
+                  Button {
+                    onAction("deleteBeneficiary", ["id": bid])
+                  } label: {
+                    Image(systemName: "xmark")
+                      .font(.system(size: 9.5, weight: .bold))
+                      .foregroundColor(secondaryText)
+                  }
+                }
+              }
+              .padding(.horizontal, 11)
+              .padding(.vertical, 6)
+              .background(cardBg)
+              .clipShape(Capsule())
+              .overlay(Capsule().stroke(subtleStroke, lineWidth: 1))
+            }
+          }
+        }
+      }
+
       if state.loadingCatalog && state.discos.isEmpty {
         VStack(spacing: 12) {
           ProgressView()
@@ -6603,19 +6855,36 @@ struct NativeElectricityView: View {
           .font(.system(size: 12.5, weight: .medium, design: .rounded))
           .foregroundColor(secondaryText)
 
-        TextField("Enter meter number", text: Binding(
-          get: { state.meterNumber },
-          set: { newVal in
-            let digits = newVal.filter { $0.isNumber }
-            state.meterNumber = digits
-            onAction("meterChanged", ["meterNumber": digits])
+        HStack(spacing: 8) {
+          TextField("Enter meter number", text: Binding(
+            get: { state.meterNumber },
+            set: { newVal in
+              let digits = newVal.filter { $0.isNumber }
+              state.meterNumber = digits
+              onAction("meterChanged", ["meterNumber": digits])
+            }
+          ))
+          .keyboardType(.numberPad)
+          .font(.system(size: 21, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(primaryText)
+          .focused($activeField, equals: .meter)
+
+          if state.meterNumber.count >= 6 {
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("saveBeneficiary", [:])
+            } label: {
+              Image(systemName: "bookmark.fill")
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundColor(Color(hexString: "#D97706"))
+                .frame(width: 32, height: 32)
+                .background(Color(hexString: "#F59E0B").opacity(0.14))
+                .clipShape(Circle())
+            }
+            .buttonStyle(NativeSpringButtonStyle())
           }
-        ))
-        .keyboardType(.numberPad)
-        .font(.system(size: 21, weight: .semibold, design: .rounded))
-        .monospacedDigit()
-        .foregroundColor(primaryText)
-        .focused($activeField, equals: .meter)
+        }
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
         .background(cardBg)
@@ -6624,6 +6893,50 @@ struct NativeElectricityView: View {
           RoundedRectangle(cornerRadius: 16, style: .continuous)
             .stroke(activeField == .meter ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .meter ? 1.5 : 1)
         )
+
+        if !state.beneficiaries.isEmpty {
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+              ForEach(Array(state.beneficiaries.enumerated()), id: \.offset) { _, ben in
+                let bid = (ben["id"] as? String) ?? ""
+                let label = (ben["label"] as? String) ?? ""
+                let identifier = (ben["identifier"] as? String) ?? ""
+                let provider = (ben["provider"] as? String) ?? ""
+                let isMatch = state.meterNumber == identifier && !identifier.isEmpty
+                HStack(spacing: 6) {
+                  Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onAction("selectBeneficiary", ["identifier": identifier, "provider": provider])
+                  } label: {
+                    HStack(spacing: 5) {
+                      Image(systemName: "star.fill")
+                        .font(.system(size: 10))
+                        .foregroundColor(Color(hexString: "#F59E0B"))
+                      Text("\(label) • \(identifier)")
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(isMatch ? state.accent : primaryText)
+                    }
+                  }
+                  if !bid.isEmpty {
+                    Button {
+                      onAction("deleteBeneficiary", ["id": bid])
+                    } label: {
+                      Image(systemName: "xmark")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(secondaryText)
+                    }
+                  }
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(isMatch ? state.accent.opacity(0.11) : cardBg)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(isMatch ? state.accent : subtleStroke, lineWidth: 1))
+              }
+            }
+          }
+        }
       }
 
       if !state.errorMessage.isEmpty {
@@ -7029,6 +7342,7 @@ final class NativeCableState: ObservableObject {
   @Published var phone: String = ""
   @Published var submitting: Bool = false
   @Published var errorMessage: String = ""
+  @Published var beneficiaries: [[String: Any]] = []
 
   var accent: Color { Color(hexString: primaryHex) }
 
@@ -7062,6 +7376,7 @@ final class NativeCableState: ObservableObject {
     if let v = dict["smartcardNumber"] as? String, v != smartcardNumber { smartcardNumber = v }
     if let v = dict["verifying"] as? Bool { verifying = v }
     if let v = dict["customerName"] as? String { customerName = v }
+    if let v = dict["beneficiaries"] as? [[String: Any]] { beneficiaries = v }
 
     if let v = dict["loadingPackages"] as? Bool { loadingPackages = v }
     if let rawPkgs = dict["packages"] as? [[String: Any]] {
@@ -7299,30 +7614,74 @@ struct NativeCableView: View {
       GridItem(.flexible(), spacing: 12),
       GridItem(.flexible(), spacing: 12),
     ]
-    return LazyVGrid(columns: columns, spacing: 12) {
-      ForEach(state.providers) { provider in
-        Button {
-          UISelectionFeedbackGenerator().selectionChanged()
-          onAction("selectProvider", [
-            "id": provider.id,
-            "name": provider.name,
-            "imagePath": provider.imagePath,
-          ])
-        } label: {
-          VStack(spacing: 12) {
-            providerAvatar(path: provider.imagePath, size: 58)
-            Text(provider.name)
-              .font(.system(size: 15, weight: .bold, design: .rounded))
-              .foregroundColor(primaryText)
-              .lineLimit(1)
+    return VStack(alignment: .leading, spacing: 12) {
+      if !state.beneficiaries.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(Array(state.beneficiaries.enumerated()), id: \.offset) { _, ben in
+              let bid = (ben["id"] as? String) ?? ""
+              let label = (ben["label"] as? String) ?? ""
+              let identifier = (ben["identifier"] as? String) ?? ""
+              let provider = (ben["provider"] as? String) ?? ""
+              HStack(spacing: 6) {
+                Button {
+                  UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                  onAction("selectBeneficiary", ["identifier": identifier, "provider": provider])
+                } label: {
+                  HStack(spacing: 5) {
+                    Image(systemName: "star.fill")
+                      .font(.system(size: 10))
+                      .foregroundColor(Color(hexString: "#F59E0B"))
+                    Text("\(label) • \(identifier)")
+                      .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                      .monospacedDigit()
+                      .foregroundColor(primaryText)
+                  }
+                }
+                if !bid.isEmpty {
+                  Button {
+                    onAction("deleteBeneficiary", ["id": bid])
+                  } label: {
+                    Image(systemName: "xmark")
+                      .font(.system(size: 9.5, weight: .bold))
+                      .foregroundColor(secondaryText)
+                  }
+                }
+              }
+              .padding(.horizontal, 11)
+              .padding(.vertical, 6)
+              .background(cardBg)
+              .clipShape(Capsule())
+              .overlay(Capsule().stroke(subtleStroke, lineWidth: 1))
+            }
           }
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, 24)
-          .background(cardBg)
-          .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(subtleStroke, lineWidth: 1))
         }
-        .buttonStyle(NativeSpringButtonStyle())
+      }
+      LazyVGrid(columns: columns, spacing: 12) {
+        ForEach(state.providers) { provider in
+          Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            onAction("selectProvider", [
+              "id": provider.id,
+              "name": provider.name,
+              "imagePath": provider.imagePath,
+            ])
+          } label: {
+            VStack(spacing: 12) {
+              providerAvatar(path: provider.imagePath, size: 58)
+              Text(provider.name)
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+                .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+            .background(cardBg)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(subtleStroke, lineWidth: 1))
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+        }
       }
     }
     .padding(.top, 4)
@@ -7344,19 +7703,36 @@ struct NativeCableView: View {
           .font(.system(size: 12.5, weight: .medium, design: .rounded))
           .foregroundColor(secondaryText)
 
-        TextField(isShowmax ? "Enter phone number" : "Enter smartcard number", text: Binding(
-          get: { state.smartcardNumber },
-          set: { newVal in
-            let digits = newVal.filter { $0.isNumber }
-            state.smartcardNumber = digits
-            onAction("smartcardChanged", ["smartcard": digits])
+        HStack(spacing: 8) {
+          TextField(isShowmax ? "Enter phone number" : "Enter smartcard number", text: Binding(
+            get: { state.smartcardNumber },
+            set: { newVal in
+              let digits = newVal.filter { $0.isNumber }
+              state.smartcardNumber = digits
+              onAction("smartcardChanged", ["smartcard": digits])
+            }
+          ))
+          .keyboardType(.numberPad)
+          .font(.system(size: 21, weight: .semibold, design: .rounded))
+          .monospacedDigit()
+          .foregroundColor(primaryText)
+          .focused($activeField, equals: .smartcard)
+
+          if state.smartcardNumber.count >= 6 {
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction("saveBeneficiary", [:])
+            } label: {
+              Image(systemName: "bookmark.fill")
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundColor(Color(hexString: "#D97706"))
+                .frame(width: 32, height: 32)
+                .background(Color(hexString: "#F59E0B").opacity(0.14))
+                .clipShape(Circle())
+            }
+            .buttonStyle(NativeSpringButtonStyle())
           }
-        ))
-        .keyboardType(.numberPad)
-        .font(.system(size: 21, weight: .semibold, design: .rounded))
-        .monospacedDigit()
-        .foregroundColor(primaryText)
-        .focused($activeField, equals: .smartcard)
+        }
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
         .background(cardBg)
@@ -7365,6 +7741,50 @@ struct NativeCableView: View {
           RoundedRectangle(cornerRadius: 16, style: .continuous)
             .stroke(activeField == .smartcard ? state.accent.opacity(0.8) : subtleStroke, lineWidth: activeField == .smartcard ? 1.5 : 1)
         )
+
+        if !state.beneficiaries.isEmpty {
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+              ForEach(Array(state.beneficiaries.enumerated()), id: \.offset) { _, ben in
+                let bid = (ben["id"] as? String) ?? ""
+                let label = (ben["label"] as? String) ?? ""
+                let identifier = (ben["identifier"] as? String) ?? ""
+                let provider = (ben["provider"] as? String) ?? ""
+                let isMatch = state.smartcardNumber == identifier && !identifier.isEmpty
+                HStack(spacing: 6) {
+                  Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onAction("selectBeneficiary", ["identifier": identifier, "provider": provider])
+                  } label: {
+                    HStack(spacing: 5) {
+                      Image(systemName: "star.fill")
+                        .font(.system(size: 10))
+                        .foregroundColor(Color(hexString: "#F59E0B"))
+                      Text("\(label) • \(identifier)")
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(isMatch ? state.accent : primaryText)
+                    }
+                  }
+                  if !bid.isEmpty {
+                    Button {
+                      onAction("deleteBeneficiary", ["id": bid])
+                    } label: {
+                      Image(systemName: "xmark")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(secondaryText)
+                    }
+                  }
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(isMatch ? state.accent.opacity(0.11) : cardBg)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(isMatch ? state.accent : subtleStroke, lineWidth: 1))
+              }
+            }
+          }
+        }
       }
 
       if !state.errorMessage.isEmpty {

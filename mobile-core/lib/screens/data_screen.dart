@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_client.dart';
 import '../services/beneficiary_service.dart';
 import '../services/promo_service.dart';
+import '../utils/clipboard_phone_helper.dart';
 import '../services/data_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
@@ -52,7 +53,16 @@ Color _globalGetNetworkColor(String network, [BuildContext? context]) {
 
 class DataScreen extends StatefulWidget {
   final UserPromo? initialPromo;
-  const DataScreen({super.key, this.initialPromo});
+  final String? initialPhone;
+  final String? initialNetwork;
+  final String? initialPlanCode;
+  const DataScreen({
+    super.key,
+    this.initialPromo,
+    this.initialPhone,
+    this.initialNetwork,
+    this.initialPlanCode,
+  });
 
   @override
   State<DataScreen> createState() => _DataScreenState();
@@ -128,6 +138,7 @@ class _DataScreenState extends State<DataScreen> {
   bool _fastRouteEnabled = false;
   List<String> _recentNumbers = [];
   List<Map<String, dynamic>> _beneficiaries = [];
+  String? _clipboardPhone;
   String? _error;
   Future<void>? _plansLoadFuture;
 
@@ -194,10 +205,20 @@ class _DataScreenState extends State<DataScreen> {
     if (_appliedPromo != null && _appliedPromo!.promoCode.applicableNetwork != 'ALL') {
       _network = _appliedPromo!.promoCode.applicableNetwork.toLowerCase();
     }
+    if (widget.initialNetwork != null && widget.initialNetwork!.isNotEmpty) {
+      _network = widget.initialNetwork!.toLowerCase();
+    }
+    if (widget.initialPhone != null && widget.initialPhone!.isNotEmpty) {
+      _phoneCtrl.text = widget.initialPhone!;
+    }
+    if (widget.initialPlanCode != null && widget.initialPlanCode!.isNotEmpty) {
+      _selectedPlanCode = widget.initialPlanCode;
+    }
     _phoneCtrl.addListener(_onPhoneChanged);
     _loadRecentNumbers();
     _loadPreferences();
     _loadAvailablePromos();
+    _checkClipboardPhone();
 
     // Instant render from cache (0ms latency, zero spinner)
     final cached = DataService.cachedPlans;
@@ -305,6 +326,13 @@ class _DataScreenState extends State<DataScreen> {
       _beneficiaries = saved;
     });
     _onPhoneChanged();
+  }
+
+  Future<void> _checkClipboardPhone() async {
+    final found = await detectClipboardNigerianPhone();
+    if (found != null && mounted && found != _normalizePhone(_phoneCtrl.text)) {
+      setState(() => _clipboardPhone = found);
+    }
   }
 
   Future<void> _loadAvailablePromos() async {
@@ -1207,6 +1235,15 @@ class _DataScreenState extends State<DataScreen> {
         'selectedPlanCode': _selectedPlanCode ?? '',
         'recentNumbers': _recentNumbers,
         'beneficiaries': _beneficiaries,
+        'clipboardPhone': (_clipboardPhone != null && _clipboardPhone != _normalizePhone(_phoneCtrl.text)) ? _clipboardPhone! : '',
+        'promoBanner': () {
+          final p = _appliedPromo ?? _bestMatchingPromoFor(_network);
+          if (p == null) return '';
+          final disc = p.promoCode.isPercentage
+              ? '${p.promoCode.discountAmount.toStringAsFixed(0)}% OFF'
+              : '₦${p.promoCode.discountAmount.toStringAsFixed(0)} OFF';
+          return '${p.promoCode.code} • $disc';
+        }(),
         'loadingPlans': _loadingPlans,
         'submitting': _submitting,
         'errorMessage': _error ?? '',
@@ -1223,6 +1260,32 @@ class _DataScreenState extends State<DataScreen> {
             break;
           case 'pickContact':
             _pickContact();
+            break;
+          case 'enterPromoCode':
+            final token = (context.read<SessionController>().token ?? '').trim();
+            if (token.isNotEmpty) {
+              PromoService.promptAndClaim(context, token: token).then((claimed) {
+                if (claimed != null && mounted) {
+                  setState(() {
+                    _appliedPromo = claimed;
+                    _availablePromos = [claimed, ..._availablePromos.where((p) => p.id != claimed.id)];
+                  });
+                }
+              });
+            }
+            break;
+          case 'pasteClipboardPhone':
+            final clip = (_clipboardPhone ?? (args['phone'] ?? '')).toString().trim();
+            if (clip.isNotEmpty) {
+              _phoneCtrl.value = TextEditingValue(
+                text: clip,
+                selection: TextSelection.collapsed(offset: clip.length),
+              );
+              setState(() {
+                _clipboardPhone = null;
+                _phoneErrorMsg = null;
+              });
+            }
             break;
           case 'saveBeneficiary':
             final cleanPhone = _normalizePhone(_phoneCtrl.text);

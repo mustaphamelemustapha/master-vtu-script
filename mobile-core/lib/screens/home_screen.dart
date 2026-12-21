@@ -22,6 +22,7 @@ import '../services/wallet_service.dart';
 import '../state/session.dart';
 import '../theme/axis_tokens.dart';
 import '../utils/fast_route.dart';
+import '../utils/rebuy_helper.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/epic_receipt_modal.dart';
 import '../widgets/fund_wallet_sheet.dart';
@@ -1054,7 +1055,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (plan != title && plan != '—' && !isElectricity) {'label': 'Plan', 'value': plan},
         {'label': 'Reference', 'value': reference},
       ];
-      IosNativeBridge.showReceiptSheet(
+      IosNativeBridge.showReceiptSheetWithAction(
         appName: AppConfig.appName,
         title: isElectricity && token.isNotEmpty ? 'Electricity Token' : (isCredit ? 'Credit Added' : title),
         subtitle: receiptSubtitle,
@@ -1064,7 +1065,23 @@ class _HomeScreenState extends State<HomeScreen> {
         rows: rows,
         token: token.isNotEmpty ? formattedToken : '',
         logoAsset: AppConfig.logoAssetPath,
-      );
+        canRebuy: RebuyHelper.canRebuy(tx),
+        canReport: true,
+      ).then((action) {
+        if (!mounted) return;
+        if (action == 'buy_again') {
+          RebuyHelper.buyAgain(context, tx);
+        } else if (action == 'report_issue') {
+          RebuyHelper.reportIssue(
+            context,
+            title: isElectricity && token.isNotEmpty ? 'Electricity Token' : (isCredit ? 'Credit Added' : title),
+            amount: cleanAmount,
+            status: status,
+            reference: reference,
+            details: receiptSubtitle,
+          );
+        }
+      });
       return;
     }
 
@@ -1138,11 +1155,56 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => PurchaseResultSheet(
+      builder: (sheetCtx) => PurchaseResultSheet(
         status: status,
         title: isCredit ? 'Credit Added' : title,
         subtitle: subtitle,
         fields: fields,
+        footer: Row(
+          children: [
+            if (RebuyHelper.canRebuy(tx)) ...[
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    RebuyHelper.buyAgain(context, tx);
+                  },
+                  icon: const Icon(Icons.replay_rounded, size: 17),
+                  label: const Text('Buy Again'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetCtx);
+                  RebuyHelper.reportIssue(
+                    context,
+                    title: isCredit ? 'Credit Added' : title,
+                    amount: _txAmountLabel(tx).replaceAll('+', '').replaceAll('-', ''),
+                    status: status,
+                    reference: reference,
+                    details: subtitle,
+                  );
+                },
+                icon: const Icon(Icons.support_agent_rounded, size: 17, color: Color(0xFFDC2626)),
+                label: const Text('Report Issue', style: TextStyle(color: Color(0xFFDC2626))),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: const Color(0xFFEF4444).withValues(alpha: 0.35)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_client.dart';
 import '../services/beneficiary_service.dart';
 import '../services/promo_service.dart';
+import '../utils/clipboard_phone_helper.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../widgets/android_native_subpage.dart';
@@ -50,7 +51,16 @@ Color _getNetworkColor(String network, [BuildContext? context]) {
 
 class AirtimeScreen extends StatefulWidget {
   final UserPromo? initialPromo;
-  const AirtimeScreen({super.key, this.initialPromo});
+  final String? initialPhone;
+  final String? initialNetwork;
+  final String? initialAmount;
+  const AirtimeScreen({
+    super.key,
+    this.initialPromo,
+    this.initialPhone,
+    this.initialNetwork,
+    this.initialAmount,
+  });
 
   @override
   State<AirtimeScreen> createState() => _AirtimeScreenState();
@@ -107,6 +117,7 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
   List<String> _networks = const ['mtn', 'glo', 'airtel', '9mobile'];
   List<String> _recentNumbers = [];
   List<Map<String, dynamic>> _beneficiaries = [];
+  String? _clipboardPhone;
   List<String> _suggestions = [];
 
   bool _isUncertainPurchaseError(String message) {
@@ -126,12 +137,22 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     if (_appliedPromo != null && _appliedPromo!.promoCode.applicableNetwork != 'ALL') {
       _network = _appliedPromo!.promoCode.applicableNetwork.toLowerCase();
     }
+    if (widget.initialNetwork != null && widget.initialNetwork!.isNotEmpty) {
+      _network = widget.initialNetwork!.toLowerCase();
+    }
+    if (widget.initialPhone != null && widget.initialPhone!.isNotEmpty) {
+      _phoneCtrl.text = widget.initialPhone!;
+    }
+    if (widget.initialAmount != null && widget.initialAmount!.isNotEmpty) {
+      _amountCtrl.text = widget.initialAmount!;
+    }
     _phoneCtrl.addListener(_onPhoneChanged);
     _amountCtrl.addListener(_invalidateRequestId);
     _loadCatalog();
     _loadPreferences();
     _loadRecentNumbers();
     _loadAvailablePromos();
+    _checkClipboardPhone();
   }
 
   @override
@@ -141,6 +162,13 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     _phoneCtrl.dispose();
     _amountCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkClipboardPhone() async {
+    final found = await detectClipboardNigerianPhone();
+    if (found != null && mounted && found != _normalizePhone(_phoneCtrl.text)) {
+      setState(() => _clipboardPhone = found);
+    }
   }
 
   Future<void> _loadAvailablePromos() async {
@@ -650,6 +678,15 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
         'network': _network,
         'recentNumbers': _recentNumbers,
         'beneficiaries': _beneficiaries,
+        'clipboardPhone': (_clipboardPhone != null && _clipboardPhone != _normalizePhone(_phoneCtrl.text)) ? _clipboardPhone! : '',
+        'promoBanner': () {
+          final p = _appliedPromo ?? _bestMatchingPromoFor(_network);
+          if (p == null) return '';
+          final disc = p.promoCode.isPercentage
+              ? '${p.promoCode.discountAmount.toStringAsFixed(0)}% OFF'
+              : '₦${p.promoCode.discountAmount.toStringAsFixed(0)} OFF';
+          return '${p.promoCode.code} • $disc';
+        }(),
         'loading': _loading,
         'errorMessage': _error ?? '',
       };
@@ -667,6 +704,32 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
             break;
           case 'pickContact':
             _pickContact();
+            break;
+          case 'enterPromoCode':
+            final token = (context.read<SessionController>().token ?? '').trim();
+            if (token.isNotEmpty) {
+              PromoService.promptAndClaim(context, token: token).then((claimed) {
+                if (claimed != null && mounted) {
+                  setState(() {
+                    _appliedPromo = claimed;
+                    _availablePromos = [claimed, ..._availablePromos.where((p) => p.id != claimed.id)];
+                  });
+                }
+              });
+            }
+            break;
+          case 'pasteClipboardPhone':
+            final clip = (_clipboardPhone ?? (args['phone'] ?? '')).toString().trim();
+            if (clip.isNotEmpty) {
+              _phoneCtrl.value = TextEditingValue(
+                text: clip,
+                selection: TextSelection.collapsed(offset: clip.length),
+              );
+              setState(() {
+                _clipboardPhone = null;
+                _error = null;
+              });
+            }
             break;
           case 'saveBeneficiary':
             final cleanPhone = _normalizePhone(_phoneCtrl.text);

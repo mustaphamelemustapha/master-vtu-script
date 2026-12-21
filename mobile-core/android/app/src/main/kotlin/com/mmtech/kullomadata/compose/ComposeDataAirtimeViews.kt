@@ -119,10 +119,12 @@ private fun PhoneInputCard(
     phoneError: String,
     recentNumbers: List<String>,
     beneficiaries: List<Map<String, Any?>> = emptyList(),
+    clipboardPhone: String = "",
     isDark: Boolean,
     accent: Color,
     onPhoneChanged: (String) -> Unit,
     onPickContact: () -> Unit,
+    onPasteClipboard: (() -> Unit)? = null,
     onSaveBeneficiary: (() -> Unit)? = null,
     onSelectBeneficiary: ((Map<String, Any?>) -> Unit)? = null,
     onDeleteBeneficiary: ((String) -> Unit)? = null,
@@ -207,6 +209,30 @@ private fun PhoneInputCard(
         }
         if (phoneError.isNotEmpty()) {
             Text(phoneError, color = ComposeTokens.danger, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        if (clipboardPhone.isNotEmpty() && clipboardPhone != phone.filter { it.isDigit() } && onPasteClipboard != null) {
+            Surface(
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onPasteClipboard() },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Rounded.ContentPaste, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = "Paste $clipboardPhone",
+                        color = accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
         if (beneficiaries.isNotEmpty() && onSelectBeneficiary != null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,6 +337,8 @@ fun ComposeDataScreen(
 
     @Suppress("UNCHECKED_CAST")
     val beneficiaries = (payload["beneficiaries"] as? List<Map<String, Any?>>) ?: emptyList()
+    val clipboardPhone = (payload["clipboardPhone"] as? String) ?: ""
+    val promoBanner = (payload["promoBanner"] as? String) ?: ""
 
     @Suppress("UNCHECKED_CAST")
     val plans = (payload["plans"] as? List<Map<String, Any?>>) ?: emptyList()
@@ -381,6 +409,7 @@ fun ComposeDataScreen(
                             phoneError = phoneError,
                             recentNumbers = recentNumbers,
                             beneficiaries = beneficiaries,
+                            clipboardPhone = clipboardPhone,
                             isDark = isDark,
                             accent = accent,
                             onPhoneChanged = {
@@ -388,6 +417,10 @@ fun ComposeDataScreen(
                                 onAction("phoneChanged", mapOf("phone" to it))
                             },
                             onPickContact = { onAction("pickContact", emptyMap()) },
+                            onPasteClipboard = {
+                                localPhone = clipboardPhone
+                                onAction("pasteClipboardPhone", mapOf("phone" to clipboardPhone))
+                            },
                             onSaveBeneficiary = { onAction("saveBeneficiary", emptyMap()) },
                             onSelectBeneficiary = { ben ->
                                 val idVal = (ben["identifier"] as? String) ?: ""
@@ -398,6 +431,15 @@ fun ComposeDataScreen(
                             onDeleteBeneficiary = { id ->
                                 onAction("deleteBeneficiary", mapOf("id" to id))
                             },
+                        )
+                    }
+
+                    item {
+                        PromoBannerPill(
+                            promoBanner = promoBanner,
+                            isDark = isDark,
+                            accent = accent,
+                            onTap = { onAction("enterPromoCode", emptyMap()) },
                         )
                     }
 
@@ -703,6 +745,8 @@ fun ComposeAirtimeScreen(
 
     @Suppress("UNCHECKED_CAST")
     val beneficiaries = (payload["beneficiaries"] as? List<Map<String, Any?>>) ?: emptyList()
+    val clipboardPhone = (payload["clipboardPhone"] as? String) ?: ""
+    val promoBanner = (payload["promoBanner"] as? String) ?: ""
 
     var localPhone by remember(phone) { mutableStateOf(phone) }
     var localAmount by remember(amount) { mutableStateOf(amount) }
@@ -757,6 +801,7 @@ fun ComposeAirtimeScreen(
                         phoneError = "",
                         recentNumbers = recentNumbers,
                         beneficiaries = beneficiaries,
+                        clipboardPhone = clipboardPhone,
                         isDark = isDark,
                         accent = accent,
                         onPhoneChanged = {
@@ -764,6 +809,10 @@ fun ComposeAirtimeScreen(
                             onAction("phoneChanged", mapOf("phone" to it))
                         },
                         onPickContact = { onAction("pickContact", emptyMap()) },
+                        onPasteClipboard = {
+                            localPhone = clipboardPhone
+                            onAction("pasteClipboardPhone", mapOf("phone" to clipboardPhone))
+                        },
                         onSaveBeneficiary = { onAction("saveBeneficiary", emptyMap()) },
                         onSelectBeneficiary = { ben ->
                             val idVal = (ben["identifier"] as? String) ?: ""
@@ -774,6 +823,15 @@ fun ComposeAirtimeScreen(
                         onDeleteBeneficiary = { id ->
                             onAction("deleteBeneficiary", mapOf("id" to id))
                         },
+                    )
+                }
+
+                item {
+                    PromoBannerPill(
+                        promoBanner = promoBanner,
+                        isDark = isDark,
+                        accent = accent,
+                        onTap = { onAction("enterPromoCode", emptyMap()) },
                     )
                 }
 
@@ -882,6 +940,55 @@ fun ComposeAirtimeScreen(
                     onClick = { onAction("buy", emptyMap()) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PromoBannerPill(
+    promoBanner: String,
+    isDark: Boolean,
+    accent: Color,
+    onTap: () -> Unit,
+) {
+    val active = promoBanner.isNotEmpty()
+    val bg = if (active) Color(0xFF10B981).copy(alpha = 0.11f) else ComposeTokens.card(isDark)
+    val stroke = if (active) Color(0xFF10B981).copy(alpha = 0.38f) else ComposeTokens.stroke(isDark)
+    val fg = if (active) Color(0xFF059669) else ComposeTokens.secondaryText(isDark)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
+        border = BorderStroke(1.dp, stroke),
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onTap() },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = if (active) Icons.Rounded.LocalOffer else Icons.Rounded.ConfirmationNumber,
+                contentDescription = null,
+                tint = if (active) Color(0xFF10B981) else accent,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = if (active) "Promo Active: $promoBanner" else "Have a promo code? Tap to apply",
+                color = fg,
+                fontSize = 12.5.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (active) "Change" else "Apply",
+                color = if (active) Color(0xFF059669) else accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }

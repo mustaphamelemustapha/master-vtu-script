@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,6 +86,9 @@ fun ComposeElectricityScreen(
     @Suppress("UNCHECKED_CAST")
     val discos = (payload["discos"] as? List<Map<String, Any?>>) ?: emptyList()
 
+    @Suppress("UNCHECKED_CAST")
+    val beneficiaries = (payload["beneficiaries"] as? List<Map<String, Any?>>) ?: emptyList()
+
     var searchQuery by remember { mutableStateOf("") }
     var localMeter by remember(meterNumber) { mutableStateOf(meterNumber) }
     var localAmount by remember(amount) { mutableStateOf(amount) }
@@ -158,6 +162,24 @@ fun ComposeElectricityScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        }
+                    }
+
+                    if (beneficiaries.isNotEmpty()) {
+                        item {
+                            SavedBillBeneficiaryRow(
+                                beneficiaries = beneficiaries,
+                                currentIdentifier = localMeter,
+                                accent = accent,
+                                isDark = isDark,
+                                onSelect = { ben ->
+                                    val idVal = (ben["identifier"] as? String) ?: ""
+                                    val prov = (ben["provider"] as? String) ?: ""
+                                    localMeter = idVal
+                                    onAction("selectBeneficiary", mapOf("identifier" to idVal, "provider" to prov))
+                                },
+                                onDelete = { bid -> onAction("deleteBeneficiary", mapOf("id" to bid)) },
+                            )
                         }
                     }
 
@@ -268,23 +290,57 @@ fun ComposeElectricityScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("METER NUMBER", color = ComposeTokens.secondaryText(isDark), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                                BasicTextField(
-                                    value = localMeter,
-                                    onValueChange = {
-                                        localMeter = it
-                                        onAction("meterChanged", mapOf("meterNumber" to it))
-                                    },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    textStyle = TextStyle(color = ComposeTokens.primaryText(isDark), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
-                                    cursorBrush = SolidColor(accent),
-                                    decorationBox = { inner ->
-                                        if (localMeter.isEmpty()) Text("Enter meter number", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.45f), fontSize = 18.sp)
-                                        inner()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    BasicTextField(
+                                        value = localMeter,
+                                        onValueChange = {
+                                            localMeter = it
+                                            onAction("meterChanged", mapOf("meterNumber" to it))
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = TextStyle(color = ComposeTokens.primaryText(isDark), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
+                                        cursorBrush = SolidColor(accent),
+                                        decorationBox = { inner ->
+                                            if (localMeter.isEmpty()) Text("Enter meter number", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.45f), fontSize = 18.sp)
+                                            inner()
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (localMeter.filter { it.isDigit() }.length >= 6) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onAction("saveBeneficiary", emptyMap()) },
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save meter", tint = Color(0xFFD97706), modifier = Modifier.size(17.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                        }
+                    }
+
+                    if (beneficiaries.isNotEmpty()) {
+                        item {
+                            SavedBillBeneficiaryRow(
+                                beneficiaries = beneficiaries,
+                                currentIdentifier = localMeter,
+                                accent = accent,
+                                isDark = isDark,
+                                onSelect = { ben ->
+                                    val idVal = (ben["identifier"] as? String) ?: ""
+                                    val prov = (ben["provider"] as? String) ?: ""
+                                    localMeter = idVal
+                                    onAction("selectBeneficiary", mapOf("identifier" to idVal, "provider" to prov))
+                                },
+                                onDelete = { bid -> onAction("deleteBeneficiary", mapOf("id" to bid)) },
+                            )
                         }
                     }
 
@@ -460,6 +516,9 @@ fun ComposeCableScreen(
     @Suppress("UNCHECKED_CAST")
     val packages = (payload["packages"] as? List<Map<String, Any?>>) ?: emptyList()
 
+    @Suppress("UNCHECKED_CAST")
+    val beneficiaries = (payload["beneficiaries"] as? List<Map<String, Any?>>) ?: emptyList()
+
     var localSmartcard by remember(smartcardNumber) { mutableStateOf(smartcardNumber) }
     var localPhone by remember(phone) { mutableStateOf(phone) }
 
@@ -499,6 +558,23 @@ fun ComposeCableScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (beneficiaries.isNotEmpty()) {
+                        item {
+                            SavedBillBeneficiaryRow(
+                                beneficiaries = beneficiaries,
+                                currentIdentifier = localSmartcard,
+                                accent = accent,
+                                isDark = isDark,
+                                onSelect = { ben ->
+                                    val idVal = (ben["identifier"] as? String) ?: ""
+                                    val prov = (ben["provider"] as? String) ?: ""
+                                    localSmartcard = idVal
+                                    onAction("selectBeneficiary", mapOf("identifier" to idVal, "provider" to prov))
+                                },
+                                onDelete = { bid -> onAction("deleteBeneficiary", mapOf("id" to bid)) },
+                            )
+                        }
+                    }
                     items(providers.chunked(2)) { pair ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             pair.forEach { prov ->
@@ -558,23 +634,57 @@ fun ComposeCableScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("SMARTCARD / IUC NUMBER", color = ComposeTokens.secondaryText(isDark), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                                BasicTextField(
-                                    value = localSmartcard,
-                                    onValueChange = {
-                                        localSmartcard = it
-                                        onAction("smartcardChanged", mapOf("smartcard" to it))
-                                    },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    textStyle = TextStyle(color = ComposeTokens.primaryText(isDark), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
-                                    cursorBrush = SolidColor(accent),
-                                    decorationBox = { inner ->
-                                        if (localSmartcard.isEmpty()) Text("Enter smartcard or IUC", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.45f), fontSize = 18.sp)
-                                        inner()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    BasicTextField(
+                                        value = localSmartcard,
+                                        onValueChange = {
+                                            localSmartcard = it
+                                            onAction("smartcardChanged", mapOf("smartcard" to it))
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = TextStyle(color = ComposeTokens.primaryText(isDark), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
+                                        cursorBrush = SolidColor(accent),
+                                        decorationBox = { inner ->
+                                            if (localSmartcard.isEmpty()) Text("Enter smartcard or IUC", color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.45f), fontSize = 18.sp)
+                                            inner()
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (localSmartcard.trim().length >= 6) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onAction("saveBeneficiary", emptyMap()) },
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save smartcard", tint = Color(0xFFD97706), modifier = Modifier.size(17.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                        }
+                    }
+
+                    if (beneficiaries.isNotEmpty()) {
+                        item {
+                            SavedBillBeneficiaryRow(
+                                beneficiaries = beneficiaries,
+                                currentIdentifier = localSmartcard,
+                                accent = accent,
+                                isDark = isDark,
+                                onSelect = { ben ->
+                                    val idVal = (ben["identifier"] as? String) ?: ""
+                                    val prov = (ben["provider"] as? String) ?: ""
+                                    localSmartcard = idVal
+                                    onAction("selectBeneficiary", mapOf("identifier" to idVal, "provider" to prov))
+                                },
+                                onDelete = { bid -> onAction("deleteBeneficiary", mapOf("id" to bid)) },
+                            )
                         }
                     }
 
@@ -690,6 +800,58 @@ fun ComposeCableScreen(
                             loading = submitting,
                             enabled = selectedPackageCode.isNotEmpty() && !submitting,
                             onClick = { onAction("buy", emptyMap()) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedBillBeneficiaryRow(
+    beneficiaries: List<Map<String, Any?>>,
+    currentIdentifier: String,
+    accent: Color,
+    isDark: Boolean,
+    onSelect: (Map<String, Any?>) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(beneficiaries) { ben ->
+            val bid = (ben["id"] as? String) ?: ""
+            val label = (ben["label"] as? String) ?: ""
+            val identifier = (ben["identifier"] as? String) ?: ""
+            val isMatch = currentIdentifier.trim() == identifier.trim() && identifier.isNotEmpty()
+            Surface(
+                shape = CircleShape,
+                color = if (isMatch) accent.copy(alpha = 0.12f) else ComposeTokens.card(isDark),
+                border = BorderStroke(1.dp, if (isMatch) accent else ComposeTokens.stroke(isDark)),
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onSelect(ben) },
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(13.dp))
+                    Text(
+                        text = "$label • $identifier",
+                        color = if (isMatch) accent else ComposeTokens.primaryText(isDark),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (bid.isNotEmpty()) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Remove",
+                            tint = ComposeTokens.secondaryText(isDark),
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clickable { onDelete(bid) },
                         )
                     }
                 }

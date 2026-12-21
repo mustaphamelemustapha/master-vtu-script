@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../config.dart';
 import '../services/api_client.dart';
+import '../services/beneficiary_service.dart';
 import '../services/ios_native_bridge.dart';
 import '../services/purchase_auth_service.dart';
 import '../services/request_id.dart';
@@ -48,7 +49,15 @@ class ElectricityProvider {
 }
 
 class ElectricityScreen extends StatefulWidget {
-  const ElectricityScreen({super.key});
+  final String? initialDiscoId;
+  final String? initialMeterNumber;
+  final String? initialAmount;
+  const ElectricityScreen({
+    super.key,
+    this.initialDiscoId,
+    this.initialMeterNumber,
+    this.initialAmount,
+  });
 
   @override
   State<ElectricityScreen> createState() => _ElectricityScreenState();
@@ -73,6 +82,28 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
   bool _iosSubmitting = false;
   String _iosError = '';
   String? _iosRequestId;
+  List<Map<String, dynamic>> _beneficiaries = [];
+
+  Future<void> _loadBeneficiaries() async {
+    final list = await BeneficiaryService.list(service: 'electricity');
+    if (mounted) setState(() => _beneficiaries = list);
+  }
+
+  Future<void> _saveCurrentBeneficiary() async {
+    final meter = _iosMeterNumber.replaceAll(RegExp(r'\D'), '');
+    if (meter.length < 6) return;
+    final discoId = _iosSelectedDisco?.discoId ?? '';
+    final updated = await BeneficiaryService.promptAndSave(
+      context,
+      service: 'electricity',
+      identifier: meter,
+      provider: '$discoId|$_iosMeterType',
+      hintLabel: _iosCustomerName.isNotEmpty ? _iosCustomerName : 'e.g. Home Meter',
+    );
+    if (updated != null && mounted) {
+      setState(() => _beneficiaries = updated);
+    }
+  }
 
   @override
   void initState() {
@@ -81,7 +112,14 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
     final user = context.read<SessionController>().user;
     final phone = (user?['phone_number'] ?? user?['phone'] ?? '').toString().trim();
     if (phone.isNotEmpty) _iosPhone = phone;
+    if (widget.initialMeterNumber != null && widget.initialMeterNumber!.isNotEmpty) {
+      _iosMeterNumber = widget.initialMeterNumber!;
+    }
+    if (widget.initialAmount != null && widget.initialAmount!.isNotEmpty) {
+      _iosAmount = widget.initialAmount!;
+    }
     _loadCatalog();
+    _loadBeneficiaries();
   }
 
   @override
@@ -449,6 +487,7 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
         'phone': _iosPhone,
         'submitting': _iosSubmitting,
         'errorMessage': _iosError,
+        'beneficiaries': _beneficiaries,
       };
 
       void handleElectricityAction(String action, Map<String, dynamic> args) {
@@ -510,6 +549,40 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
             break;
           case 'buy':
             _iosPurchaseElectricity();
+            break;
+          case 'saveBeneficiary':
+            _saveCurrentBeneficiary();
+            break;
+          case 'selectBeneficiary':
+            final idVal = (args['identifier'] ?? '').toString().trim();
+            final provRaw = (args['provider'] ?? '').toString().trim();
+            final parts = provRaw.split('|');
+            final discoId = parts.isNotEmpty ? parts[0].trim() : '';
+            final mType = parts.length > 1 && parts[1].isNotEmpty ? parts[1].trim() : null;
+            if (idVal.isNotEmpty) {
+              setState(() {
+                _iosMeterNumber = idVal;
+                _iosError = '';
+                _iosCustomerName = '';
+                _iosCustomerAddress = '';
+                if (mType != null) _iosMeterType = mType;
+                if (discoId.isNotEmpty) {
+                  final match = _allProviders.where((p) => p.discoId == discoId).toList();
+                  if (match.isNotEmpty) {
+                    _iosSelectedDisco = match.first;
+                    if (_iosStep == 0) _iosStep = 1;
+                  }
+                }
+              });
+            }
+            break;
+          case 'deleteBeneficiary':
+            final bid = (args['id'] ?? '').toString().trim();
+            if (bid.isNotEmpty) {
+              BeneficiaryService.remove(id: bid, service: 'electricity').then((list) {
+                if (mounted) setState(() => _beneficiaries = list);
+              });
+            }
             break;
         }
       }
