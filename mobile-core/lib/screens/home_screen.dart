@@ -1874,6 +1874,34 @@ class _HomeScreenState extends State<HomeScreen> {
         'updateBannerMessage': (session.optionalUpdateAvailable && !_dismissedUpdateBanner)
             ? 'Tap to get the latest ${AppConfig.appName} improvements'
             : '',
+        ...() {
+          final notices = (_announcements ?? const <Map<String, dynamic>>[]).where((a) {
+            if (_isAnnouncementOutdatedUpdateNotice(a)) return false;
+            final type = (a['announcement_type'] ?? a['type'] ?? 'banner').toString().toLowerCase();
+            if (type == 'popup') return false;
+            final img = (a['image_url'] ?? '').toString().trim();
+            if (img.isNotEmpty) return false;
+            final id = (a['id'] ?? '').toString();
+            if (id.isNotEmpty && _dismissedAnnouncementIds.contains(id)) return false;
+            return (a['title'] ?? '').toString().trim().isNotEmpty ||
+                (a['message'] ?? '').toString().trim().isNotEmpty;
+          }).toList();
+          if (notices.isEmpty) {
+            return <String, dynamic>{
+              'headerNoticeId': '',
+              'headerNoticeTitle': '',
+              'headerNoticeMessage': '',
+              'headerNoticeLevel': 'info',
+            };
+          }
+          final first = notices.first;
+          return <String, dynamic>{
+            'headerNoticeId': (first['id'] ?? '').toString(),
+            'headerNoticeTitle': (first['title'] ?? '').toString().trim(),
+            'headerNoticeMessage': (first['message'] ?? first['body'] ?? '').toString().trim(),
+            'headerNoticeLevel': (first['level'] ?? 'info').toString().toLowerCase(),
+          };
+        }(),
         'banners': (_announcements ?? const <Map<String, dynamic>>[])
             .where((a) => (a['image_url'] ?? '').toString().trim().isNotEmpty)
             .map((a) => <String, dynamic>{
@@ -1902,6 +1930,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     break;
                   case 'openNotifications':
                     _openNotificationsCenter();
+                    break;
+                  case 'dismissHeaderNotice':
+                    final inner = args['args'] is Map
+                        ? Map<String, dynamic>.from(args['args'] as Map)
+                        : args;
+                    final nid = (inner['id'] ?? '').toString().trim();
+                    if (nid.isNotEmpty) {
+                      _dismissAnnouncement(nid);
+                    }
                     break;
                   case 'openBanner':
                     final inner = args['args'] is Map

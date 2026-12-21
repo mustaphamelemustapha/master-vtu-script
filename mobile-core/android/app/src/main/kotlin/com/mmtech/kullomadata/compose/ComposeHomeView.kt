@@ -82,6 +82,10 @@ fun ComposeHomeScreen(
     val enableCableTv = payload["enableCableTv"] as? Boolean ?: true
     val enableReferrals = payload["enableReferrals"] as? Boolean ?: true
     val enableOpayFund = payload["enableOpayFund"] as? Boolean ?: true
+    val headerNoticeId = (payload["headerNoticeId"] as? String) ?: ""
+    val headerNoticeTitle = (payload["headerNoticeTitle"] as? String) ?: ""
+    val headerNoticeMessage = (payload["headerNoticeMessage"] as? String) ?: ""
+    val headerNoticeLevel = (payload["headerNoticeLevel"] as? String) ?: "info"
 
     @Suppress("UNCHECKED_CAST")
     val banners = (payload["banners"] as? List<Map<String, Any?>>) ?: emptyList()
@@ -271,6 +275,70 @@ fun ComposeHomeScreen(
                             }
                             IconButton(onClick = { onAction("dismissUpdateBanner", emptyMap()) }) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = ComposeTokens.secondaryText(isDark), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Header Announcement Bar (for normal text announcements without banner image)
+            if (headerNoticeTitle.isNotEmpty() || headerNoticeMessage.isNotEmpty()) {
+                item {
+                    val noticeColor = when (headerNoticeLevel.lowercase()) {
+                        "success" -> ComposeTokens.emerald
+                        "warning" -> Color(0xFFD97706)
+                        "critical" -> ComposeTokens.danger
+                        else -> accent
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = noticeColor.copy(alpha = if (isDark) 0.16f else 0.08f),
+                        border = BorderStroke(1.dp, noticeColor.copy(alpha = 0.28f)),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(noticeColor.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Campaign, contentDescription = null, tint = noticeColor, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (headerNoticeTitle.isNotEmpty()) {
+                                    Text(
+                                        text = headerNoticeTitle,
+                                        color = ComposeTokens.primaryText(isDark),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (headerNoticeMessage.isNotEmpty()) {
+                                    Text(
+                                        text = headerNoticeMessage,
+                                        color = ComposeTokens.secondaryText(isDark),
+                                        fontSize = 12.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (headerNoticeId.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { onAction("dismissHeaderNotice", mapOf("id" to headerNoticeId)) },
+                                    modifier = Modifier.size(30.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = ComposeTokens.secondaryText(isDark), modifier = Modifier.size(15.dp))
+                                }
                             }
                         }
                     }

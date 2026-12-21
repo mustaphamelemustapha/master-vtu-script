@@ -3209,6 +3209,10 @@ final class NativeHomeState: ObservableObject {
 
   @Published var updateBannerTitle: String = ""
   @Published var updateBannerMessage: String = ""
+  @Published var headerNoticeId: String = ""
+  @Published var headerNoticeTitle: String = ""
+  @Published var headerNoticeMessage: String = ""
+  @Published var headerNoticeLevel: String = "info"
   @Published var banners: [[String: Any]] = []
 
   @Published var isLoadingTx: Bool = false
@@ -3321,6 +3325,10 @@ final class NativeHomeState: ObservableObject {
 
     if let v = dict["updateBannerTitle"] as? String { updateBannerTitle = v }
     if let v = dict["updateBannerMessage"] as? String { updateBannerMessage = v }
+    if let v = dict["headerNoticeId"] as? String { headerNoticeId = v }
+    if let v = dict["headerNoticeTitle"] as? String { headerNoticeTitle = v }
+    if let v = dict["headerNoticeMessage"] as? String { headerNoticeMessage = v }
+    if let v = dict["headerNoticeLevel"] as? String { headerNoticeLevel = v }
     if let v = dict["banners"] as? [[String: Any]] { banners = v }
 
     if let v = dict["isLoadingTx"] as? Bool { isLoadingTx = v }
@@ -3570,6 +3578,60 @@ struct NativeHomeView: View {
           LazyVStack(spacing: 16) {
             if !state.updateBannerTitle.isEmpty {
               updateBannerCard
+            }
+
+            if !state.headerNoticeTitle.isEmpty || !state.headerNoticeMessage.isEmpty {
+              let noticeColor: Color = {
+                switch state.headerNoticeLevel.lowercased() {
+                case "success": return Color(hexString: "#10B981")
+                case "warning": return Color(hexString: "#D97706")
+                case "critical": return Color(hexString: "#EF4444")
+                default: return state.accent
+                }
+              }()
+              HStack(spacing: 10) {
+                ZStack {
+                  RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(noticeColor.opacity(0.14))
+                    .frame(width: 32, height: 32)
+                  Image(systemName: "megaphone.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(noticeColor)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                  if !state.headerNoticeTitle.isEmpty {
+                    Text(state.headerNoticeTitle)
+                      .font(.system(size: 13, weight: .bold, design: .rounded))
+                      .foregroundColor(primaryText)
+                      .lineLimit(1)
+                  }
+                  if !state.headerNoticeMessage.isEmpty {
+                    Text(state.headerNoticeMessage)
+                      .font(.system(size: 12, design: .rounded))
+                      .foregroundColor(secondaryText)
+                      .lineLimit(2)
+                  }
+                }
+                Spacer(minLength: 4)
+                if !state.headerNoticeId.isEmpty {
+                  Button {
+                    onAction("dismissHeaderNotice", ["id": state.headerNoticeId])
+                  } label: {
+                    Image(systemName: "xmark")
+                      .font(.system(size: 11, weight: .bold))
+                      .foregroundColor(secondaryText)
+                      .frame(width: 26, height: 26)
+                  }
+                }
+              }
+              .padding(.horizontal, 12)
+              .padding(.vertical, 10)
+              .background(noticeColor.opacity(state.isDark ? 0.16 : 0.08))
+              .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                  .stroke(noticeColor.opacity(0.26), lineWidth: 1)
+              )
             }
 
             walletHeroCard
