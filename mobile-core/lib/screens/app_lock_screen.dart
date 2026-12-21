@@ -348,9 +348,12 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
             'errorMessage': _errorMessage ?? '',
           },
           onAction: (action, args) async {
+            final inner = args['args'] is Map
+                ? Map<String, dynamic>.from(args['args'] as Map)
+                : args;
             switch (action) {
               case 'verifyPin':
-                _pinCode = (args['pin'] ?? '').toString();
+                _pinCode = (inner['pin'] ?? '').toString();
                 await _verifyPinCode();
                 break;
               case 'biometric':

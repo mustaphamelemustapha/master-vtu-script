@@ -561,7 +561,12 @@ fun ComposeAppLockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(0.5f))
-        Surface(shape = RoundedCornerShape(20.dp), color = ComposeTokens.card(isDark), shadowElevation = 0.dp) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ComposeTokens.card(isDark),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+            shadowElevation = 0.dp,
+        ) {
             Box(modifier = Modifier.size(64.dp).padding(10.dp), contentAlignment = Alignment.Center) {
                 if (logoBmp != null) Image(logoBmp, contentDescription = appName, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
@@ -633,6 +638,7 @@ private fun KeypadCircle(digit: String, isDark: Boolean, onClick: () -> Unit) {
         Surface(
             shape = CircleShape,
             color = ComposeTokens.card(isDark),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
             shadowElevation = 0.dp,
             modifier = Modifier.size(72.dp),
         ) {
