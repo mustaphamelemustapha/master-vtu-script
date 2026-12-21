@@ -976,7 +976,7 @@ class _DataScreenState extends State<DataScreen> {
         : 'Data order failed.';
 
     final isSuccess = status.toLowerCase() != 'failed';
-    if (IosNativeBridge.isIos || Platform.isAndroid) {
+    if (IosNativeBridge.isIos) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final planLabel = selected == null

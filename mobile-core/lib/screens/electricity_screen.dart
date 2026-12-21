@@ -15,6 +15,7 @@ import '../utils/balance_util.dart';
 import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_electricity_view.dart';
 import '../widgets/purchase_loading_overlay.dart';
+import '../widgets/purchase_result_sheet.dart';
 import 'electricity_meter_screen.dart';
 import 'history_screen.dart';
 import '../widgets/dynamic_brand_loader.dart';
@@ -409,32 +410,62 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
           );
       final isSuccess = status != 'failed';
 
-      await IosNativeBridge.showReceiptSheet(
-        appName: AppConfig.appName,
-        title: status == 'success'
-            ? 'Electricity Token'
-            : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
-        subtitle: status == 'success'
-            ? 'Your electricity token purchase was successful.'
-            : (status == 'pending'
-                ? 'Order submitted. Pending confirmation.'
-                : (res['message'] ?? 'Transaction failed').toString()),
-        amount: '₦$amountFormatted',
-        status: status,
-        primaryHex: primaryHex,
-        token: tokenStr.isNotEmpty ? _formatTokenGroups(tokenStr) : '',
-        logoAsset: AppConfig.logoAssetPath,
-        rows: [
-          {'label': 'Provider', 'value': disco.name},
-          {'label': 'Meter Type', 'value': _iosMeterType.toUpperCase()},
-          {'label': 'Meter Number', 'value': _iosMeterNumber},
-          if (_iosCustomerName.isNotEmpty) {'label': 'Customer', 'value': _iosCustomerName},
-          if (_iosCustomerAddress.isNotEmpty) {'label': 'Address', 'value': _iosCustomerAddress},
-          {'label': 'Sender', 'value': userName},
-          {'label': 'Phone', 'value': phone},
-          {'label': 'Reference', 'value': txRef.isNotEmpty ? txRef : '—'},
-        ],
-      );
+      if (IosNativeBridge.isIos) {
+        await IosNativeBridge.showReceiptSheet(
+          appName: AppConfig.appName,
+          title: status == 'success'
+              ? 'Electricity Token'
+              : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+          subtitle: status == 'success'
+              ? 'Your electricity token purchase was successful.'
+              : (status == 'pending'
+                  ? 'Order submitted. Pending confirmation.'
+                  : (res['message'] ?? 'Transaction failed').toString()),
+          amount: '₦$amountFormatted',
+          status: status,
+          primaryHex: primaryHex,
+          token: tokenStr.isNotEmpty ? _formatTokenGroups(tokenStr) : '',
+          logoAsset: AppConfig.logoAssetPath,
+          rows: [
+            {'label': 'Provider', 'value': disco.name},
+            {'label': 'Meter Type', 'value': _iosMeterType.toUpperCase()},
+            {'label': 'Meter Number', 'value': _iosMeterNumber},
+            if (_iosCustomerName.isNotEmpty) {'label': 'Customer', 'value': _iosCustomerName},
+            if (_iosCustomerAddress.isNotEmpty) {'label': 'Address', 'value': _iosCustomerAddress},
+            {'label': 'Sender', 'value': userName},
+            {'label': 'Phone', 'value': phone},
+            {'label': 'Reference', 'value': txRef.isNotEmpty ? txRef : '—'},
+          ],
+        );
+      } else if (mounted) {
+        await showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => PurchaseResultSheet(
+            status: status,
+            title: status == 'success'
+                ? 'Electricity Token'
+                : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+            subtitle: status == 'success'
+                ? 'Your electricity token purchase was successful.'
+                : (status == 'pending'
+                    ? 'Order submitted. Pending confirmation.'
+                    : (res['message'] ?? 'Transaction failed').toString()),
+            fields: [
+              ReceiptField(label: 'Amount', value: '₦$amountFormatted'),
+              ReceiptField(label: 'Provider', value: disco.name),
+              ReceiptField(label: 'Meter Type', value: _iosMeterType.toUpperCase()),
+              ReceiptField(label: 'Meter Number', value: _iosMeterNumber),
+              if (tokenStr.isNotEmpty)
+                ReceiptField(label: 'Token', value: _formatTokenGroups(tokenStr)),
+              if (_iosCustomerName.isNotEmpty)
+                ReceiptField(label: 'Customer', value: _iosCustomerName),
+              ReceiptField(label: 'Reference', value: txRef.isNotEmpty ? txRef : '—'),
+            ],
+          ),
+        );
+      }
       if (isSuccess && mounted) {
         Navigator.pop(context);
       }

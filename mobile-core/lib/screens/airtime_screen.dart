@@ -531,7 +531,7 @@ class _AirtimeScreenState extends State<AirtimeScreen> {
     final amount = _amountCtrl.text.trim();
 
     final isSuccess = status.toLowerCase() != 'failed';
-    if (IosNativeBridge.isIos || Platform.isAndroid) {
+    if (IosNativeBridge.isIos) {
       final primaryHex =
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       IosNativeBridge.showReceiptSheet(

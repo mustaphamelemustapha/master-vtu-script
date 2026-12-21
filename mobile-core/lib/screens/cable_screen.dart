@@ -14,6 +14,7 @@ import '../utils/balance_util.dart';
 import '../widgets/android_native_subpage.dart';
 import '../widgets/ios_native_cable_view.dart';
 import '../widgets/purchase_loading_overlay.dart';
+import '../widgets/purchase_result_sheet.dart';
 import 'cable_details_screen.dart';
 import 'history_screen.dart';
 import '../widgets/dynamic_brand_loader.dart';
@@ -316,28 +317,54 @@ class _CableScreenState extends State<CableScreen> {
           '#${Theme.of(context).colorScheme.primary.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
       final userName = (context.read<SessionController>().user?['full_name'] ?? 'User').toString();
 
-      await IosNativeBridge.showReceiptSheet(
-        appName: AppConfig.appName,
-        title: status == 'success'
-            ? 'Subscription Renewed'
-            : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
-        subtitle: status == 'success'
-            ? '${provider.name} bouquet renewed successfully.'
-            : (res['message'] ?? 'Transaction could not be completed.').toString(),
-        amount: _formatNaira(amount),
-        status: status,
-        primaryHex: primaryHex,
-        logoAsset: AppConfig.logoAssetPath,
-        rows: [
-          {'label': 'Provider', 'value': provider.name},
-          {'label': 'Bouquet', 'value': packageName},
-          {'label': 'Smartcard', 'value': _iosSmartcard},
-          if (_iosCustomerName.isNotEmpty) {'label': 'Customer', 'value': _iosCustomerName},
-          {'label': 'Sender', 'value': userName},
-          {'label': 'Phone', 'value': phone},
-          {'label': 'Reference', 'value': ref},
-        ],
-      );
+      if (IosNativeBridge.isIos) {
+        await IosNativeBridge.showReceiptSheet(
+          appName: AppConfig.appName,
+          title: status == 'success'
+              ? 'Subscription Renewed'
+              : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+          subtitle: status == 'success'
+              ? '${provider.name} bouquet renewed successfully.'
+              : (res['message'] ?? 'Transaction could not be completed.').toString(),
+          amount: _formatNaira(amount),
+          status: status,
+          primaryHex: primaryHex,
+          logoAsset: AppConfig.logoAssetPath,
+          rows: [
+            {'label': 'Provider', 'value': provider.name},
+            {'label': 'Bouquet', 'value': packageName},
+            {'label': 'Smartcard', 'value': _iosSmartcard},
+            if (_iosCustomerName.isNotEmpty) {'label': 'Customer', 'value': _iosCustomerName},
+            {'label': 'Sender', 'value': userName},
+            {'label': 'Phone', 'value': phone},
+            {'label': 'Reference', 'value': ref},
+          ],
+        );
+      } else if (mounted) {
+        await showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => PurchaseResultSheet(
+            status: status,
+            title: status == 'success'
+                ? 'Subscription Renewed'
+                : (status == 'pending' ? 'Order Pending' : 'Order Failed'),
+            subtitle: status == 'success'
+                ? '${provider.name} bouquet renewed successfully.'
+                : (res['message'] ?? 'Transaction could not be completed.').toString(),
+            fields: [
+              ReceiptField(label: 'Amount', value: _formatNaira(amount)),
+              ReceiptField(label: 'Provider', value: provider.name),
+              ReceiptField(label: 'Bouquet', value: packageName),
+              ReceiptField(label: 'Smartcard', value: _iosSmartcard),
+              if (_iosCustomerName.isNotEmpty)
+                ReceiptField(label: 'Customer', value: _iosCustomerName),
+              ReceiptField(label: 'Reference', value: ref),
+            ],
+          ),
+        );
+      }
       if (status != 'failed' && mounted) {
         Navigator.pop(context);
       }
