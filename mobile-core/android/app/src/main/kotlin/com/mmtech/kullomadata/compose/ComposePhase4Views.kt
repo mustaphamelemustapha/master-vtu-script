@@ -1,6 +1,8 @@
 package com.mmtech.kullomadata.compose
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,14 +21,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -524,6 +532,7 @@ fun ComposeNotificationsScreen(
                         val date = (item["date"] as? String) ?: ""
                         val kind = (item["kind"] as? String) ?: "info"
                         val unread = item["unread"] as? Boolean ?: false
+                        val imageUrl = (item["imageUrl"] as? String) ?: ""
                         val itemColor = ComposeTokens.parseHex(item["accentHex"] as? String, accent)
 
                         val icon = when (kind) {
@@ -555,6 +564,31 @@ fun ComposeNotificationsScreen(
                                         if (unread) Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
                                     }
                                     Text(desc, color = ComposeTokens.secondaryText(isDark), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (imageUrl.isNotBlank()) {
+                                        val bmp by produceState<ImageBitmap?>(initialValue = null, key1 = imageUrl) {
+                                            value = withContext(Dispatchers.IO) {
+                                                try {
+                                                    URL(imageUrl).openStream().use { stream ->
+                                                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                                                    }
+                                                } catch (_: Throwable) {
+                                                    null
+                                                }
+                                            }
+                                        }
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp!!,
+                                                contentDescription = title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(130.dp)
+                                                    .padding(top = 4.dp)
+                                                    .clip(RoundedCornerShape(12.dp)),
+                                            )
+                                        }
+                                    }
                                     Text(date, color = ComposeTokens.secondaryText(isDark).copy(alpha = 0.75f), fontSize = 11.5.sp)
                                 }
                             }
