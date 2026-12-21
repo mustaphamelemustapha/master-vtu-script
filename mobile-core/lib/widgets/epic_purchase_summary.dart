@@ -138,99 +138,52 @@ class _EpicPurchaseSummaryState extends State<EpicPurchaseSummary> {
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0B1120) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
-        border: Border(
-          top: BorderSide(
-            color: primary.withValues(alpha: 0.3),
-            width: 2,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.15),
-            blurRadius: 40,
-            spreadRadius: 10,
-            offset: const Offset(0, -10),
-          ),
-        ],
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Ambient Glow Background
-          Positioned(
-            top: -50,
-            left: -50,
-            right: -50,
-            height: 200,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 800),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: primary.withValues(alpha: 0.1),
-                    blurRadius: 100,
-                    spreadRadius: 50,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(28, 16, 28, 48),
+      child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 44,
-                  height: 5,
+                  width: 40,
+                  height: 4,
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.circular(2.5),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 32),
-                
+                const SizedBox(height: 20),
+
                 // Header Icon & Title
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.15),
+                    color: primary.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
-                    border: Border.all(color: primary.withValues(alpha: 0.3), width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: primary.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        spreadRadius: 2,
-                      )
-                    ],
                   ),
-                  child: Icon(widget.headerIcon, color: primary, size: 36)
-                    .animate(onPlay: (controller) => controller.repeat(reverse: true))
-                    .shimmer(duration: const Duration(seconds: 2), color: Colors.white.withValues(alpha: 0.8)),
-                ).animate().scale(duration: const Duration(milliseconds: 400), curve: Curves.easeOutBack),
-                const SizedBox(height: 20),
+                  child: Icon(widget.headerIcon, color: primary, size: 28),
+                ),
+                const SizedBox(height: 14),
                 Text(
                   widget.title,
                   style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                   ),
-                ).animate().fade().slideY(begin: 0.2, duration: const Duration(milliseconds: 200)),
-                const SizedBox(height: 8),
+                ),
+                const SizedBox(height: 4),
                 Text(
                   widget.subtitle,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 13.5,
                     color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                     fontWeight: FontWeight.w500,
                   ),
-                ).animate().fade().slideY(begin: 0.2, duration: const Duration(milliseconds: 200)),
-                
-                const SizedBox(height: 36),
+                ),
+
+                const SizedBox(height: 22),
                 
                 // Hero Amount Card
                 Container(
@@ -369,8 +322,6 @@ class _EpicPurchaseSummaryState extends State<EpicPurchaseSummary> {
               ],
             ),
           ),
-        ],
-      ),
     );
   }
 }

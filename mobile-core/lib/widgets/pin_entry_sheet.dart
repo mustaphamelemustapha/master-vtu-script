@@ -274,41 +274,61 @@ class _PinPadScreenState extends State<_PinPadScreen> with SingleTickerProviderS
       color: isDark ? Colors.white : Colors.black87,
     );
 
-    return Wrap(
-      spacing: 28,
-      runSpacing: 24,
-      alignment: WrapAlignment.center,
+    Widget row(List<Widget> children) => Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            children[0],
+            const SizedBox(width: 26),
+            children[1],
+            const SizedBox(width: 26),
+            children[2],
+          ],
+        );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _keyButton(child: Text('1', style: textStyle), onTap: () => _append('1')),
-        _keyButton(child: Text('2', style: textStyle), onTap: () => _append('2')),
-        _keyButton(child: Text('3', style: textStyle), onTap: () => _append('3')),
-        _keyButton(child: Text('4', style: textStyle), onTap: () => _append('4')),
-        _keyButton(child: Text('5', style: textStyle), onTap: () => _append('5')),
-        _keyButton(child: Text('6', style: textStyle), onTap: () => _append('6')),
-        _keyButton(child: Text('7', style: textStyle), onTap: () => _append('7')),
-        _keyButton(child: Text('8', style: textStyle), onTap: () => _append('8')),
-        _keyButton(child: Text('9', style: textStyle), onTap: () => _append('9')),
-        _showBiometricButton
-            ? _keyButton(
-                child: Icon(
-                  _biometricAvailability?.icon ?? Icons.fingerprint_rounded,
-                  size: 32,
-                  color: isDark ? Colors.white70 : Colors.black54,
-                ),
-                onTap: _authenticateWithBiometrics,
-                enabled: !_submitting,
-              )
-            : const SizedBox(width: 76, height: 76),
-        _keyButton(child: Text('0', style: textStyle), onTap: () => _append('0')),
-        _keyButton(
-          child: Icon(
-            Icons.backspace_rounded,
-            size: 26,
-            color: isDark ? Colors.white70 : const Color(0xFF64748B),
+        row([
+          _keyButton(child: Text('1', style: textStyle), onTap: () => _append('1')),
+          _keyButton(child: Text('2', style: textStyle), onTap: () => _append('2')),
+          _keyButton(child: Text('3', style: textStyle), onTap: () => _append('3')),
+        ]),
+        const SizedBox(height: 16),
+        row([
+          _keyButton(child: Text('4', style: textStyle), onTap: () => _append('4')),
+          _keyButton(child: Text('5', style: textStyle), onTap: () => _append('5')),
+          _keyButton(child: Text('6', style: textStyle), onTap: () => _append('6')),
+        ]),
+        const SizedBox(height: 16),
+        row([
+          _keyButton(child: Text('7', style: textStyle), onTap: () => _append('7')),
+          _keyButton(child: Text('8', style: textStyle), onTap: () => _append('8')),
+          _keyButton(child: Text('9', style: textStyle), onTap: () => _append('9')),
+        ]),
+        const SizedBox(height: 16),
+        row([
+          _showBiometricButton
+              ? _keyButton(
+                  child: Icon(
+                    _biometricAvailability?.icon ?? Icons.fingerprint_rounded,
+                    size: 30,
+                    color: isDark ? Colors.white70 : Colors.black54,
+                  ),
+                  onTap: _authenticateWithBiometrics,
+                  enabled: !_submitting,
+                )
+              : const SizedBox(width: 76, height: 76),
+          _keyButton(child: Text('0', style: textStyle), onTap: () => _append('0')),
+          _keyButton(
+            child: Icon(
+              Icons.backspace_rounded,
+              size: 24,
+              color: isDark ? Colors.white70 : const Color(0xFF64748B),
+            ),
+            onTap: _backspace,
+            enabled: _pin.isNotEmpty && !_submitting,
           ),
-          onTap: _backspace,
-          enabled: _pin.isNotEmpty && !_submitting,
-        ),
+        ]),
       ],
     );
   }
