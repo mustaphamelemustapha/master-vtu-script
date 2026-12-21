@@ -1874,6 +1874,16 @@ class _HomeScreenState extends State<HomeScreen> {
         'updateBannerMessage': (session.optionalUpdateAvailable && !_dismissedUpdateBanner)
             ? 'Tap to get the latest ${AppConfig.appName} improvements'
             : '',
+        'banners': (_announcements ?? const <Map<String, dynamic>>[])
+            .where((a) => (a['image_url'] ?? '').toString().trim().isNotEmpty)
+            .map((a) => <String, dynamic>{
+                  'id': (a['id'] ?? '').toString(),
+                  'title': (a['title'] ?? '').toString(),
+                  'message': (a['message'] ?? '').toString(),
+                  'imageUrl': (a['image_url'] ?? '').toString().trim(),
+                  'actionUrl': (a['action_url'] ?? a['cta_url'] ?? a['link'] ?? '').toString().trim(),
+                })
+            .toList(),
         'isLoadingTx': _cachedTransactionsData == null && _transactionsFuture != null,
         'transactions': txList,
       };
@@ -1891,6 +1901,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     widget.onNavigateTab?.call(2);
                     break;
                   case 'openNotifications':
+                    _openNotificationsCenter();
+                    break;
+                  case 'openBanner':
+                    final inner = args['args'] is Map
+                        ? Map<String, dynamic>.from(args['args'] as Map)
+                        : args;
+                    final actionUrl = (inner['actionUrl'] ?? '').toString().trim();
+                    if (actionUrl.startsWith('http')) {
+                      final uri = Uri.tryParse(actionUrl);
+                      if (uri != null) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        break;
+                      }
+                    }
                     _openNotificationsCenter();
                     break;
                   case 'toggleHideBalance':

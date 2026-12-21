@@ -3,12 +3,15 @@ package com.mmtech.kullomadata.compose
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -29,8 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
 
 private data class HomeQuickService(
     val label: String,
@@ -74,6 +82,9 @@ fun ComposeHomeScreen(
     val enableCableTv = payload["enableCableTv"] as? Boolean ?: true
     val enableReferrals = payload["enableReferrals"] as? Boolean ?: true
     val enableOpayFund = payload["enableOpayFund"] as? Boolean ?: true
+
+    @Suppress("UNCHECKED_CAST")
+    val banners = (payload["banners"] as? List<Map<String, Any?>>) ?: emptyList()
 
     val roleSubtitle = when (roleBadge.uppercase()) {
         "DEV" -> "$appName Developer"
@@ -624,6 +635,20 @@ fun ComposeHomeScreen(
                 }
             }
 
+            // 4b. Admin-Managed Animated Promo Banner Carousel
+            if (banners.isNotEmpty()) {
+                item {
+                    HomeBannerCarousel(
+                        banners = banners,
+                        accent = accent,
+                        isDark = isDark,
+                        onTapBanner = { banner ->
+                            onAction("openBanner", banner)
+                        },
+                    )
+                }
+            }
+
             // 5. Purchase History Header
             item {
                 Row(
@@ -751,6 +776,133 @@ fun ComposeHomeScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeBannerCarousel(
+    banners: List<Map<String, Any?>>,
+    accent: Color,
+    isDark: Boolean,
+    onTapBanner: (Map<String, Any?>) -> Unit,
+) {
+    val pagerState = rememberPagerState(pageCount = { banners.size })
+
+    LaunchedEffect(banners.size) {
+        if (banners.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(4000)
+            val next = (pagerState.currentPage + 1) % banners.size
+            pagerState.animateScrollToPage(next)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalPager(
+            state = pagerState,
+            pageSpacing = 10.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(142.dp),
+        ) { page ->
+            val banner = banners[page]
+            val imgUrl = (banner["imageUrl"] as? String) ?: ""
+            val title = (banner["title"] as? String) ?: ""
+            val bmp by produceState<ImageBitmap?>(initialValue = null, key1 = imgUrl) {
+                if (imgUrl.isNotBlank()) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            URL(imgUrl).openStream().use { stream ->
+                                BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                            }
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = ComposeTokens.card(isDark),
+                border = BorderStroke(1.dp, ComposeTokens.stroke(isDark)),
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onTapBanner(banner) },
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp!!,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(accent.copy(alpha = 0.16f), accent.copy(alpha = 0.05f)),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                color = accent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    if (title.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)),
+                                    ),
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = title,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (banners.size > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(banners.size) { index ->
+                    val selected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .height(6.dp)
+                            .width(if (selected) 18.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) accent else ComposeTokens.secondaryText(isDark).copy(alpha = 0.28f)),
+                    )
                 }
             }
         }

@@ -48,6 +48,12 @@ class AppNotification {
 
   bool get unread => !read;
 
+  String? get imageUrl {
+    final raw = payload?['image_url'] ?? payload?['imageUrl'] ?? payload?['image'];
+    final text = raw?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
   AppNotification copyWith({bool? read}) {
     return AppNotification(
       id: id,

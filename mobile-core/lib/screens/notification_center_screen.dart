@@ -868,6 +868,19 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    if (item.imageUrl != null && item.imageUrl!.isNotEmpty) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.network(
+                          item.imageUrl!,
+                          width: double.infinity,
+                          height: 170,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Text(
                       item.description,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -969,6 +982,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                 'unread': n.unread,
                 'statusLabel': n.statusLabel ?? '',
                 'accentHex': accentHex,
+                'imageUrl': n.imageUrl ?? '',
               };
             }).toList();
 

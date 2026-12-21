@@ -3209,6 +3209,7 @@ final class NativeHomeState: ObservableObject {
 
   @Published var updateBannerTitle: String = ""
   @Published var updateBannerMessage: String = ""
+  @Published var banners: [[String: Any]] = []
 
   @Published var isLoadingTx: Bool = false
   @Published var transactions: [NativeHomeTransaction] = []
@@ -3320,6 +3321,7 @@ final class NativeHomeState: ObservableObject {
 
     if let v = dict["updateBannerTitle"] as? String { updateBannerTitle = v }
     if let v = dict["updateBannerMessage"] as? String { updateBannerMessage = v }
+    if let v = dict["banners"] as? [[String: Any]] { banners = v }
 
     if let v = dict["isLoadingTx"] as? Bool { isLoadingTx = v }
     if let rawTx = dict["transactions"] as? [[String: Any]] {
@@ -3363,6 +3365,95 @@ final class NativeHomeViewFactory: NSObject, FlutterPlatformViewFactory {
       arguments: args,
       messenger: messenger
     )
+  }
+}
+
+private struct NativeHomeBannerCarousel: View {
+  let banners: [[String: Any]]
+  let accent: Color
+  let isDark: Bool
+  let onTap: ([String: Any]) -> Void
+
+  @State private var currentIndex: Int = 0
+  private let timer = Timer.publish(every: 4.0, on: .main, in: .common).autoconnect()
+
+  var body: some View {
+    VStack(spacing: 8) {
+      TabView(selection: $currentIndex) {
+        ForEach(Array(banners.enumerated()), id: \.offset) { idx, banner in
+          let imgUrl = (banner["imageUrl"] as? String) ?? ""
+          let title = (banner["title"] as? String) ?? ""
+          Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onTap(banner)
+          } label: {
+            ZStack(alignment: .bottomLeading) {
+              if let url = URL(string: imgUrl) {
+                AsyncImage(url: url) { phase in
+                  switch phase {
+                  case .success(let image):
+                    image
+                      .resizable()
+                      .scaledToFill()
+                  default:
+                    LinearGradient(
+                      colors: [accent.opacity(0.18), accent.opacity(0.06)],
+                      startPoint: .topLeading,
+                      endPoint: .bottomTrailing
+                    )
+                    .overlay(ProgressView().tint(accent))
+                  }
+                }
+              }
+              if !title.isEmpty {
+                LinearGradient(
+                  colors: [.clear, Color.black.opacity(0.62)],
+                  startPoint: .top,
+                  endPoint: .bottom
+                )
+                .frame(height: 58)
+                .overlay(alignment: .bottomLeading) {
+                  Text(title)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
+                }
+              }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 142)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+              RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.primary.opacity(isDark ? 0.12 : 0.06), lineWidth: 1)
+            )
+          }
+          .buttonStyle(NativeSpringButtonStyle())
+          .tag(idx)
+        }
+      }
+      .tabViewStyle(.page(indexDisplayMode: .never))
+      .frame(height: 142)
+
+      if banners.count > 1 {
+        HStack(spacing: 6) {
+          ForEach(0..<banners.count, id: \.self) { idx in
+            Capsule()
+              .fill(idx == currentIndex ? accent : Color.secondary.opacity(0.28))
+              .frame(width: idx == currentIndex ? 18 : 6, height: 6)
+              .animation(.spring(response: 0.35, dampingFraction: 0.75), value: currentIndex)
+          }
+        }
+      }
+    }
+    .onReceive(timer) { _ in
+      guard banners.count > 1 else { return }
+      withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
+        currentIndex = (currentIndex + 1) % banners.count
+      }
+    }
   }
 }
 
@@ -3489,6 +3580,17 @@ struct NativeHomeView: View {
 
             if state.enableReferrals && !state.referralCode.isEmpty {
               referralCard
+            }
+
+            if !state.banners.isEmpty {
+              NativeHomeBannerCarousel(
+                banners: state.banners,
+                accent: state.accent,
+                isDark: state.isDark,
+                onTap: { banner in
+                  onAction("openBanner", banner)
+                }
+              )
             }
 
             recentTransactionsSection
@@ -12346,6 +12448,7 @@ struct NativeNotificationsView: View {
                 let unread = (item["unread"] as? Bool) ?? false
                 let statusLabel = (item["statusLabel"] as? String) ?? ""
                 let accentHex = (item["accentHex"] as? String) ?? "#0B4FD2"
+                let imageUrl = (item["imageUrl"] as? String) ?? ""
                 let itemColor = Color(hexString: accentHex)
 
                 Button {
@@ -12386,6 +12489,19 @@ struct NativeNotificationsView: View {
                         .foregroundColor(secondaryText)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
+                      if !imageUrl.isEmpty, let url = URL(string: imageUrl) {
+                        AsyncImage(url: url) { phase in
+                          if case .success(let img) = phase {
+                            img
+                              .resizable()
+                              .scaledToFill()
+                              .frame(maxWidth: .infinity)
+                              .frame(height: 130)
+                              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                              .padding(.top, 4)
+                          }
+                        }
+                      }
                       Text(date)
                         .font(.system(size: 11.5, weight: .medium, design: .rounded))
                         .foregroundColor(secondaryText.opacity(0.75))
