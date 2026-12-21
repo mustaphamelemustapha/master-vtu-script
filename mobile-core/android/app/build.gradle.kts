@@ -86,8 +86,8 @@ android {
             dimension = "brand"
             applicationId = "com.mmtech.axisvtu"
             resValue("string", "app_name", "MELE DATA")
-            versionCode = 45
-            versionName = "1.2.8"
+            versionCode = 46
+            versionName = "1.3.0"
             if (hasDefaultReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
