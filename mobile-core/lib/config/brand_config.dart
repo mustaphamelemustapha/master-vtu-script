@@ -254,17 +254,20 @@ class BrandConfig {
   /// Resolves the active brand dynamically from build environment flags.
   /// Defaults safely to Mele Data if no flag is passed.
   static BrandConfig get current {
+    const rawBrand = String.fromEnvironment('APP_BRAND', defaultValue: '');
     const rawFlavor = String.fromEnvironment('APP_FLAVOR', defaultValue: '');
     const rawName = String.fromEnvironment('APP_NAME', defaultValue: '');
     const rawPrefix = String.fromEnvironment('PREFIX_NAME', defaultValue: '');
 
     final flutterFlavor = (appFlavor ?? '').toLowerCase();
-    final envKey = (rawFlavor.isNotEmpty
-            ? rawFlavor
-            : (rawPrefix.isNotEmpty ? rawPrefix : rawName))
+    final envKey = (rawBrand.isNotEmpty
+            ? rawBrand
+            : (rawFlavor.isNotEmpty
+                ? rawFlavor
+                : (rawPrefix.isNotEmpty ? rawPrefix : rawName)))
         .toLowerCase();
 
-    final key = flutterFlavor.isNotEmpty ? flutterFlavor : envKey;
+    final key = envKey.isNotEmpty ? envKey : flutterFlavor;
 
     if (key.contains('yasku')) {
       return yaskuData;
