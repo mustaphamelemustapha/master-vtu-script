@@ -17,7 +17,7 @@ class OpayFundScreen extends StatefulWidget {
 }
 
 class _OpayFundScreenState extends State<OpayFundScreen> {
-  static const String _callbackUrl = 'https://meledata.ng/payment/callback';
+  static String get _callbackUrl => 'https://${AppConfig.supportDomain}/payment/callback';
 
   String _amountText = '';
   String _stage = 'input'; // input | connecting | checkout | verifying | success

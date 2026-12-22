@@ -32,8 +32,8 @@ class AppTheme {
           secondary = const Color(0xFF34D399); // Luminous mint emerald
           break;
         case AppBrand.kullomaData:
-          seed = const Color(0xFFA78BFA); // Soft luminous violet
-          secondary = const Color(0xFFFBBF24); // Warm vibrant gold
+          seed = const Color(0xFF60A5FA); // Luminous Royal Blue
+          secondary = const Color(0xFF38BDF8); // Radiant Sky Cyan
           break;
         case AppBrand.meleData:
         default:

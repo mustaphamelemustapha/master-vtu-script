@@ -201,22 +201,22 @@ class BrandConfig {
     appName: 'KULLOMA DATA',
     tagline: 'Fast, Reliable Airtime & Utility Top-Ups',
     baseUrl: 'https://api.kullomadata.com/api/v1',
-    primaryColor: Color(0xFF5B21B6), // Deep Royal Purple
-    secondaryColor: Color(0xFFF59E0B), // Vibrant Amber Gold
-    accentColor: Color(0xFF8B5CF6),
-    buttonGradient: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
+    primaryColor: Color(0xFF1D4ED8), // Royal Blue matching KD mark
+    secondaryColor: Color(0xFF0EA5E9), // Sky Cyan accent
+    accentColor: Color(0xFF2563EB),
+    buttonGradient: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
     buttonRadius: 20.0, // Soft squircle
     buttonVariant: ButtonDesignVariant.squircleSoft,
     dashboardVariant: DashboardLayoutVariant.floatingMinimal,
-    logoAssetPath: 'assets/brand/KullomaData.jpeg',
-    iconAssetPath: 'assets/brand/KullomaData.jpeg',
+    logoAssetPath: 'assets/brand/kullomadata-icon.png',
+    iconAssetPath: 'assets/brand/kullomadata-icon.png',
     supportDomain: 'kullomadata.com',
     supportEmail: 'kullomadata@gmail.com',
     supportPhone: '+2348034283352',
     supportWhatsApp: '+2348034283352',
     whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbEIpZ0D8SE5t4kOUh2T',
-    appVersion: '1.0.4',
-    buildNumber: '52',
+    appVersion: '1.3.0',
+    buildNumber: '53',
     topicName: 'kullomadata_users',
     prefixName: 'kullomadata',
     playStoreLink: 'https://play.google.com/store/apps/details?id=com.kullomadata.app',

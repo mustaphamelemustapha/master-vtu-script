@@ -246,7 +246,7 @@ class _ShellScreenState extends State<ShellScreen> {
             : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: SafeArea(
-          child: (IosNativeBridge.isIos || Platform.isAndroid)
+          child: (AppConfig.brand.brand != AppBrand.kullomaData && (IosNativeBridge.isIos || Platform.isAndroid))
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: IosNativeBridge.isIos
