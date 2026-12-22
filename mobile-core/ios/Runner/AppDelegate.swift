@@ -4511,7 +4511,6 @@ final class NativeTabBarState: ObservableObject {
   @Published var primaryHex: String = "#1E64F8"
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["selectedIndex"] as? Int { selectedIndex = v }
@@ -5313,7 +5312,6 @@ final class NativeDataState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var selectedPlan: NativeDataPlanItem? {
     guard !selectedPlanCode.isEmpty else { return nil }
@@ -6086,7 +6084,6 @@ final class NativeAirtimeState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var numericAmount: Int {
     Int(amount.filter { $0.isNumber }) ?? 0
@@ -6675,7 +6672,6 @@ final class NativeElectricityState: ObservableObject {
   @Published var beneficiaries: [[String: Any]] = []
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var numericAmount: Int {
     Int(amount.filter { $0.isNumber }) ?? 0
@@ -7587,7 +7583,6 @@ final class NativeCableState: ObservableObject {
   @Published var beneficiaries: [[String: Any]] = []
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var selectedPackage: NativeCablePackageItem? {
     guard !selectedPackageCode.isEmpty else { return packages.first }
@@ -8388,7 +8383,6 @@ final class NativeTransferState: ObservableObject {
   @Published var submitting: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var numericAmount: Int {
     Int(amount.filter { $0.isNumber }) ?? 0
@@ -8748,7 +8742,6 @@ final class NativeExamState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -9178,7 +9171,6 @@ final class NativeLeaderboardState: ObservableObject {
   @Published var currentUser: NativeLeaderboardUser?
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   private static func parseUser(_ dict: [String: Any], currentId: Int) -> NativeLeaderboardUser? {
     let id = (dict["id"] as? Int) ?? 0
@@ -9615,7 +9607,6 @@ final class NativeServicesState: ObservableObject {
   @Published var enableReferrals: Bool = true
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var items: [NativeServiceTileItem] {
     var list: [NativeServiceTileItem] = []
@@ -9891,7 +9882,6 @@ final class NativeHistoryState: ObservableObject {
   @Published var items: [NativeHistoryItem] = []
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -10263,7 +10253,6 @@ final class NativeProfileState: ObservableObject {
   @Published var enableAppLock: Bool = true
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["appName"] as? String { appName = v }
@@ -10706,7 +10695,6 @@ final class NativeAgentDashboardState: ObservableObject {
   @Published var campaigns: [NativeCampaignItem] = []
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11006,7 +10994,6 @@ final class NativePersonalInfoState: ObservableObject {
   @Published var uploadingImage: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11229,7 +11216,6 @@ final class NativeLockscreenState: ObservableObject {
   @Published var busy: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11390,7 +11376,6 @@ final class NativeSecurityCenterState: ObservableObject {
   @Published var isDark: Bool = false
   @Published var isPinSet: Bool = true
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11531,7 +11516,6 @@ final class NativeAboutState: ObservableObject {
   @Published var isDark: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["appName"] as? String { appName = v }
@@ -11820,7 +11804,6 @@ final class NativeReferralState: ObservableObject {
   @Published var friends: [NativeReferralFriend] = []
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["appName"] as? String { appName = v }
@@ -12130,7 +12113,6 @@ final class NativeChangePinState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -12291,7 +12273,6 @@ final class NativeChangePasswordState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -14144,7 +14125,6 @@ final class NativeOpayFundState: ObservableObject {
   @Published var creditedAmount: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
-  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
