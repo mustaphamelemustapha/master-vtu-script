@@ -3219,6 +3219,7 @@ final class NativeHomeState: ObservableObject {
   @Published var transactions: [NativeHomeTransaction] = []
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var activeAccount: NativeBankAccount? {
     guard !accounts.isEmpty else { return nil }
@@ -3845,7 +3846,7 @@ struct NativeHomeView: View {
             Text("AVAILABLE BALANCE")
               .font(.system(size: 10.5, weight: .bold, design: .rounded))
               .tracking(0.8)
-              .foregroundColor(secondaryText)
+              .foregroundColor(state.isKullomaStyle ? Color.white.opacity(0.82) : secondaryText)
 
             Button {
               UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -3853,7 +3854,7 @@ struct NativeHomeView: View {
             } label: {
               Image(systemName: state.hideBalance ? "eye.slash.fill" : "eye.fill")
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundColor(secondaryText)
+                .foregroundColor(state.isKullomaStyle ? Color.white.opacity(0.82) : secondaryText)
             }
           }
 
@@ -3861,7 +3862,7 @@ struct NativeHomeView: View {
             Text(state.hideBalance ? "••••••" : state.balanceFormatted)
               .font(.system(size: 31, weight: .heavy, design: .rounded))
               .monospacedDigit()
-              .foregroundColor(primaryText)
+              .foregroundColor(state.isKullomaStyle ? .white : primaryText)
               .minimumScaleFactor(0.7)
               .lineLimit(1)
 
@@ -3905,18 +3906,22 @@ struct NativeHomeView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.85)
           }
-          .foregroundColor(.white)
+          .foregroundColor(state.isKullomaStyle ? Color(hexString: "#1E3A8A") : .white)
           .frame(maxWidth: .infinity)
           .frame(height: 46)
           .background(
-            LinearGradient(
-              colors: [state.accent, state.accent.opacity(0.85)],
-              startPoint: .topLeading,
-              endPoint: .bottomTrailing
-            )
+            state.isKullomaStyle
+              ? AnyShapeStyle(Color.white)
+              : AnyShapeStyle(
+                  LinearGradient(
+                    colors: [state.accent, state.accent.opacity(0.85)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                  )
+                )
           )
           .clipShape(Capsule())
-          .shadow(color: state.accent.opacity(0.28), radius: 10, y: 4)
+          .shadow(color: (state.isKullomaStyle ? Color.black : state.accent).opacity(state.isKullomaStyle ? 0.14 : 0.28), radius: 10, y: 4)
         }
         .buttonStyle(NativeSpringButtonStyle())
 
@@ -3932,12 +3937,12 @@ struct NativeHomeView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.85)
           }
-          .foregroundColor(state.accent)
+          .foregroundColor(state.isKullomaStyle ? .white : state.accent)
           .frame(maxWidth: .infinity)
           .frame(height: 46)
-          .background(state.accent.opacity(state.isDark ? 0.18 : 0.10))
+          .background(state.isKullomaStyle ? Color.white.opacity(0.16) : state.accent.opacity(state.isDark ? 0.18 : 0.10))
           .clipShape(Capsule())
-          .overlay(Capsule().stroke(state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
+          .overlay(Capsule().stroke(state.isKullomaStyle ? Color.white.opacity(0.28) : state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
         }
         .buttonStyle(NativeSpringButtonStyle())
 
@@ -3949,19 +3954,23 @@ struct NativeHomeView: View {
             ZStack(alignment: .topTrailing) {
               NativeOpayLogoMark(
                 ringSize: 16,
-                textColor: state.isDark ? .white : Color(hexString: "#0E1B3A")
+                textColor: state.isKullomaStyle ? .white : (state.isDark ? .white : Color(hexString: "#0E1B3A"))
               )
               .frame(maxWidth: .infinity)
               .frame(height: 46)
               .background(
-                state.isDark
-                  ? Color.white.opacity(0.08)
-                  : Color(hexString: "#00C48C").opacity(0.11)
+                state.isKullomaStyle
+                  ? Color.white.opacity(0.16)
+                  : (state.isDark
+                      ? Color.white.opacity(0.08)
+                      : Color(hexString: "#00C48C").opacity(0.11))
               )
               .clipShape(Capsule())
               .overlay(
                 Capsule().stroke(
-                  Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
+                  state.isKullomaStyle
+                    ? Color.white.opacity(0.28)
+                    : Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
                   lineWidth: 1
                 )
               )
@@ -3978,19 +3987,29 @@ struct NativeHomeView: View {
     }
     .padding(18)
     .background(
-      ZStack(alignment: .topTrailing) {
-        cardBg
-        RadialGradient(
-          colors: [state.accent.opacity(state.isDark ? 0.20 : 0.08), .clear],
-          center: .topTrailing,
-          startRadius: 10,
-          endRadius: 210
-        )
+      Group {
+        if state.isKullomaStyle {
+          LinearGradient(
+            colors: [Color(hexString: "#0A1F5C"), Color(hexString: "#1E3A8A"), Color(hexString: "#2563EB")],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
+        } else {
+          ZStack(alignment: .topTrailing) {
+            cardBg
+            RadialGradient(
+              colors: [state.accent.opacity(state.isDark ? 0.20 : 0.08), .clear],
+              center: .topTrailing,
+              startRadius: 10,
+              endRadius: 210
+            )
+          }
+        }
       }
     )
     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(hairline, lineWidth: 1))
-    .shadow(color: .black.opacity(state.isDark ? 0.30 : 0.045), radius: 16, y: 6)
+    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(state.isKullomaStyle ? Color.white.opacity(0.14) : hairline, lineWidth: 1))
+    .shadow(color: (state.isKullomaStyle ? Color(hexString: "#1D4ED8") : Color.black).opacity(state.isKullomaStyle ? 0.26 : (state.isDark ? 0.30 : 0.045)), radius: state.isKullomaStyle ? 20 : 16, y: state.isKullomaStyle ? 8 : 6)
   }
 
   private func bankBadgeColors(for bankName: String) -> (String, Color, Color) {
@@ -4159,39 +4178,94 @@ struct NativeHomeView: View {
 
   // MARK: - Quick Services
 
+  private func kullomaSubtitle(for id: String) -> String {
+    switch id {
+    case "data": return "MTN, Airtel, Glo"
+    case "airtime": return "Instant Top-up"
+    case "electricity": return "Prepaid & Postpaid"
+    case "cable": return "DStv, GOtv, Startimes"
+    default: return "Instant service"
+    }
+  }
+
   private var quickServicesCard: some View {
-    HStack(spacing: 8) {
-      ForEach(state.quickServices) { item in
-        Button {
-          UIImpactFeedbackGenerator(style: .light).impactOccurred()
-          onAction(item.action, [:])
-        } label: {
-          VStack(spacing: 8) {
-            ZStack {
-              RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(state.isDark ? item.bgDark : item.bgLight)
-                .frame(width: 52, height: 52)
-              Image(systemName: item.icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundColor(item.iconColor)
+    Group {
+      if state.isKullomaStyle {
+        LazyVGrid(
+          columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+          spacing: 10
+        ) {
+          ForEach(state.quickServices) { item in
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction(item.action, [:])
+            } label: {
+              HStack(spacing: 10) {
+                ZStack {
+                  RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(state.isDark ? item.bgDark : item.bgLight)
+                    .frame(width: 40, height: 40)
+                  Image(systemName: item.icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(item.iconColor)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(item.label)
+                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                  Text(kullomaSubtitle(for: item.id))
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+              }
+              .padding(.horizontal, 12)
+              .padding(.vertical, 11)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(hairline, lineWidth: 1))
+              .shadow(color: .black.opacity(state.isDark ? 0.22 : 0.03), radius: 10, y: 4)
             }
-            Text(item.label)
-              .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-              .foregroundColor(primaryText)
-              .lineLimit(1)
+            .buttonStyle(NativeSpringButtonStyle())
           }
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, 6)
         }
-        .buttonStyle(NativeSpringButtonStyle())
+      } else {
+        HStack(spacing: 8) {
+          ForEach(state.quickServices) { item in
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction(item.action, [:])
+            } label: {
+              VStack(spacing: 8) {
+                ZStack {
+                  RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(state.isDark ? item.bgDark : item.bgLight)
+                    .frame(width: 52, height: 52)
+                  Image(systemName: item.icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(item.iconColor)
+                }
+                Text(item.label)
+                  .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                  .foregroundColor(primaryText)
+                  .lineLimit(1)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 6)
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(state.isDark ? 0.25 : 0.035), radius: 12, y: 4)
       }
     }
-    .padding(.vertical, 10)
-    .padding(.horizontal, 10)
-    .background(cardBg)
-    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(hairline, lineWidth: 1))
-    .shadow(color: .black.opacity(state.isDark ? 0.25 : 0.035), radius: 12, y: 4)
   }
 
   // MARK: - Referral Banner
@@ -4437,6 +4511,7 @@ final class NativeTabBarState: ObservableObject {
   @Published var primaryHex: String = "#1E64F8"
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["selectedIndex"] as? Int { selectedIndex = v }
@@ -5238,6 +5313,7 @@ final class NativeDataState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var selectedPlan: NativeDataPlanItem? {
     guard !selectedPlanCode.isEmpty else { return nil }
@@ -6010,6 +6086,7 @@ final class NativeAirtimeState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var numericAmount: Int {
     Int(amount.filter { $0.isNumber }) ?? 0
@@ -6598,6 +6675,7 @@ final class NativeElectricityState: ObservableObject {
   @Published var beneficiaries: [[String: Any]] = []
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var numericAmount: Int {
     Int(amount.filter { $0.isNumber }) ?? 0
@@ -7509,6 +7587,7 @@ final class NativeCableState: ObservableObject {
   @Published var beneficiaries: [[String: Any]] = []
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var selectedPackage: NativeCablePackageItem? {
     guard !selectedPackageCode.isEmpty else { return packages.first }
@@ -8309,6 +8388,7 @@ final class NativeTransferState: ObservableObject {
   @Published var submitting: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var numericAmount: Int {
     Int(amount.filter { $0.isNumber }) ?? 0
@@ -8668,6 +8748,7 @@ final class NativeExamState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -9097,6 +9178,7 @@ final class NativeLeaderboardState: ObservableObject {
   @Published var currentUser: NativeLeaderboardUser?
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   private static func parseUser(_ dict: [String: Any], currentId: Int) -> NativeLeaderboardUser? {
     let id = (dict["id"] as? Int) ?? 0
@@ -9533,6 +9615,7 @@ final class NativeServicesState: ObservableObject {
   @Published var enableReferrals: Bool = true
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   var items: [NativeServiceTileItem] {
     var list: [NativeServiceTileItem] = []
@@ -9808,6 +9891,7 @@ final class NativeHistoryState: ObservableObject {
   @Published var items: [NativeHistoryItem] = []
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -10179,6 +10263,7 @@ final class NativeProfileState: ObservableObject {
   @Published var enableAppLock: Bool = true
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["appName"] as? String { appName = v }
@@ -10621,6 +10706,7 @@ final class NativeAgentDashboardState: ObservableObject {
   @Published var campaigns: [NativeCampaignItem] = []
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -10920,6 +11006,7 @@ final class NativePersonalInfoState: ObservableObject {
   @Published var uploadingImage: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11142,6 +11229,7 @@ final class NativeLockscreenState: ObservableObject {
   @Published var busy: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11302,6 +11390,7 @@ final class NativeSecurityCenterState: ObservableObject {
   @Published var isDark: Bool = false
   @Published var isPinSet: Bool = true
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -11442,6 +11531,7 @@ final class NativeAboutState: ObservableObject {
   @Published var isDark: Bool = false
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["appName"] as? String { appName = v }
@@ -11730,6 +11820,7 @@ final class NativeReferralState: ObservableObject {
   @Published var friends: [NativeReferralFriend] = []
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["appName"] as? String { appName = v }
@@ -12039,6 +12130,7 @@ final class NativeChangePinState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -12199,6 +12291,7 @@ final class NativeChangePasswordState: ObservableObject {
   @Published var errorMessage: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ d: [String: Any]) {
     if let v = d["primaryHex"] as? String, !v.isEmpty { primaryHex = v }
@@ -14051,6 +14144,7 @@ final class NativeOpayFundState: ObservableObject {
   @Published var creditedAmount: String = ""
 
   var accent: Color { Color(hexString: primaryHex) }
+  var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
 
   func apply(_ dict: [String: Any]) {
     if let v = dict["primaryHex"] as? String, !v.isEmpty { primaryHex = v }

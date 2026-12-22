@@ -158,7 +158,7 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   void _handleAuthError(Object error) {
-    if (error is ApiException && (error.statusCode == 401 || error.statusCode == 403)) {
+    if (error is ApiException && error.statusCode == 401) {
       final session = context.read<SessionController>();
       if (session.isAuthenticated) {
         session.lockForcefully();
