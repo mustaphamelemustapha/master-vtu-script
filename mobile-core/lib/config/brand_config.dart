@@ -173,10 +173,10 @@ class BrandConfig {
     appName: 'MZ DATA',
     tagline: 'Next-Gen SME Telecom & Digital Bill Hub',
     baseUrl: 'https://api.mzdata.org/api/v1',
-    primaryColor: Color(0xFF0A2540), // Corporate Deep Navy
-    secondaryColor: Color(0xFF10B981), // Emerald Green Accent
-    accentColor: Color(0xFF059669),
-    buttonGradient: [Color(0xFF0A2540), Color(0xFF10B981)], // Distinct corporate emerald gradient
+    primaryColor: Color(0xFF0A2540), // Corporate Midnight Navy
+    secondaryColor: Color(0xFF0EA5E9), // Electric Cyan Accent
+    accentColor: Color(0xFF0284C7),
+    buttonGradient: [Color(0xFF0A2540), Color(0xFF0284C7)], // Midnight Navy to Electric Cyan
     buttonRadius: 14.0, // Modern crisp geometric
     buttonVariant: ButtonDesignVariant.sharpCorporate,
     dashboardVariant: DashboardLayoutVariant.corporateGrid,
@@ -187,8 +187,8 @@ class BrandConfig {
     supportPhone: '09067054672',
     supportWhatsApp: '2349067054672',
     whatsappChannelUrl: 'https://whatsapp.com/channel/0029VbE2NCI1t90almwOo81x',
-    appVersion: '1.0.13',
-    buildNumber: '15',
+    appVersion: '1.3.0',
+    buildNumber: '16',
     topicName: 'mzdata_users',
     prefixName: 'mzdata',
     playStoreLink: 'https://play.google.com/store/apps/details?id=com.mzdata.app',

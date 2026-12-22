@@ -1609,6 +1609,81 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
 
+  Widget _buildMzServiceRow(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color accent,
+    required bool isDark,
+    required VoidCallback onTap,
+    bool showDivider = true,
+  }) {
+    final resolvedAccent = isDark ? Color.lerp(accent, Colors.white, 0.32)! : accent;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: resolvedAccent.withValues(alpha: isDark ? 0.18 : 0.10),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: resolvedAccent, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (showDivider)
+          Divider(
+            height: 1,
+            thickness: 0.7,
+            indent: 66,
+            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9),
+          ),
+      ],
+    );
+  }
+
   Widget _buildKullomaServiceCard(
     BuildContext context, {
     required String title,
@@ -2385,7 +2460,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             for (final ann in _announcements!)
                               _buildAnnouncementBanner(ann),
                           ],
-                          // Hero Balance Card (Kulloma Data gets Gradient Hero; MELE DATA keeps clean white)
+                          // Hero Balance Card (Kulloma: Gradient Hero; MZData: Dark-Slate Corporate; MELE: Clean White)
                           Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -2405,17 +2480,37 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ],
                           )
-                        : BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0x06000000),
-                                blurRadius: 20,
-                                offset: const Offset(0, 4),
+                        : AppConfig.brand.brand == AppBrand.mzData
+                            ? BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF071124), Color(0xFF0F172A), Color(0xFF13223D)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.35),
+                                  width: 1.2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF0A2540).withValues(alpha: 0.28),
+                                    blurRadius: 22,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              )
+                            : BoxDecoration(
+                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0x06000000),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2425,7 +2520,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: 6,
                               height: 6,
                               decoration: BoxDecoration(
-                                color: AppConfig.brand.brand == AppBrand.kullomaData
+                                color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                        AppConfig.brand.brand == AppBrand.mzData)
                                     ? const Color(0xFF38BDF8)
                                     : const Color(0xFF2563EB),
                                 shape: BoxShape.circle,
@@ -2435,7 +2531,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               'Account Balance',
                               style: TextStyle(
-                                color: AppConfig.brand.brand == AppBrand.kullomaData
+                                color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                        AppConfig.brand.brand == AppBrand.mzData)
                                     ? Colors.white.withValues(alpha: 0.85)
                                     : (isDark ? Colors.white70 : const Color(0xFF64748B)),
                                 fontSize: 13,
@@ -2448,7 +2545,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Icon(
                                 _hideBalance ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                                 size: 20,
-                                color: AppConfig.brand.brand == AppBrand.kullomaData
+                                color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                        AppConfig.brand.brand == AppBrand.mzData)
                                     ? Colors.white.withValues(alpha: 0.85)
                                     : (isDark ? Colors.white54 : const Color(0xFF64748B)),
                               ),
@@ -2484,7 +2582,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     style: TextStyle(
                                       fontSize: 24,
                                       fontWeight: FontWeight.w900,
-                                      color: AppConfig.brand.brand == AppBrand.kullomaData
+                                      color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                              AppConfig.brand.brand == AppBrand.mzData)
                                           ? Colors.white
                                           : (isDark ? Colors.white : const Color(0xFF0F172A)),
                                     ),
@@ -2496,7 +2595,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: TextStyle(
                                         fontSize: 34,
                                         fontWeight: FontWeight.w900,
-                                        color: AppConfig.brand.brand == AppBrand.kullomaData
+                                        color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                                AppConfig.brand.brand == AppBrand.mzData)
                                             ? Colors.white
                                             : (isDark ? Colors.white : const Color(0xFF0A0F1D)),
                                         letterSpacing: -1.0,
@@ -2508,7 +2608,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: TextStyle(
                                         fontSize: 34,
                                         fontWeight: FontWeight.w900,
-                                        color: AppConfig.brand.brand == AppBrand.kullomaData
+                                        color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                                AppConfig.brand.brand == AppBrand.mzData)
                                             ? Colors.white
                                             : (isDark ? Colors.white : const Color(0xFF0A0F1D)),
                                         letterSpacing: -1.0,
@@ -2519,7 +2620,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w700,
-                                        color: AppConfig.brand.brand == AppBrand.kullomaData
+                                        color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                                AppConfig.brand.brand == AppBrand.mzData)
                                             ? Colors.white.withValues(alpha: 0.7)
                                             : const Color(0xFF94A3B8),
                                       ),
@@ -2983,13 +3085,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                   decoration: BoxDecoration(
                                     color: AppConfig.brand.brand == AppBrand.kullomaData
                                         ? Colors.white
-                                        : const Color(0xFF1E64F8),
+                                        : AppConfig.brand.brand == AppBrand.mzData
+                                            ? const Color(0xFF0EA5E9)
+                                            : const Color(0xFF1E64F8),
                                     borderRadius: BorderRadius.circular(21),
                                     boxShadow: [
                                       BoxShadow(
                                         color: (AppConfig.brand.brand == AppBrand.kullomaData
                                                 ? Colors.black
-                                                : const Color(0xFF1E64F8))
+                                                : AppConfig.brand.brand == AppBrand.mzData
+                                                    ? const Color(0xFF0EA5E9)
+                                                    : const Color(0xFF1E64F8))
                                             .withValues(alpha: AppConfig.brand.brand == AppBrand.kullomaData ? 0.16 : 0.25),
                                         blurRadius: 8,
                                         offset: const Offset(0, 3),
@@ -3030,14 +3136,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Container(
                                   height: 42,
                                   decoration: BoxDecoration(
-                                    color: AppConfig.brand.brand == AppBrand.kullomaData
-                                        ? Colors.white.withValues(alpha: 0.16)
+                                    color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                            AppConfig.brand.brand == AppBrand.mzData)
+                                        ? Colors.white.withValues(alpha: 0.14)
                                         : (isDark
                                             ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)
                                             : const Color(0xFFEEF4FF)),
                                     borderRadius: BorderRadius.circular(21),
-                                    border: AppConfig.brand.brand == AppBrand.kullomaData
-                                        ? Border.all(color: Colors.white.withValues(alpha: 0.28))
+                                    border: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                            AppConfig.brand.brand == AppBrand.mzData)
+                                        ? Border.all(color: Colors.white.withValues(alpha: 0.24))
                                         : (isDark
                                             ? Border.all(
                                                 color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
@@ -3051,7 +3159,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       Icon(
                                         Icons.send_rounded,
                                         size: 16,
-                                        color: AppConfig.brand.brand == AppBrand.kullomaData
+                                        color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                                AppConfig.brand.brand == AppBrand.mzData)
                                             ? Colors.white
                                             : Theme.of(context).colorScheme.primary,
                                       ),
@@ -3059,7 +3168,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       Text(
                                         'Transfer',
                                         style: TextStyle(
-                                          color: AppConfig.brand.brand == AppBrand.kullomaData
+                                          color: (AppConfig.brand.brand == AppBrand.kullomaData ||
+                                                  AppConfig.brand.brand == AppBrand.mzData)
                                               ? Colors.white
                                               : Theme.of(context).colorScheme.primary,
                                           fontWeight: FontWeight.w700,
@@ -3084,8 +3194,71 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 10),
                   ],
 
-                  // Top Services Section (Kulloma Data: 2-Column Service Cards; others: 4-in-1 row)
-                  if (AppConfig.brand.brand == AppBrand.kullomaData)
+                  // Top Services Section (Kulloma: 2-Column Cards; MZData: List-Style Service Rows; MELE: 4-in-1 row)
+                  if (AppConfig.brand.brand == AppBrand.mzData)
+                    Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.03),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          if (AppConfig.features.enableData)
+                            _buildMzServiceRow(
+                              context,
+                              title: 'Buy Data Bundles',
+                              subtitle: 'SME, Gifting & Corporate plans for all networks',
+                              icon: Icons.wifi_rounded,
+                              accent: const Color(0xFF0284C7),
+                              isDark: isDark,
+                              onTap: () => _openScreen(const DataScreen()),
+                            ),
+                          if (AppConfig.features.enableAirtime)
+                            _buildMzServiceRow(
+                              context,
+                              title: 'Airtime Recharge',
+                              subtitle: 'Instant top-up with cashback rewards',
+                              icon: Icons.sim_card_rounded,
+                              accent: const Color(0xFF16A34A),
+                              isDark: isDark,
+                              onTap: () => _openScreen(const AirtimeScreen()),
+                            ),
+                          if (AppConfig.features.enableElectricity)
+                            _buildMzServiceRow(
+                              context,
+                              title: 'Electricity Bills',
+                              subtitle: 'Prepaid meter tokens & postpaid payments',
+                              icon: Icons.bolt_rounded,
+                              accent: const Color(0xFFEA580C),
+                              isDark: isDark,
+                              onTap: () => _openScreen(const ElectricityScreen()),
+                            ),
+                          if (AppConfig.features.enableCableTv)
+                            _buildMzServiceRow(
+                              context,
+                              title: 'Cable TV Subscription',
+                              subtitle: 'DStv, GOtv & Startimes instant renewal',
+                              icon: Icons.tv_rounded,
+                              accent: const Color(0xFF7C3AED),
+                              isDark: isDark,
+                              showDivider: false,
+                              onTap: () => _openScreen(const CableScreen()),
+                            ),
+                        ],
+                      ),
+                    )
+                  else if (AppConfig.brand.brand == AppBrand.kullomaData)
                     GridView.count(
                       crossAxisCount: 2,
                       shrinkWrap: true,

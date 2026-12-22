@@ -96,8 +96,8 @@ android {
             dimension = "brand"
             applicationId = "com.mzdata.app"
             resValue("string", "app_name", "MZ DATA")
-            versionCode = 15
-            versionName = "1.0.13"
+            versionCode = 16
+            versionName = "1.3.0"
             if (hasMzdataReleaseSigning && mzStoreFile != null) {
                 signingConfig = signingConfigs.getByName("mzdataRelease")
             }

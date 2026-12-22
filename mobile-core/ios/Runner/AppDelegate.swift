@@ -3220,6 +3220,7 @@ final class NativeHomeState: ObservableObject {
 
   var accent: Color { Color(hexString: primaryHex) }
   var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
+  var isMzStyle: Bool { appName.lowercased().contains("mz") }
 
   var activeAccount: NativeBankAccount? {
     guard !accounts.isEmpty else { return nil }
@@ -3846,7 +3847,11 @@ struct NativeHomeView: View {
             Text("AVAILABLE BALANCE")
               .font(.system(size: 10.5, weight: .bold, design: .rounded))
               .tracking(0.8)
-              .foregroundColor(state.isKullomaStyle ? Color.white.opacity(0.82) : secondaryText)
+              .foregroundColor(
+                (state.isKullomaStyle || state.isMzStyle)
+                  ? Color.white.opacity(0.82)
+                  : secondaryText
+              )
 
             Button {
               UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -3854,7 +3859,11 @@ struct NativeHomeView: View {
             } label: {
               Image(systemName: state.hideBalance ? "eye.slash.fill" : "eye.fill")
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundColor(state.isKullomaStyle ? Color.white.opacity(0.82) : secondaryText)
+                .foregroundColor(
+                  (state.isKullomaStyle || state.isMzStyle)
+                    ? Color.white.opacity(0.82)
+                    : secondaryText
+                )
             }
           }
 
@@ -3862,7 +3871,7 @@ struct NativeHomeView: View {
             Text(state.hideBalance ? "••••••" : state.balanceFormatted)
               .font(.system(size: 31, weight: .heavy, design: .rounded))
               .monospacedDigit()
-              .foregroundColor(state.isKullomaStyle ? .white : primaryText)
+              .foregroundColor((state.isKullomaStyle || state.isMzStyle) ? .white : primaryText)
               .minimumScaleFactor(0.7)
               .lineLimit(1)
 
@@ -3906,22 +3915,35 @@ struct NativeHomeView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.85)
           }
-          .foregroundColor(state.isKullomaStyle ? Color(hexString: "#1E3A8A") : .white)
+          .foregroundColor(
+            state.isKullomaStyle
+              ? Color(hexString: "#1E3A8A")
+              : .white
+          )
           .frame(maxWidth: .infinity)
           .frame(height: 46)
           .background(
             state.isKullomaStyle
               ? AnyShapeStyle(Color.white)
-              : AnyShapeStyle(
-                  LinearGradient(
-                    colors: [state.accent, state.accent.opacity(0.85)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+              : state.isMzStyle
+                ? AnyShapeStyle(Color(hexString: "#0EA5E9"))
+                : AnyShapeStyle(
+                    LinearGradient(
+                      colors: [state.accent, state.accent.opacity(0.85)],
+                      startPoint: .topLeading,
+                      endPoint: .bottomTrailing
+                    )
                   )
-                )
           )
           .clipShape(Capsule())
-          .shadow(color: (state.isKullomaStyle ? Color.black : state.accent).opacity(state.isKullomaStyle ? 0.14 : 0.28), radius: 10, y: 4)
+          .shadow(
+            color: (state.isKullomaStyle
+                ? Color.black
+                : (state.isMzStyle ? Color(hexString: "#0EA5E9") : state.accent))
+              .opacity(state.isKullomaStyle ? 0.14 : 0.28),
+            radius: 10,
+            y: 4
+          )
         }
         .buttonStyle(NativeSpringButtonStyle())
 
@@ -3937,12 +3959,12 @@ struct NativeHomeView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.85)
           }
-          .foregroundColor(state.isKullomaStyle ? .white : state.accent)
+          .foregroundColor((state.isKullomaStyle || state.isMzStyle) ? .white : state.accent)
           .frame(maxWidth: .infinity)
           .frame(height: 46)
-          .background(state.isKullomaStyle ? Color.white.opacity(0.16) : state.accent.opacity(state.isDark ? 0.18 : 0.10))
+          .background((state.isKullomaStyle || state.isMzStyle) ? Color.white.opacity(0.14) : state.accent.opacity(state.isDark ? 0.18 : 0.10))
           .clipShape(Capsule())
-          .overlay(Capsule().stroke(state.isKullomaStyle ? Color.white.opacity(0.28) : state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
+          .overlay(Capsule().stroke((state.isKullomaStyle || state.isMzStyle) ? Color.white.opacity(0.24) : state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
         }
         .buttonStyle(NativeSpringButtonStyle())
 
@@ -3954,13 +3976,13 @@ struct NativeHomeView: View {
             ZStack(alignment: .topTrailing) {
               NativeOpayLogoMark(
                 ringSize: 16,
-                textColor: state.isKullomaStyle ? .white : (state.isDark ? .white : Color(hexString: "#0E1B3A"))
+                textColor: (state.isKullomaStyle || state.isMzStyle) ? .white : (state.isDark ? .white : Color(hexString: "#0E1B3A"))
               )
               .frame(maxWidth: .infinity)
               .frame(height: 46)
               .background(
-                state.isKullomaStyle
-                  ? Color.white.opacity(0.16)
+                (state.isKullomaStyle || state.isMzStyle)
+                  ? Color.white.opacity(0.14)
                   : (state.isDark
                       ? Color.white.opacity(0.08)
                       : Color(hexString: "#00C48C").opacity(0.11))
@@ -3968,8 +3990,8 @@ struct NativeHomeView: View {
               .clipShape(Capsule())
               .overlay(
                 Capsule().stroke(
-                  state.isKullomaStyle
-                    ? Color.white.opacity(0.28)
+                  (state.isKullomaStyle || state.isMzStyle)
+                    ? Color.white.opacity(0.24)
                     : Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
                   lineWidth: 1
                 )
@@ -3994,6 +4016,12 @@ struct NativeHomeView: View {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
           )
+        } else if state.isMzStyle {
+          LinearGradient(
+            colors: [Color(hexString: "#071124"), Color(hexString: "#0F172A"), Color(hexString: "#13223D")],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
         } else {
           ZStack(alignment: .topTrailing) {
             cardBg
@@ -4007,9 +4035,24 @@ struct NativeHomeView: View {
         }
       }
     )
-    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(state.isKullomaStyle ? Color.white.opacity(0.14) : hairline, lineWidth: 1))
-    .shadow(color: (state.isKullomaStyle ? Color(hexString: "#1D4ED8") : Color.black).opacity(state.isKullomaStyle ? 0.26 : (state.isDark ? 0.30 : 0.045)), radius: state.isKullomaStyle ? 20 : 16, y: state.isKullomaStyle ? 8 : 6)
+    .clipShape(RoundedRectangle(cornerRadius: state.isMzStyle ? 18 : 24, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: state.isMzStyle ? 18 : 24, style: .continuous)
+        .stroke(
+          state.isMzStyle
+            ? Color(hexString: "#0EA5E9").opacity(0.35)
+            : (state.isKullomaStyle ? Color.white.opacity(0.14) : hairline),
+          lineWidth: state.isMzStyle ? 1.2 : 1
+        )
+    )
+    .shadow(
+      color: (state.isKullomaStyle
+          ? Color(hexString: "#1D4ED8")
+          : (state.isMzStyle ? Color(hexString: "#0A2540") : Color.black))
+        .opacity(state.isKullomaStyle ? 0.26 : (state.isMzStyle ? 0.28 : (state.isDark ? 0.30 : 0.045))),
+      radius: (state.isKullomaStyle || state.isMzStyle) ? 20 : 16,
+      y: (state.isKullomaStyle || state.isMzStyle) ? 8 : 6
+    )
   }
 
   private func bankBadgeColors(for bankName: String) -> (String, Color, Color) {
@@ -4188,9 +4231,66 @@ struct NativeHomeView: View {
     }
   }
 
+  private func mzSubtitle(for id: String) -> String {
+    switch id {
+    case "data": return "SME, Gifting & Corporate plans"
+    case "airtime": return "Instant top-up with cashback"
+    case "electricity": return "Prepaid meter tokens & postpaid"
+    case "cable": return "DStv, GOtv & Startimes renewal"
+    default: return "Instant service"
+    }
+  }
+
   private var quickServicesCard: some View {
     Group {
-      if state.isKullomaStyle {
+      if state.isMzStyle {
+        VStack(spacing: 0) {
+          ForEach(Array(state.quickServices.enumerated()), id: \.element.id) { idx, item in
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction(item.action, [:])
+            } label: {
+              HStack(spacing: 12) {
+                ZStack {
+                  RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(state.isDark ? item.bgDark : item.bgLight)
+                    .frame(width: 40, height: 40)
+                  Image(systemName: item.icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(item.iconColor)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(item.label)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundColor(primaryText)
+                    .lineLimit(1)
+                  Text(mzSubtitle(for: item.id))
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundColor(secondaryText)
+                    .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                  .font(.system(size: 12, weight: .semibold))
+                  .foregroundColor(secondaryText.opacity(0.65))
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 12)
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+
+            if idx < state.quickServices.count - 1 {
+              Divider()
+                .padding(.leading, 66)
+                .opacity(0.45)
+            }
+          }
+        }
+        .background(cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(state.isDark ? 0.22 : 0.03), radius: 10, y: 4)
+      } else if state.isKullomaStyle {
         LazyVGrid(
           columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
           spacing: 10
