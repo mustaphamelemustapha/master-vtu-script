@@ -2073,9 +2073,9 @@ private struct NativeOnboardingView: View {
               .padding(.horizontal, 14)
               .padding(.vertical, 7)
               .background(Color(.secondarySystemGroupedBackground))
-              .clipShape(RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous))
+              .clipShape(Capsule())
               .overlay(
-                RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1)
               )
             }
           }
