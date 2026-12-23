@@ -1609,6 +1609,68 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
 
+  Widget _buildYaskuServiceChip(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required Color accent,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    final resolvedAccent = isDark ? Color.lerp(accent, Colors.white, 0.25)! : accent;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark
+                  ? const Color(0xFF06B6D4).withValues(alpha: 0.30)
+                  : const Color(0xFF0B1B32).withValues(alpha: 0.14),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: resolvedAccent.withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: resolvedAccent, size: 20),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0B1B32),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMzServiceRow(
     BuildContext context, {
     required String title,
@@ -2500,6 +2562,24 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ],
                               )
+                            : AppConfig.brand.brand == AppBrand.yaskuData
+                                ? BoxDecoration(
+                                    color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF06B6D4).withValues(alpha: 0.35)
+                                          : const Color(0xFF0B1B32).withValues(alpha: 0.18),
+                                      width: 1.4,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF0B1B32).withValues(alpha: isDark ? 0.25 : 0.06),
+                                        blurRadius: 18,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  )
                             : BoxDecoration(
                                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                                 borderRadius: BorderRadius.circular(20),
@@ -3087,8 +3167,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ? Colors.white
                                         : AppConfig.brand.brand == AppBrand.mzData
                                             ? const Color(0xFF0EA5E9)
-                                            : const Color(0xFF1E64F8),
-                                    borderRadius: BorderRadius.circular(21),
+                                            : AppConfig.brand.brand == AppBrand.yaskuData
+                                                ? const Color(0xFF0B1B32)
+                                                : const Color(0xFF1E64F8),
+                                    borderRadius: BorderRadius.circular(
+                                      AppConfig.brand.brand == AppBrand.yaskuData ? 14 : 21,
+                                    ),
                                     boxShadow: [
                                       BoxShadow(
                                         color: (AppConfig.brand.brand == AppBrand.kullomaData
@@ -3142,15 +3226,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                         : (isDark
                                             ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)
                                             : const Color(0xFFEEF4FF)),
-                                    borderRadius: BorderRadius.circular(21),
+                                    borderRadius: BorderRadius.circular(
+                                      AppConfig.brand.brand == AppBrand.yaskuData ? 14 : 21,
+                                    ),
                                     border: (AppConfig.brand.brand == AppBrand.kullomaData ||
                                             AppConfig.brand.brand == AppBrand.mzData)
                                         ? Border.all(color: Colors.white.withValues(alpha: 0.24))
-                                        : (isDark
-                                            ? Border.all(
-                                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
-                                              )
-                                            : null),
+                                        : AppConfig.brand.brand == AppBrand.yaskuData
+                                            ? Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.45))
+                                            : (isDark
+                                                ? Border.all(
+                                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                                                  )
+                                                : null),
                                   ),
                                   alignment: Alignment.center,
                                   child: Row(
@@ -3194,8 +3282,55 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 10),
                   ],
 
-                  // Top Services Section (Kulloma: 2-Column Cards; MZData: List-Style Service Rows; MELE: 4-in-1 row)
-                  if (AppConfig.brand.brand == AppBrand.mzData)
+                  // Top Services Section (Kulloma: 2-Col Cards; MZData: List Rows; Yasku: Squircle-Outline Strip; MELE: 4-in-1 row)
+                  if (AppConfig.brand.brand == AppBrand.yaskuData)
+                    Row(
+                      children: [
+                        if (AppConfig.features.enableData)
+                          _buildYaskuServiceChip(
+                            context,
+                            label: 'Data',
+                            icon: Icons.wifi_rounded,
+                            accent: const Color(0xFF0891B2),
+                            isDark: isDark,
+                            onTap: () => _openScreen(const DataScreen()),
+                          ),
+                        if (AppConfig.features.enableData && AppConfig.features.enableAirtime)
+                          const SizedBox(width: 8),
+                        if (AppConfig.features.enableAirtime)
+                          _buildYaskuServiceChip(
+                            context,
+                            label: 'Airtime',
+                            icon: Icons.sim_card_rounded,
+                            accent: const Color(0xFF0B1B32),
+                            isDark: isDark,
+                            onTap: () => _openScreen(const AirtimeScreen()),
+                          ),
+                        if (AppConfig.features.enableAirtime && AppConfig.features.enableElectricity)
+                          const SizedBox(width: 8),
+                        if (AppConfig.features.enableElectricity)
+                          _buildYaskuServiceChip(
+                            context,
+                            label: 'Power',
+                            icon: Icons.bolt_rounded,
+                            accent: const Color(0xFF0891B2),
+                            isDark: isDark,
+                            onTap: () => _openScreen(const ElectricityScreen()),
+                          ),
+                        if (AppConfig.features.enableElectricity && AppConfig.features.enableCableTv)
+                          const SizedBox(width: 8),
+                        if (AppConfig.features.enableCableTv)
+                          _buildYaskuServiceChip(
+                            context,
+                            label: 'Cable TV',
+                            icon: Icons.tv_rounded,
+                            accent: const Color(0xFF0B1B32),
+                            isDark: isDark,
+                            onTap: () => _openScreen(const CableScreen()),
+                          ),
+                      ],
+                    )
+                  else if (AppConfig.brand.brand == AppBrand.mzData)
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(

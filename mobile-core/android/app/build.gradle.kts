@@ -116,8 +116,8 @@ android {
             dimension = "brand"
             applicationId = "com.yaskudata.app"
             resValue("string", "app_name", "YASKU DATA")
-            versionCode = 1
-            versionName = "1.0.0"
+            versionCode = 2
+            versionName = "1.3.0"
             if (hasDefaultReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

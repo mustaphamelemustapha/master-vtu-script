@@ -35,6 +35,10 @@ class AppTheme {
           seed = const Color(0xFF60A5FA); // Luminous Royal Blue
           secondary = const Color(0xFF38BDF8); // Radiant Sky Cyan
           break;
+        case AppBrand.yaskuData:
+          seed = const Color(0xFF22D3EE); // Luminous Cyan
+          secondary = const Color(0xFF38BDF8); // Sky Cyan
+          break;
         case AppBrand.meleData:
         default:
           seed = const Color(0xFF60A5FA); // Radiant electric blue

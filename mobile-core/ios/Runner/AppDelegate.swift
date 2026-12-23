@@ -2073,9 +2073,9 @@ private struct NativeOnboardingView: View {
               .padding(.horizontal, 14)
               .padding(.vertical, 7)
               .background(Color(.secondarySystemGroupedBackground))
-              .clipShape(Capsule())
+              .clipShape(RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous))
               .overlay(
-                Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1)
               )
             }
           }
@@ -3221,6 +3221,7 @@ final class NativeHomeState: ObservableObject {
   var accent: Color { Color(hexString: primaryHex) }
   var isKullomaStyle: Bool { appName.lowercased().contains("kulloma") }
   var isMzStyle: Bool { appName.lowercased().contains("mz") }
+  var isYaskuStyle: Bool { appName.lowercased().contains("yasku") }
 
   var activeAccount: NativeBankAccount? {
     guard !accounts.isEmpty else { return nil }
@@ -3927,15 +3928,17 @@ struct NativeHomeView: View {
               ? AnyShapeStyle(Color.white)
               : state.isMzStyle
                 ? AnyShapeStyle(Color(hexString: "#0EA5E9"))
-                : AnyShapeStyle(
-                    LinearGradient(
-                      colors: [state.accent, state.accent.opacity(0.85)],
-                      startPoint: .topLeading,
-                      endPoint: .bottomTrailing
+                : state.isYaskuStyle
+                  ? AnyShapeStyle(Color(hexString: "#0B1B32"))
+                  : AnyShapeStyle(
+                      LinearGradient(
+                        colors: [state.accent, state.accent.opacity(0.85)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                      )
                     )
-                  )
           )
-          .clipShape(Capsule())
+          .clipShape(RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous))
           .shadow(
             color: (state.isKullomaStyle
                 ? Color.black
@@ -3959,12 +3962,32 @@ struct NativeHomeView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.85)
           }
-          .foregroundColor((state.isKullomaStyle || state.isMzStyle) ? .white : state.accent)
+          .foregroundColor(
+            (state.isKullomaStyle || state.isMzStyle)
+              ? .white
+              : (state.isYaskuStyle ? Color(hexString: "#0891B2") : state.accent)
+          )
           .frame(maxWidth: .infinity)
           .frame(height: 46)
-          .background((state.isKullomaStyle || state.isMzStyle) ? Color.white.opacity(0.14) : state.accent.opacity(state.isDark ? 0.18 : 0.10))
-          .clipShape(Capsule())
-          .overlay(Capsule().stroke((state.isKullomaStyle || state.isMzStyle) ? Color.white.opacity(0.24) : state.accent.opacity(state.isDark ? 0.28 : 0.0), lineWidth: 1))
+          .background(
+            (state.isKullomaStyle || state.isMzStyle)
+              ? Color.white.opacity(0.14)
+              : (state.isYaskuStyle
+                  ? Color(hexString: "#06B6D4").opacity(state.isDark ? 0.18 : 0.10)
+                  : state.accent.opacity(state.isDark ? 0.18 : 0.10))
+          )
+          .clipShape(RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous)
+              .stroke(
+                (state.isKullomaStyle || state.isMzStyle)
+                  ? Color.white.opacity(0.24)
+                  : (state.isYaskuStyle
+                      ? Color(hexString: "#06B6D4").opacity(0.35)
+                      : state.accent.opacity(state.isDark ? 0.28 : 0.0)),
+                lineWidth: 1
+              )
+          )
         }
         .buttonStyle(NativeSpringButtonStyle())
 
@@ -3987,9 +4010,9 @@ struct NativeHomeView: View {
                       ? Color.white.opacity(0.08)
                       : Color(hexString: "#00C48C").opacity(0.11))
               )
-              .clipShape(Capsule())
+              .clipShape(RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous))
               .overlay(
-                Capsule().stroke(
+                RoundedRectangle(cornerRadius: state.isYaskuStyle ? 14 : 23, style: .continuous).stroke(
                   (state.isKullomaStyle || state.isMzStyle)
                     ? Color.white.opacity(0.24)
                     : Color(hexString: "#00C48C").opacity(state.isDark ? 0.28 : 0.18),
@@ -4041,8 +4064,10 @@ struct NativeHomeView: View {
         .stroke(
           state.isMzStyle
             ? Color(hexString: "#0EA5E9").opacity(0.35)
-            : (state.isKullomaStyle ? Color.white.opacity(0.14) : hairline),
-          lineWidth: state.isMzStyle ? 1.2 : 1
+            : state.isYaskuStyle
+              ? Color(hexString: "#06B6D4").opacity(state.isDark ? 0.35 : 0.28)
+              : (state.isKullomaStyle ? Color.white.opacity(0.14) : hairline),
+          lineWidth: (state.isMzStyle || state.isYaskuStyle) ? 1.4 : 1
         )
     )
     .shadow(
@@ -4243,7 +4268,50 @@ struct NativeHomeView: View {
 
   private var quickServicesCard: some View {
     Group {
-      if state.isMzStyle {
+      if state.isYaskuStyle {
+        HStack(spacing: 8) {
+          ForEach(state.quickServices) { item in
+            let yaskuColor = (item.id == "data" || item.id == "electricity")
+              ? Color(hexString: "#0891B2")
+              : (state.isDark ? Color(hexString: "#22D3EE") : Color(hexString: "#0B1B32"))
+            Button {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              onAction(item.action, [:])
+            } label: {
+              VStack(spacing: 8) {
+                ZStack {
+                  RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(yaskuColor.opacity(state.isDark ? 0.18 : 0.10))
+                    .frame(width: 42, height: 42)
+                  Image(systemName: item.icon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(yaskuColor)
+                }
+                Text(item.label)
+                  .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                  .foregroundColor(primaryText)
+                  .lineLimit(1)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 12)
+              .padding(.horizontal, 4)
+              .background(cardBg)
+              .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                  .stroke(
+                    state.isDark
+                      ? Color(hexString: "#06B6D4").opacity(0.28)
+                      : Color(hexString: "#0B1B32").opacity(0.14),
+                    lineWidth: 1.2
+                  )
+              )
+              .shadow(color: .black.opacity(state.isDark ? 0.20 : 0.03), radius: 8, y: 3)
+            }
+            .buttonStyle(NativeSpringButtonStyle())
+          }
+        }
+      } else if state.isMzStyle {
         VStack(spacing: 0) {
           ForEach(Array(state.quickServices.enumerated()), id: \.element.id) { idx, item in
             Button {

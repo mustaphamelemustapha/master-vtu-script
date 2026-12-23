@@ -223,16 +223,16 @@ class BrandConfig {
     appStoreLink: '',
   );
 
-  // 4. YASKU DATA (Simple Monochrome Black & White identity)
+  // 4. YASKU DATA (Obsidian & Cyan identity matching YD mark)
   static const yaskuData = BrandConfig(
     brand: AppBrand.yaskuData,
     appName: 'YASKU DATA',
     tagline: 'Instant Data, Airtime & Utility Bills',
     baseUrl: 'https://yaskudata.vercel.app/api/v1',
-    primaryColor: Color(0xFF111111), // Pure Monochrome Black
-    secondaryColor: Color(0xFF262626), // Neutral Charcoal
-    accentColor: Color(0xFF111111),
-    buttonGradient: [Color(0xFF111111), Color(0xFF262626)],
+    primaryColor: Color(0xFF0B1B32), // Deep Obsidian Navy
+    secondaryColor: Color(0xFF06B6D4), // Vibrant Cyan
+    accentColor: Color(0xFF0891B2),
+    buttonGradient: [Color(0xFF0B1B32), Color(0xFF0891B2)],
     buttonRadius: 12.0,
     buttonVariant: ButtonDesignVariant.sharpCorporate,
     dashboardVariant: DashboardLayoutVariant.floatingMinimal,
@@ -243,8 +243,8 @@ class BrandConfig {
     supportPhone: '+234 814 111 4647',
     supportWhatsApp: '2348141114647',
     whatsappChannelUrl: '',
-    appVersion: '1.0.0',
-    buildNumber: '1',
+    appVersion: '1.3.0',
+    buildNumber: '2',
     topicName: 'yaskudata_users',
     prefixName: 'yaskudata',
     playStoreLink: 'https://play.google.com/store/apps/details?id=com.yaskudata.app',
