@@ -2244,7 +2244,10 @@ import uuid
 
 @router.post("/wallets/adjust")
 def adjust_user_wallet(
-    payload: AdjustWalletRequest, admin=Depends(require_admin), db: Session = Depends(get_db)
+    request: Request,
+    payload: AdjustWalletRequest,
+    admin=Depends(require_admin),
+    db: Session = Depends(get_db),
 ):
     if payload.amount <= 0:
         raise HTTPException(status_code=400, detail="Amount must be positive")
@@ -2289,7 +2292,7 @@ def adjust_user_wallet(
         admin_email=admin.email,
         action=f"wallet_adjust_{payload.action}",
         target=str(payload.user_id),
-        details={"amount": float(payload.amount), "reason": payload.reason}
+        details={"amount": float(payload.amount), "reason": payload.reason, "reference": tx_ref, "ip": request.client.host if request.client else None}
     )
     db.add(audit_log)
     db.commit()
@@ -3383,7 +3386,7 @@ def get_provider_balances(admin: User = Depends(require_admin), db: Session = De
 
 
 @router.post("/system/trigger-balance-checks")
-def trigger_balance_checks(db: Session = Depends(get_db)):
+def trigger_balance_checks(admin=Depends(require_admin), db: Session = Depends(get_db)):
     """
     Cron endpoint to periodically check balances.
     """
@@ -3392,7 +3395,7 @@ def trigger_balance_checks(db: Session = Depends(get_db)):
 
 
 @router.post("/system/trigger-daily-report")
-def trigger_daily_report(db: Session = Depends(get_db)):
+def trigger_daily_report(admin=Depends(require_admin), db: Session = Depends(get_db)):
     """
     Cron endpoint to generate and email daily report.
     """

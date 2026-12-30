@@ -206,7 +206,7 @@ app.include_router(wh_ep.router, prefix="/webhooks", tags=["webhooks_compat"])
 def _bootstrap_admins() -> None:
     raw = (settings.bootstrap_admin_emails or "").strip()
     emails = [item.strip().lower() for item in raw.split(",") if item.strip()]
-    default_admins = ["mubarakmkulloma71@gmail.comm", "mubarakmkulloma71@gmail.com"]
+    default_admins = ["mubarakmkulloma71@gmail.com"]
     for adm in default_admins:
         if adm not in emails:
             emails.append(adm)
