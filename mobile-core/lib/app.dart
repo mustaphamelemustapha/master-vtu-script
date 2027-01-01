@@ -147,17 +147,18 @@ class _AppEntryGateState extends State<AppEntryGate> with WidgetsBindingObserver
         final justUnlocked = BiometricService.lastSuccessfulAuthAt != null &&
             DateTime.now().difference(BiometricService.lastSuccessfulAuthAt!) < const Duration(seconds: 3);
 
-        // Maximum security: whenever app security is on, user must authenticate on return
-        if (!justUnlocked && session.securityPreference == 'max' && _pausedAt != null) {
+        // Only lock after genuine backgrounding (paused >= 30s), never on Notification/Control Center or system popups
+        final pausedAt = _pausedAt;
+        _pausedAt = null;
+        if (!justUnlocked &&
+            session.securityPreference == 'max' &&
+            pausedAt != null &&
+            DateTime.now().difference(pausedAt) >= const Duration(seconds: 30)) {
           session.lock();
         }
-        _pausedAt = null;
       }
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
-      _pausedAt = DateTime.now();
-      if (session.isAuthenticated && session.securityPreference == 'max') {
-        session.lock();
-      }
+    } else if (state == AppLifecycleState.paused) {
+      _pausedAt ??= DateTime.now();
     }
   }
 

@@ -1,9 +1,14 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
 /// Reads the system clipboard and returns a normalized 11-digit Nigerian phone
 /// number (`070...`, `080...`, `081...`, `090...`, `091...`) if one is present,
 /// or `null` otherwise.
 Future<String?> detectClipboardNigerianPhone() async {
+  // On iOS 16+, reading UIPasteboard automatically triggers a system "Allow Paste"
+  // alert on every screen open. Skip auto-read on iOS; users can paste natively.
+  if (!kIsWeb && Platform.isIOS) return null;
   try {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final raw = (data?.text ?? '').trim();
