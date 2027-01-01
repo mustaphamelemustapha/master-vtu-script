@@ -82,12 +82,14 @@ class _AndroidNativeSubpageState extends State<AndroidNativeSubpage> {
       surfaceFactory: (context, controller) {
         return AndroidViewSurface(
           controller: controller as AndroidViewController,
-          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+            Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+          },
           hitTestBehavior: PlatformViewHitTestBehavior.opaque,
         );
       },
       onCreatePlatformView: (params) {
-        return PlatformViewsService.initExpensiveAndroidView(
+        return PlatformViewsService.initSurfaceAndroidView(
           id: params.id,
           viewType: widget.viewType,
           layoutDirection: TextDirection.ltr,

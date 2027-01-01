@@ -83,12 +83,14 @@ class _AndroidNativeTabBarState extends State<AndroidNativeTabBar> {
         surfaceFactory: (context, controller) {
           return AndroidViewSurface(
             controller: controller as AndroidViewController,
-            gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+            gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+              Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+            },
             hitTestBehavior: PlatformViewHitTestBehavior.opaque,
           );
         },
         onCreatePlatformView: (params) {
-          return PlatformViewsService.initExpensiveAndroidView(
+          return PlatformViewsService.initSurfaceAndroidView(
             id: params.id,
             viewType: 'com.vtu.native_android/tab_bar',
             layoutDirection: TextDirection.ltr,
