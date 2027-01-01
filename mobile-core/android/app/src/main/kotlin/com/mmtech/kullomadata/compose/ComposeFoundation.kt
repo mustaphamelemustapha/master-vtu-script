@@ -316,7 +316,10 @@ private class ComposeSubpagePlatformView(
                 payload,
                 { name, extra ->
                     val args = extra.toMutableMap()
-                    args["name"] = name
+                    args["action"] = name
+                    if (!args.containsKey("name")) {
+                        args["name"] = name
+                    }
                     channel.invokeMethod("action", args)
                 },
                 {

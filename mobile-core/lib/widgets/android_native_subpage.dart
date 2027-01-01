@@ -44,7 +44,7 @@ class _AndroidNativeSubpageState extends State<AndroidNativeSubpage> {
                   (call.arguments as Map).map((k, v) => MapEntry(k.toString(), v)),
                 )
               : <String, dynamic>{};
-          widget.onAction((args['name'] ?? '').toString(), args);
+          widget.onAction((args['action'] ?? args['name'] ?? '').toString(), args);
           return true;
         default:
           return null;
